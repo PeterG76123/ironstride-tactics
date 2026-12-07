@@ -69,6 +69,7 @@ export class Battle {
       if (r.ok) this.setTarget(+id, r.twist);
       else { play('error'); this.app.hud.report(`✖ ${esc(e.name.toUpperCase())}: NO SHOT`, [esc(r.reason[0].toUpperCase() + r.reason.slice(1)) + '.'], 'en', 3200); }
     });
+    hud.on('winfo', (i) => this.weaponInfo(+i));
     hud.on('details', (id) => { const u = this.state?.units[+id]; if (u) app.screens.mechInfo(u.chassis, u); });
     app.view.rig.onTap = (x, y) => this.onTap(x, y);
     this.unhookTags = null;
@@ -203,7 +204,7 @@ export class Battle {
       notes = {};
       for (const u of st.units) if (u.side === this.playerSide && !u.destroyed && !u.exited) {
         const f = u.turn.attacked && !actable.has(u.id) && u.turn.fired.length ? { ok: true, text: 'fired' } : fireSummary(st, u, enemiesOf(st, u));
-        notes[u.id] = f.ok ? { ok: true, text: f.text === 'fired' ? 'fired' : `${f.targets} target${f.targets > 1 ? 's' : ''}` } : { ok: false, text: 'no shot' };
+        notes[u.id] = f.ok ? { ok: true, text: f.text === 'fired' ? 'fired' : `${f.targets} target${f.targets > 1 ? 's' : ''}` } : { ok: false, text: f.short || 'no shot' };
       }
     }
     this.app.hud.roster(st, this.playerSide, this.ui?.unit, actable, notes);
@@ -334,6 +335,20 @@ export class Battle {
     if (p && p.units.includes(id) && !this.state.sides[p.side].ai) { if (id !== this.ui?.unit) radio('select'); return this.select(id, p); }
     if (p && u.side === this.playerSide && !u.destroyed && !this.state.sides[p.side].ai) this.explain(`${u.name.toUpperCase()} CAN'T ACT`, [this.whyIdle(u, p.phase)]);
     this.inspect(id);
+  }
+  // Full info sheet for one of the selected mech's weapons, with its status against the current target
+  weaponInfo(i) {
+    const st = this.state, u = st.units[this.ui?.unit];
+    if (!u || !u.weapons[i]) return;
+    play('ui');
+    const t = this.ui.target != null ? st.units[this.ui.target] : null;
+    const ctx = { u, i, sinks: dissipation(u) + terrainCooling(st, u) };
+    if (t && this.ui.phase === 'weapons') {
+      const pv = this.ui.preview || weaponPreview(st, u, t, this.ui.twist);
+      const w = u.weapons[i];
+      Object.assign(ctx, { r: pv.results[i], target: t, dist: pv.dist, arc: arcOf(wrapDir(u.facing + (w.loc === 'LL' || w.loc === 'RL' ? 0 : this.ui.twist || 0)), u, t) });
+    }
+    this.app.screens.weaponInfo(u.weapons[i].id, ctx);
   }
   explain(title, lines) { play('error'); this.app.hud.report(`✖ ${esc(title)}`, lines.map((l) => esc(l)), 'en', 4000); }
   whyIdle(u, phase) {
@@ -834,6 +849,14 @@ export class Battle {
           break;
         }
         case 'hold': break;
+        case 'noshot': {
+          const u = st.units[e.unit], v = V(e.unit);
+          if (u.side !== this.playerSide || !v) break;
+          hud.floater(view, v.worldPoint(1.2), `NO SHOT: ${e.short.toUpperCase()}`, 'noshot', 3);
+          hud.addLog({ cls: 'warn', text: `${u.name} can't fire this turn: ${e.text.replace(/^no shot \(nearest, [^:]+: |\)$/g, '')}.` });
+          await wait(450);
+          break;
+        }
         case 'resolveStart': hud.banner(e.kind === 'weapons' ? 'WEAPONS FREE' : 'MELEE', 'en', 900); await wait(500); break;
         case 'volley': {
           const a = st.units[e.unit], t = st.units[e.target];

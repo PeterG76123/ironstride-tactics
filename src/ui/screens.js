@@ -12,6 +12,7 @@ import { CREDITS } from '../manifest.js';
 import { Battle } from '../battle.js';
 import { trainingConfig } from '../tutorial.js';
 import { dossierHTML, compareHTML, mechThumb } from './mechinfo.js';
+import { weaponInfoHTML } from './weaponinfo.js';
 import { gripHTML } from './drag.js';
 import { pickForce, loadCareer, ownedCount, freeUnlocked, FREE_UNLOCK_MECHS, rankOf } from '../career.js';
 import { esc } from './hud.js';
@@ -54,10 +55,11 @@ export class Screens {
   overlay(title, html) {
     const layer = h(`<div class="screen scroll olayer"><div class="sheet panel"><div class="row between"><h2 class="neon">${esc(title)}</h2><button class="btn small" data-o="close">Close</button></div>${html}<div class="actions"><button class="btn primary" data-o="close">Close</button></div></div></div>`);
     layer.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-o], [data-go="info"]');
+      const b = e.target.closest('[data-o], [data-go="info"], [data-go="winfo"]');
       if (!b) return;
       if (b.dataset.o === 'close') { play('uiBack'); layer.remove(); return; }
       if (b.dataset.go === 'info') { play('ui'); this.mechInfo(b.dataset.arg); }
+      if (b.dataset.go === 'winfo') { play('ui'); const [wid, loc, rear] = b.dataset.arg.split('|'); this.weaponInfo(wid, { loc, rear: rear === '1' }); }
     });
     this.el.appendChild(layer);
     this.addGrips(layer);
@@ -73,6 +75,7 @@ export class Screens {
   }
   mechInfo(id, unit = null) { this.overlay(unit ? 'Mech status' : 'Mech dossier', dossierHTML(id, unit)); }
   compare() { this.overlay('Compare mechs', compareHTML()); }
+  weaponInfo(id, ctx) { this.overlay('Weapon info', weaponInfoHTML(id, ctx)); }
 
   // ---------------------------------------------------------------- title
   title() {

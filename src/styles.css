@@ -471,3 +471,22 @@ details summary { cursor: pointer; margin: 6px 0; }
 .heatbar b { position: absolute; top: 0; bottom: 0; }
 @keyframes heatPlan { from { opacity: 0.35; } to { opacity: 1; } }
 .stats .plan { color: #ffe678; margin-left: 2px; }
+/* "NO SHOT: VIEW BLOCKED" over a mech that sits out the weapon phase */
+.floater.noshot { color: #ffb347; font-size: 12px; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 6px; background: rgba(5, 6, 13, 0.75); border: 1px solid rgba(255, 179, 71, 0.6); text-shadow: none; }
+/* weapon info button + sheet */
+.wrow { grid-template-columns: 26px 1fr 40px 46px 52px 26px; }
+.wrow.off { opacity: 1; }
+.wrow.off > :not(.wi-btn) { opacity: 0.38; }
+.wi-btn { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--cyan); background: rgba(5, 10, 20, 0.8); color: var(--cyan); font-family: Georgia, serif; font-style: italic; font-weight: 700; font-size: 13px; line-height: 1; padding: 0; cursor: pointer; display: inline-grid; place-items: center; flex: none; }
+.wtab .wi-btn { width: 20px; height: 20px; font-size: 11px; vertical-align: middle; margin-right: 2px; }
+.wi { display: flex; flex-direction: column; gap: 10px; }
+.wi-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 18px; }
+.wi ul { margin: 4px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.wi-now.ok { border-color: rgba(57, 255, 143, 0.6); }
+.wi-now.no { border-color: rgba(255, 59, 92, 0.6); }
+.wi-now .hint { margin-top: 4px; }
+.wi-strip { display: flex; gap: 2px; margin: 4px 0 2px; }
+.wi-strip i { flex: 1; height: 12px; border-radius: 2px; }
+.wi-strip i.rs { background: #39ff8f; } .wi-strip i.rm { background: #ffd23e; } .wi-strip i.rl { background: #ff8a3c; } .wi-strip i.rmin { background: repeating-linear-gradient(45deg, #ff3b5c 0 3px, #5a1020 3px 6px); }
+.wi-ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--dim); font-family: var(--mono); margin-bottom: 6px; }
+@media (max-width: 520px) { .wrow { grid-template-columns: 22px 1fr 34px 34px 44px 24px; } }

@@ -13,6 +13,7 @@ import {
   getHex, reachable, jumpTargets, moveHeat, weaponPreview, physicalOptions, attackDirection,
   terrainCooling, unitAt, lineOfSight,
 } from './rules.js';
+import { fireSummary } from './targeting.js';
 
 export const PHASES = { movement: 'MOVEMENT', weapons: 'WEAPON ATTACKS', physical: 'PHYSICAL ATTACKS', heat: 'HEAT', end: 'END' };
 const CONSCIOUS_NEED = [0, 3, 5, 7, 10, 11];
@@ -165,7 +166,12 @@ function beginPhase(state, phase, ev) {
   }
   if (phase === 'weapons') {
     for (const u of state.units) {
-      if (isOperational(u) && !hasAnyShot(state, u)) u.turn.attacked = true;
+      if (!canAct(u)) continue;
+      if (isOperational(u) && hasAnyShot(state, u)) continue;
+      if (isOperational(u)) u.turn.attacked = true;
+      // tell the player why this mech sits the weapon phase out
+      const f = fireSummary(state, u, enemiesOf(state, u));
+      ev.push({ t: 'noshot', unit: u.id, short: f.short, text: f.text });
     }
   }
   state.order = buildOrder(state, phase);

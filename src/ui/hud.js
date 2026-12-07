@@ -130,6 +130,7 @@ export class Hud {
         <span>${esc(def.short)}${w.rear ? ' (R)' : ''} <span class="loc">${w.loc}${ammo !== null ? ' · ' + ammo : ''}</span></span>
         <span class="loc">${dmg}dmg</span><span class="loc">+${def.heat}H</span>
         <span class="pct ${pc}">${p !== null ? p + '%' : r && r.reason ? '—' : ''}</span>
+        <button class="wi-btn" data-act="winfo" data-arg="${i}" aria-label="About ${esc(def.name)}">i</button>
         ${r && !r.ok && r.reason ? `<span class="why">${esc(r.reason)}</span>` : r && r.ok && on ? `<span class="why">${esc(r.band)} · need ${r.need}+ · ${esc(r.mods.filter((m) => m.v && m.label !== 'Gunnery').map((m) => `${m.label} ${m.v > 0 ? '+' : ''}${m.v}`).join(', '))}</span>` : ''}
       </div>`;
     }).join('')}</div>`;
@@ -218,15 +219,16 @@ export class Hud {
       }
     }
   }
-  floater(view, worldPos, text, cls = 'dmg') {
+  floater(view, worldPos, text, cls = 'dmg', secs = 1.4) {
     const p = view.toScreen(worldPos);
     if (!p) return;
     const el = h(`<div class="floater ${cls}">${esc(text)}</div>`);
     el.style.left = p.x + (Math.random() - 0.5) * 30 + 'px';
     el.style.top = p.y + 'px';
-    el.style.animationDuration = 1.4 / Math.sqrt(settings.animSpeed) + 's';
+    const dur = secs / Math.sqrt(settings.animSpeed);
+    el.style.animationDuration = dur + 's';
     this.floaters.appendChild(el);
-    setTimeout(() => el.remove(), 1500);
+    setTimeout(() => el.remove(), dur * 1000 + 100);
   }
   // Show a 2d6 result. opts: { sound, tumble (s), hold (ms), words: ['HIT','MISS'] }. Resolves once the dice land.
   showDice(roll, need, label, ok, opts = {}) {

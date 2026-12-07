@@ -43,15 +43,16 @@ function no(dist, short, reason) { return { ok: false, count: 0, dist, short, re
 
 // Summary for one of the player's mechs: { ok, targets, text, reports }
 export function fireSummary(state, u, enemies) {
-  if (u.destroyed) return { ok: false, targets: 0, text: 'destroyed', reports: [] };
-  if (u.shutdown) return { ok: false, targets: 0, text: 'shut down from heat: cannot fire this turn', reports: [] };
-  if (!u.pilot.conscious) return { ok: false, targets: 0, text: 'pilot unconscious: cannot fire this turn', reports: [] };
-  if (!isOperational(u)) return { ok: false, targets: 0, text: 'cannot act', reports: [] };
+  if (u.destroyed) return { ok: false, targets: 0, text: 'destroyed', short: 'destroyed', reports: [] };
+  if (u.shutdown) return { ok: false, targets: 0, text: 'shut down from heat: cannot fire this turn', short: 'shut down', reports: [] };
+  if (!u.pilot.conscious) return { ok: false, targets: 0, text: 'pilot unconscious: cannot fire this turn', short: 'pilot out', reports: [] };
+  if (!isOperational(u)) return { ok: false, targets: 0, text: 'cannot act', short: "can't act", reports: [] };
   const reports = enemies.map((e) => ({ e, ...shotReport(state, u, e) }));
   const ok = reports.filter((r) => r.ok);
   if (ok.length) return { ok: true, targets: ok.length, text: `${ok.length} target${ok.length > 1 ? 's' : ''} in sight`, reports };
   // nearest enemy's reason is usually the most relevant
   const near = reports.slice().sort((a, b) => a.dist - b.dist)[0];
-  return { ok: false, targets: 0, text: near ? `no shot (nearest, ${near.e.name}: ${near.reason})` : 'no enemies', reports };
+  const SHORT = { 'out of arc': 'enemy not in front', 'no line of sight': 'view blocked', 'out of range': 'out of range', 'no ammo': 'out of ammo', 'no weapons': 'weapons destroyed', 'sensors out': 'sensors out', prone: 'knocked down', impossible: 'shot impossible' };
+  return { ok: false, targets: 0, text: near ? `no shot (nearest, ${near.e.name}: ${near.reason})` : 'no enemies', short: near ? SHORT[near.short] || near.short : 'no enemies', reports };
 }
 export { TERRAIN };
