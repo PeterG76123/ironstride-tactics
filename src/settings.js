@@ -22,7 +22,11 @@ const DEFAULTS = {
 export const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* ignore */ }
 export function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* ignore */ } }
-export function resetSettings() { Object.assign(settings, DEFAULTS); saveSettings(); }
+export function resetSettings() {
+  const keep = { freeUnlocked: settings.freeUnlocked, trainingDone: settings.trainingDone, playerName: settings.playerName };
+  Object.assign(settings, DEFAULTS, keep);
+  saveSettings();
+}
 export const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth < 1100);
 if (settings.scanlines === undefined) settings.scanlines = !isMobile;
 export function effectiveQuality() { return settings.quality === 'auto' ? (isMobile ? 'low' : 'high') : settings.quality; }

@@ -10,6 +10,7 @@ import { Hud } from './ui/hud.js';
 import { Screens } from './ui/screens.js';
 import { Battle } from './battle.js';
 import { Multiplayer } from './ui/mp.js';
+import { CareerUI } from './ui/careerui.js';
 import { prerenderThumbs } from './ui/mechinfo.js';
 import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, audioReady } from './audio.js';
 import { MANIFEST, SOUNDS, MUSIC_FILES, VOICES } from './manifest.js';
@@ -34,6 +35,7 @@ const app = { view, board, fx, units, hud };
 app.battle = new Battle(app);
 app.screens = new Screens(app);
 app.mp = new Multiplayer(app);
+app.career = new CareerUI(app);
 
 let backdropOn = false;
 app.showBackdrop = (on) => {
@@ -75,7 +77,7 @@ app.resume = (state) => {
   app.screens.clear();
   app.showBackdrop(false);
   const mode = state.meta?.mode;
-  const onEnd = mode === 'campaign' ? (s) => app.screens.missionOver(s) : mode === 'training' ? (s) => app.screens.results(s, () => app.screens.title()) : (s) => app.screens.results(s, () => app.screens.skirmishSetup());
+  const onEnd = mode === 'career' ? (s) => app.career.debrief(s) : mode === 'training' ? (s) => app.screens.results(s, () => app.career.open()) : (s) => app.screens.results(s, () => app.screens.skirmishSetup());
   app.battle.resume(state, onEnd);
 };
 appEl.classList.toggle('crt', !!settings.scanlines);

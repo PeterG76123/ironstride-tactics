@@ -1,0 +1,221 @@
+// Career mode screens: new career, hub (contracts / hangar / market / pilots),
+// contract briefing + deployment, debrief with salvage.
+import { MECHS, MECH_ORDER, weightClass } from '../data/mechs.js';
+import { BIOMES } from '../data/terrain.js';
+import { FACTIONS, CAMPAIGNS } from '../data/campaign.js';
+import { generateMap } from '../engine/mapgen.js';
+import { settings, saveSettings } from '../settings.js';
+import { play, playMusic, MUSIC } from '../audio.js';
+import { esc } from './hud.js';
+import { mechThumb } from './mechinfo.js';
+import * as K from '../career.js';
+import { trainingConfig } from '../tutorial.js';
+
+const cr = (n) => `${Math.round(n).toLocaleString()} cr`;
+const TYPE_LABEL = { destroy: 'Destroy all', survive: 'Hold out', breakthrough: 'Breakthrough' };
+
+export class CareerUI {
+  constructor(app) { this.app = app; this.tab = 'contracts'; }
+  get s() { return this.app.screens; }
+  get c() { return K.loadCareer(); }
+
+  open() {
+    const c = this.c;
+    if (!c) return this.newCareer();
+    this.hub();
+  }
+
+  // ---------------------------------------------------------------- new career
+  newCareer(sel = { faction: 'cinder', starter: 'skitter' }) {
+    playMusic(MUSIC.menu);
+    const name = settings.playerName || 'Raven';
+    this.s.set(`<div class="screen scroll"><div class="sheet panel">
+      <div class="row between"><h2 class="neon">New Career</h2><button class="btn small" data-go="back">Back</button></div>
+      <p class="brief">You are a freelance MechWarrior on Veyra with <b>${cr(K.START_CREDITS)}</b> and a dream. Buy your first mech, take contracts, and build a lance. Own <b>${K.FREE_UNLOCK_MECHS} mechs</b> to unlock Free Battle.</p>
+      <div class="row"><span class="label">Callsign</span><input class="namein" maxlength="14" value="${esc(name)}"></div>
+      <h3>Sign with</h3>
+      <div class="cards" style="grid-template-columns:1fr 1fr">${Object.values(FACTIONS).map((f) => `<div class="card ${sel.faction === f.id ? 'sel' : ''}" data-go="fac" data-arg="${f.id}" style="border-color:${f.colors.css}"><div class="nm" style="color:${f.colors.css}">${esc(f.name.toUpperCase())}</div><div class="cl">“${esc(f.motto)}”</div><div class="cl" style="margin-top:4px;letter-spacing:.02em">Your story contracts come from them.</div></div>`).join('')}</div>
+      <h3>Buy your first mech</h3>
+      <div class="cards">${K.STARTERS.map((id) => this.mechCard(id, `<div class="price">${cr(K.price(id))}</div><div class="cl">Left over: ${cr(K.START_CREDITS - K.price(id))}</div>`, sel.starter === id, 'starter')).join('')}</div>
+      <div class="actions"><button class="btn primary" data-go="start">Start career ▸</button></div>
+    </div></div>`, {
+      back: () => this.s.title(),
+      fac: (f) => { sel.faction = f; this.newCareer(sel); },
+      starter: (id) => { sel.starter = id; this.newCareer(sel); },
+      start: () => {
+        const callsign = (this.s.el.querySelector('.namein').value || 'Raven').trim().slice(0, 14);
+        settings.playerName = callsign; saveSettings();
+        K.newCareer({ callsign, faction: sel.faction, starter: sel.starter });
+        play('confirm');
+        this.s.story(CAMPAIGNS[sel.faction].prologue.replace('You are a newly bonded pilot', 'You are a mercenary'), () => this.offerTraining());
+      },
+    });
+  }
+  offerTraining() {
+    this.s.set(`<div class="modal"><div class="panel"><h2 class="neon">Training simulator</h2>
+      <p class="brief">Run the guided training mission first? It teaches every part of a turn and pays <b>${cr(K.TRAINING_PAY)}</b> on completion.</p>
+      <div class="actions"><button class="btn" data-go="skip">Skip</button><button class="btn primary" data-go="train">Train ▸</button></div></div></div>`,
+    { skip: () => this.hub(), train: () => this.training() });
+  }
+  training() {
+    this.app.startBattle(trainingConfig(), (state) => {
+      const won = state.winner === 0;
+      const c = this.c;
+      const paid = won && K.payTraining(c);
+      if (won) { settings.trainingDone = true; saveSettings(); }
+      this.s.results(state, () => (c ? this.hub() : this.s.title()), won ? [`Training complete.${paid ? ` ${cr(K.TRAINING_PAY)} paid to your account.` : ''}`] : ['The simulator reset. You can retry from the career hub.']);
+    });
+  }
+
+  // ---------------------------------------------------------------- hub
+  hub(tab = this.tab) {
+    this.tab = tab;
+    const c = this.c;
+    if (!c) return this.newCareer();
+    if (K.ensureLoaner(c)) this.app.hud.banner('LOANER MECH ISSUED', 'pl', 1500);
+    playMusic(MUSIC.menu);
+    const F = FACTIONS[c.faction];
+    const owned = K.ownedCount(c);
+    const tabs = [['contracts', 'Contracts'], ['hangar', 'Hangar'], ['market', 'Market'], ['pilots', 'Pilots']];
+    const body = { contracts: () => this.contractsHTML(c), hangar: () => this.hangarHTML(c), market: () => this.marketHTML(c), pilots: () => this.pilotsHTML(c) }[tab]();
+    this.s.set(`<div class="screen scroll"><div class="sheet panel">
+      <div class="row between"><div><div class="label" style="color:${F.colors.css}">${esc(F.short)} contractor · ${esc(K.rankOf(c))}</div><h2 class="neon">${esc(c.callsign.toUpperCase())}</h2></div><button class="btn small" data-go="back">Menu</button></div>
+      <div class="cstats"><div><span class="k">Credits</span><b class="neon">${cr(c.credits)}</b></div><div><span class="k">Mechs</span><b>${owned}</b></div><div><span class="k">Pilots</span><b>${c.pilots.length}/${K.MAX_PILOTS}</b></div><div><span class="k">Contracts</span><b>${c.won}W / ${c.lost}L</b></div></div>
+      ${K.freeUnlocked() ? '' : `<div class="unlockbar"><span>Free Battle unlocks at ${K.FREE_UNLOCK_MECHS} mechs</span><span class="mini"><i style="width:${Math.min(100, (owned / K.FREE_UNLOCK_MECHS) * 100)}%;background:var(--amber)"></i></span><b>${Math.min(owned, K.FREE_UNLOCK_MECHS)}/${K.FREE_UNLOCK_MECHS}</b></div>`}
+      <div class="seg tabs">${tabs.map(([k, l]) => `<button class="btn small ${tab === k ? 'on' : ''}" data-go="tab" data-arg="${k}">${l}</button>`).join('')}</div>
+      ${body}
+    </div></div>`, {
+      back: () => this.s.title(),
+      tab: (t) => this.hub(t),
+      contract: (id) => this.contractScreen(id),
+      buy: (id) => {
+        const was = K.freeUnlocked();
+        const err = K.buy(this.c, id);
+        this.done(err, `${MECHS[id].name} purchased`);
+        if (!err && !was && K.freeUnlocked()) setTimeout(() => { play('phase'); this.app.hud.banner('🔓 FREE BATTLE UNLOCKED', 'pl', 2600); }, 900);
+      },
+      repair: (uid) => this.act(() => K.repair(this.c, +uid), 'Repairs complete'),
+      repairall: () => { const cc = this.c; let err = null; for (const m of cc.mechs) if (K.repairCost(m)) { err = K.repair(this.c, m.uid) || err; } this.done(err, 'All repairs complete'); },
+      sell: (uid) => { const m = this.c.mechs.find((x) => x.uid === +uid); this.s.confirm(`Sell ${MECHS[m.chassis].name}?`, `You will receive ${cr(K.sellValue(m))}.`, () => this.act(() => K.sell(this.c, +uid), 'Sold'), () => this.hub()); },
+      hire: (kind) => this.act(() => K.hire(this.c, kind), 'Pilot hired'),
+      dismiss: (pid) => this.act(() => K.dismiss(this.c, +pid), 'Pilot dismissed'),
+      train: () => this.training(),
+      retire: () => this.s.confirm('Retire this career?', 'Your mechs, pilots and credits will be lost. Free Battle stays unlocked if you unlocked it.', () => { K.deleteCareer(); this.s.title(); }, () => this.hub()),
+    });
+  }
+  act(fn, ok) { this.done(fn(), ok); }
+  done(err, ok) {
+    if (err) { play('error'); this.app.hud.banner(err.toUpperCase(), 'en', 1600); }
+    else { play('confirm'); this.app.hud.banner(ok.toUpperCase(), 'pl', 1100); }
+    this.hub();
+  }
+  mechCard(id, extra = '', sel = false, go = '', arg = id) {
+    const m = MECHS[id];
+    const img = mechThumb(id);
+    return `<div class="card ${sel ? 'sel' : ''}" data-go="${go}" data-arg="${arg}"><button class="infob" data-go="info" data-arg="${id}">i</button>
+      ${img ? `<img class="thumb" src="${img}" alt="">` : ''}<div class="nm">${esc(m.name.toUpperCase())}</div><div class="cl">${weightClass(m.tons)} ${m.tons}t · ${esc(m.role)}</div>${extra}</div>`;
+  }
+
+  contractsHTML(c) {
+    const st = K.storyContract(c);
+    const job = (k) => `<div class="contract panel ${k.kind === 'story' ? 'story' : ''}" data-go="contract" data-arg="${k.id}">
+      <div class="row between"><b class="${k.kind === 'story' ? 'neon-m' : 'neon'}">${k.kind === 'story' ? '★ ' : ''}${esc(k.title)}</b><b class="pay">${cr(k.pay)}</b></div>
+      <div class="cl">${esc(k.employer)} · ${esc(BIOMES[k.biome].name)} · ${TYPE_LABEL[k.type]} · <span class="tier ${k.tier}">${k.kind === 'story' ? 'Story' : K.loadCareer() && ({ easy: 'Easy', normal: 'Standard', hard: 'Hard' })[k.tier]}</span>${k.salvage ? ' · Salvage' : ''}</div>
+      <div class="lance" style="margin-top:4px">${k.enemies.map((id) => `<span class="chip"><b>${esc(MECHS[id].name.toUpperCase())}</b> ${MECHS[id].tons}t</span>`).join('')}</div></div>`;
+    return `<div class="clist">${st && !st.locked ? job(st) : ''}${c.contracts.map(job).join('')}
+      ${st && st.locked ? `<div class="hint">★ Next story contract (${esc(st.mission.title)}) unlocks when you own ${st.needs} mechs.</div>` : ''}
+      <div class="actions" style="justify-content:space-between"><button class="btn small" data-go="train">Training simulator${c.trainingPaid ? '' : ` (+${cr(K.TRAINING_PAY)})`}</button><button class="btn small danger" data-go="retire">Retire career</button></div></div>`;
+  }
+  hangarHTML(c) {
+    const total = c.mechs.reduce((s, m) => s + K.repairCost(m), 0);
+    return `<div class="cards">${c.mechs.map((m) => {
+      const rc = K.repairCost(m), cond = Math.round(K.conditionFrac(m) * 100);
+      return this.mechCard(m.chassis, `<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED' : `Condition ${cond}%`}${m.loaner ? ' · LOANER' : ''}</div>
+        <div class="row" style="margin-top:6px;gap:6px">${rc ? `<button class="btn small" data-go="repair" data-arg="${m.uid}" ${c.credits >= rc ? '' : 'disabled'}>Repair ${cr(rc)}</button>` : ''}${m.loaner ? '' : `<button class="btn small" data-go="sell" data-arg="${m.uid}">Sell ${cr(K.sellValue(m))}</button>`}</div>`, false, '', m.uid);
+    }).join('')}</div>${total ? `<div class="actions"><button class="btn primary" data-go="repairall" ${c.credits >= total ? '' : 'disabled'}>Repair all · ${cr(total)}</button></div>` : '<div class="hint">All mechs fully repaired.</div>'}`;
+  }
+  marketHTML(c) {
+    return `<div class="row between"><span class="hint">Prices scale with tonnage. Sold mechs fetch 45% of value, less damage.</span><button class="btn small" data-go="compare">Compare all</button></div>
+      <div class="cards">${MECH_ORDER.map((id) => {
+        const p = K.price(id), own = c.mechs.filter((m) => m.chassis === id && !m.loaner).length;
+        return this.mechCard(id, `<div class="price">${cr(p)}</div>${own ? `<div class="cl">Owned: ${own}</div>` : ''}<button class="btn small" style="margin-top:6px;width:100%" data-go="buy" data-arg="${id}" ${c.credits >= p ? '' : 'disabled'}>Buy</button>`, false, '', id);
+      }).join('')}</div>`;
+  }
+  pilotsHTML(c) {
+    return `<table class="stats"><tr><th>Pilot</th><th>Gunnery</th><th>Piloting</th><th>Missions</th><th>Kills</th><th></th></tr>
+      ${c.pilots.map((p) => `<tr><td><b>${esc(p.name)}</b>${p.commander ? ' <span class="tag">you</span>' : ''}<div class="mini"><i style="width:${(p.xp / 4) * 100}%;background:var(--cyan)"></i></div></td><td>${p.gunnery}</td><td>${p.piloting}</td><td>${p.missions}</td><td>${p.kills}</td><td>${p.commander ? '' : `<button class="btn small" data-go="dismiss" data-arg="${p.id}">Dismiss</button>`}</td></tr>`).join('')}</table>
+      <div class="hint">Each mech you deploy needs a pilot. Lower numbers are better. Pilots improve with experience (bar).</div>
+      <div class="actions">${Object.entries(K.HIRE).map(([k, h]) => `<button class="btn ${k === 'veteran' ? 'primary' : ''}" data-go="hire" data-arg="${k}" ${c.credits >= h.cost && c.pilots.length < K.MAX_PILOTS ? '' : 'disabled'}>Hire ${h.label} (G${h.gunnery}/P${h.piloting}) · ${cr(h.cost)}</button>`).join('')}</div>`;
+  }
+
+  // ---------------------------------------------------------------- contract + deploy
+  contractScreen(id, picked = null) {
+    const c = this.c;
+    const st = K.storyContract(c);
+    const k = st && st.id === id ? st : c.contracts.find((x) => x.id === id);
+    if (!k) return this.hub();
+    const ready = c.mechs.filter((m) => !m.wrecked);
+    const maxDeploy = Math.min(4, c.pilots.length);
+    if (!picked) picked = ready.slice().sort((a, b) => MECHS[b.chassis].tons - MECHS[a.chassis].tons).slice(0, maxDeploy).map((m) => m.uid);
+    const myTons = picked.reduce((s, uid) => s + MECHS[c.mechs.find((m) => m.uid === uid).chassis].tons, 0);
+    const eTons = k.enemies.reduce((s, x) => s + MECHS[x].tons, 0);
+    this.s.set(`<div class="screen scroll"><div class="sheet panel">
+      <div class="row between"><div><div class="label">${esc(k.employer)} · ${k.kind === 'story' ? 'STORY CONTRACT' : esc(({ easy: 'Easy', normal: 'Standard', hard: 'Hard' })[k.tier])}</div><h2 class="neon">${esc(k.title)}</h2><div class="label">${esc(BIOMES[k.biome].name)}</div></div><button class="btn small" data-go="back">Back</button></div>
+      <div class="brief">${esc(K.contractBrief(k))}</div>
+      <div class="panel" style="padding:10px"><div class="row between"><span class="label">Pay</span><b class="pay">${cr(k.pay)}</b></div>
+        ${k.reward ? `<div class="row between"><span class="label">Bonus</span><b class="neon-m">Free ${esc(MECHS[k.reward].name)} (${MECHS[k.reward].tons}t)</b></div>` : ''}
+        <div class="label" style="margin-top:6px">Hostiles · ${eTons} tons</div><div class="lance">${k.enemies.map((x) => `<span class="chip"><b>${esc(MECHS[x].name.toUpperCase())}</b> ${MECHS[x].tons}t</span>`).join('')}</div></div>
+      <div class="row between"><h3>Deploy (${picked.length}/${maxDeploy} · ${myTons} tons)</h3><span class="hint">${maxDeploy < 4 ? 'Hire pilots to field more mechs.' : ''}</span></div>
+      <div class="cards">${c.mechs.map((m) => {
+        const on = picked.includes(m.uid), cond = Math.round(K.conditionFrac(m) * 100);
+        return this.mechCard(m.chassis, `${on ? '<span class="badge">GO</span>' : ''}<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED: repair first' : `Condition ${cond}%`}</div>`, on, m.wrecked ? '' : 'pick', m.uid);
+      }).join('')}</div>
+      ${picked.some((uid) => K.conditionFrac(c.mechs.find((m) => m.uid === uid)) < 1) ? '<div class="hint" style="color:var(--amber)">Some selected mechs are damaged and will start the battle that way.</div>' : ''}
+      <div class="actions"><button class="btn primary" data-go="launch" ${picked.length ? '' : 'disabled'}>Accept & deploy ▸</button></div>
+    </div></div>`, {
+      back: () => this.hub('contracts'),
+      pick: (uid) => {
+        uid = +uid;
+        const i = picked.indexOf(uid);
+        if (i >= 0) picked.splice(i, 1); else if (picked.length < maxDeploy) picked.push(uid); else play('error');
+        this.contractScreen(id, picked);
+      },
+      launch: () => {
+        const cfg = K.contractConfig(this.c, k, picked, generateMap);
+        this.app.startBattle(cfg, (state) => this.debrief(state));
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------- debrief
+  debrief(state) {
+    const c = this.c;
+    const d = c && c.pending ? K.settle(c, state) : null;
+    this.app.battle.stop();
+    this.app.showBackdrop(true);
+    if (!d) return this.hub();
+    playMusic(d.won ? MUSIC.victory : MUSIC.defeat);
+    this.d = d;
+    this.debriefRender();
+  }
+  debriefRender() {
+    const d = this.d, c = this.c;
+    const salv = d.salvage.length && !d.claimed;
+    this.s.set(`<div class="screen scroll"><div class="sheet panel">
+      <div class="result-title ${d.won ? 'win' : 'lose'}">${d.won ? 'CONTRACT COMPLETE' : 'CONTRACT FAILED'}</div>
+      <div class="cstats"><div><span class="k">Paid</span><b class="neon">${cr(d.pay)}</b></div><div><span class="k">Balance</span><b>${cr(c.credits)}</b></div></div>
+      ${d.unlocked ? '<div class="unlockbar good" style="justify-content:center"><b>🔓 FREE BATTLE UNLOCKED!</b> Any 4 mechs, any map, from the main menu.</div>' : ''}
+      ${d.lines.length ? `<div class="panel" style="padding:10px">${d.lines.map((l) => `<div class="brief" style="font-size:14px">▸ ${esc(l)}</div>`).join('')}</div>` : ''}
+      ${salv ? `<h3>Salvage: claim one wreck</h3><div class="cards">${[...new Set(d.salvage)].map((ch) => this.mechCard(ch, `<div class="row" style="gap:6px;margin-top:6px"><button class="btn small primary" data-go="keep" data-arg="${ch}" ${c.credits >= K.salvageKeepCost(ch) ? '' : 'disabled'}>Rebuild ${cr(K.salvageKeepCost(ch))}</button><button class="btn small" data-go="scrap" data-arg="${ch}">Sell +${cr(K.salvageSellValue(ch))}</button></div>`, false, '', ch)).join('')}</div>` : ''}
+      <div class="actions">${salv ? '<button class="btn" data-go="skip">Skip salvage</button>' : ''}<button class="btn primary" data-go="next" ${salv ? 'disabled' : ''}>Continue ▸</button></div>
+    </div></div>`, {
+      keep: (ch) => { const was = K.freeUnlocked(); const e = K.claimSalvage(this.c, ch, true); if (e) { play('error'); return; } d.claimed = true; d.lines.push(`Rebuilt a ${MECHS[ch].name} for your hangar.`); d.unlocked = d.unlocked || (!was && K.freeUnlocked()); this.debriefRender(); },
+      scrap: (ch) => { K.claimSalvage(this.c, ch, false); d.claimed = true; d.lines.push(`Sold the ${MECHS[ch].name} wreck for ${cr(K.salvageSellValue(ch))}.`); this.debriefRender(); },
+      skip: () => { d.claimed = true; this.debriefRender(); },
+      next: () => {
+        if (d.storyDone) return this.s.story(CAMPAIGNS[c.faction].epilogue, () => this.hub('contracts'));
+        this.hub(d.lines.some((l) => l.includes('repair')) ? 'hangar' : 'contracts');
+      },
+    });
+  }
+}

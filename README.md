@@ -16,6 +16,12 @@ npm run check   # mech design tonnage/armor report
 
 Pushing to `main` deploys to GitHub Pages (`.github/workflows/pages.yml`).
 
+## Modes
+
+- **Career**: start with 210,000 credits and buy one light mech. Take contracts (easy / standard / hard, plus story contracts from your faction), get paid, repair, claim salvage, buy mechs and hire pilots (`src/career.js`, `src/ui/careerui.js`). Owning 4 mechs at once permanently unlocks Free Battle and Local Multiplayer. `npm run` `node tools/career-sim.mjs` plays careers headlessly to sanity-check the economy.
+- **Free Battle**: any 4 mechs, any map, vs. the computer (unlocked through Career).
+- **Training**: optional guided tutorial, offered at the start of a career (pays 25,000 cr once).
+
 ## Local multiplayer (no internet)
 
 Two phones on the same Wi-Fi, or one phone's hotspot. One taps **Local Multiplayer → Host**, the other **Join**, and they scan each other's QR codes (a copy/paste code works too). The link is a direct WebRTC data channel with no servers: the QR code carries a compressed offer/answer (`src/net/net.js`). Both phones run the same deterministic engine and exchange only actions, with per-action checksums and automatic full-state resync if they ever disagree. After one online visit, a service worker (`dist/sw.js`, generated at build) caches the whole game so it runs offline.
