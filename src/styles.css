@@ -212,7 +212,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 
 .res.ok { color: var(--green); text-shadow: 0 0 8px var(--green); } .res.no { color: var(--red); text-shadow: 0 0 8px var(--red); }
 
 /* modal dialog */
-.modal { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); padding: 20px; }
+.modal { pointer-events: auto; position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); padding: 20px; }
 .modal .panel { width: min(420px, 100%); padding: 20px; display: flex; flex-direction: column; gap: 14px; text-align: center; }
 .modal h2 { margin: 0; font-family: var(--display); letter-spacing: 0.2em; font-size: 20px; }
 
