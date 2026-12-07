@@ -626,12 +626,14 @@ export class Battle {
       this.ui.preview = pv;
       let heat = 0, ev = 0;
       for (const i of this.ui.weapons) { const d = WEAPONS[u.weapons[i].id]; heat += d.heat; ev += prob2d6(pv.results[i].need) * d.dmg * (d.count ? d.count * 0.62 : 1); }
-      const cool = dissipation(u) + terrainCooling(st, u);
+      const sinks = dissipation(u), tcool = terrainCooling(st, u);
+      const cool = Math.max(0, sinks + tcool);
+      const coolTxt = `−${sinks} sinks${tcool > 0 ? `, −${tcool} cold/water` : tcool < 0 ? `, +${-tcool} hot climate` : ''}`;
       const proj = Math.max(0, u.heat + Math.max(0, u.heatBuild) + heat - cool);
       this.app.hud.nextPlan = heat ? { id: u.id, add: heat } : null;
       const eff = heatEffects(proj);
       const lvl = shutdownNeed(proj) ? 'danger' : eff.length ? 'hot' : '';
-      const heatcast = `<div class="heatcast ${lvl}"><div class="hc1"><span>🔥 Heat after this turn: <b>${proj}</b>/30 <span class="k">(+${heat} weapons, +${Math.max(0, u.heatBuild)} moving, −${cool} sinks)</span></span><button class="btn small q" data-act="heatinfo">?</button></div>
+      const heatcast = `<div class="heatcast ${lvl}"><div class="hc1"><span>🔥 Heat after this turn: <b>${proj}</b>/30 <span class="k">(${u.heat} now, +${heat} weapons, +${Math.max(0, u.heatBuild)} moving, ${coolTxt})</span></span><button class="btn small q" data-act="heatinfo">?</button></div>
         <div>${eff.length ? `Next turn: <span style="color:${lvl === 'danger' ? 'var(--red)' : 'var(--amber)'}">${eff.join(' · ')}</span>` : '<span style="color:var(--green)">No heat penalties ✓</span>'}</div></div>`;
       extra = `${chips}<div class="row between" style="margin-top:6px"><span class="label">Target</span><b class="neon-m">${esc(t.name.toUpperCase())}</b><span class="mono">range ${pv.dist}</span>${!pv.los.ok ? '<span style="color:var(--red)">NO LOS</span>' : ''}</div>
         ${this.app.hud.weaponList(u, pv, this.ui.weapons)}
