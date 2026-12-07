@@ -453,3 +453,7 @@ details summary { cursor: pointer; margin: 6px 0; }
 @keyframes repIn { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
 .report.out { transform: translateY(8px); }
 .ver { color: var(--cyan); font-family: var(--mono); letter-spacing: 0.06em; font-weight: 400; }
+/* heat bar under the health bar on your mechs' tags */
+.utag .bar.heat { height: 3px; margin-top: 2px; background: rgba(255, 255, 255, 0.12); }
+.utag .bar.heat > i { background: linear-gradient(90deg, #ffd23e, #ff3b5c); }
+.utag .bar.heat.hot { box-shadow: 0 0 6px rgba(255, 90, 60, 0.8); }

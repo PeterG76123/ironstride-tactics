@@ -757,6 +757,7 @@ export class Battle {
     const flush = async () => {
       if (!rep) return;
       const r = rep; rep = null;
+      if (!settings.combatReports) return; // summary cards are optional (Options > Combat summaries)
       this.combatReport(r);
       await wait(650);
     };
@@ -876,14 +877,15 @@ export class Battle {
         case 'fall': {
           const u = st.units[e.unit];
           await units.animateFall(e.unit, e.facing); play('fall');
-          hud.report(`${esc(u.name.toUpperCase())} FALLS`, [`Takes <span class="big">${e.dmg} damage</span> crashing down`], u.side === this.playerSide ? 'en' : 'pl');
+          if (settings.combatReports) hud.report(`${esc(u.name.toUpperCase())} FALLS`, [`Takes <span class="big">${e.dmg} damage</span> crashing down`], u.side === this.playerSide ? 'en' : 'pl');
+          else hud.floater(view, V(e.unit).worldPoint(0.6), `FELL −${e.dmg}`, 'crit');
           await wait(450);
           break;
         }
         case 'heat': {
           const u = st.units[e.unit];
           if (e.to >= 8 || e.to - e.from >= 6) hud.floater(view, V(e.unit).worldPoint(1.15), `HEAT ${e.to}`, 'heat');
-          if (u.side === this.playerSide && e.to >= 5) {
+          if (settings.combatReports && u.side === this.playerSide && e.to >= 5) {
             const fx2 = heatEffects(e.to);
             hud.report(`🔥 ${esc(u.name.toUpperCase())} HEAT ${e.to}`, [fx2.length ? `Next turn: <span class="bad">${fx2.join(' · ')}</span>` : 'Warm, but no penalties yet', `Built ${e.gen}, sinks removed ${e.diss}`], 'en', 3600);
             await wait(500);

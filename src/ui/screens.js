@@ -239,7 +239,7 @@ export class Screens {
       ${seg('animSpeed', 'Animation', [[0.65, 'Slow'], [1, 'Normal'], [2, 'Fast'], [4, 'Turbo']])}
       ${seg('aiSpeed', 'Enemy turns', [[1, 'Watch'], [2, 'Quick']])}
       ${seg('diceMode', 'Your dice', [['auto', 'Auto'], ['manual', 'Tap to roll']])}
-      ${tog('showDice', 'Show dice')}${tog('autoCamera', 'Auto camera')}${tog('showGrid', 'Hex grid')}
+      ${tog('showDice', 'Show dice')}${tog('combatReports', 'Combat summaries')}${tog('autoCamera', 'Auto camera')}${tog('showGrid', 'Hex grid')}
       ${seg('difficulty', 'Default AI', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]))}
       <h3>Graphics</h3>
       ${seg('quality', 'Quality', [['auto', 'Auto'], ['low', 'Low'], ['high', 'High']])}

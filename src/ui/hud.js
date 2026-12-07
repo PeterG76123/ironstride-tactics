@@ -160,7 +160,7 @@ export class Hud {
       const v = units.get(u.id);
       if (!v || u.exited || !v.root.visible) { if (el) el.style.display = 'none'; continue; }
       if (!el) {
-        el = h(`<div class="utag ${u.side === playerSide ? 'pl' : 'en'}"><div class="nm"></div><div class="bar"><i></i></div><div class="st"></div></div>`);
+        el = h(`<div class="utag ${u.side === playerSide ? 'pl' : 'en'}"><div class="nm"></div><div class="bar"><i></i></div>${u.side === playerSide ? '<div class="bar heat"><i></i></div>' : ''}<div class="st"></div></div>`);
         this.tags.appendChild(el);
         this.tagEls.set(u.id, el);
       }
@@ -169,13 +169,20 @@ export class Hud {
       el.style.display = '';
       el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
       const hp = Math.max(0, healthFrac(u));
-      const key = `${u.name}|${hp.toFixed(2)}|${u.prone}|${u.shutdown}|${u.destroyed}|${u.pilot.conscious}`;
+      const key = `${u.name}|${hp.toFixed(2)}|${u.heat}|${u.prone}|${u.shutdown}|${u.destroyed}|${u.pilot.conscious}`;
       if (el.dataset.k !== key) {
         el.dataset.k = key;
-        el.children[0].textContent = u.name.toUpperCase();
-        el.children[1].firstElementChild.style.width = hp * 100 + '%';
-        el.children[1].firstElementChild.style.background = hpColor(hp);
-        el.children[2].textContent = u.destroyed ? '✖ DESTROYED' : [u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
+        el.querySelector('.nm').textContent = u.name.toUpperCase();
+        const hb = el.querySelector('.bar:not(.heat) > i');
+        hb.style.width = hp * 100 + '%';
+        hb.style.background = hpColor(hp);
+        const heatBar = el.querySelector('.bar.heat > i');
+        if (heatBar) {
+          heatBar.style.width = Math.min(100, (u.heat / 30) * 100) + '%';
+          heatBar.parentElement.title = `Heat ${u.heat}/30`;
+          heatBar.parentElement.classList.toggle('hot', u.heat >= 8);
+        }
+        el.querySelector('.st').textContent = u.destroyed ? '✖ DESTROYED' : [u.side === playerSide && u.heat >= 5 ? `🔥${u.heat}` : '', u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
         el.classList.toggle('dead', u.destroyed);
       }
     }
