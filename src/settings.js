@@ -13,6 +13,7 @@ const DEFAULTS = {
   showGrid: true,
   difficulty: 'veteran',
   haptics: true,
+  trainingDone: false,
 };
 export const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* ignore */ }

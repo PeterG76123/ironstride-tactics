@@ -63,6 +63,7 @@ export class Board {
     this.time = 0;
     this.pathGroup = new THREE.Group();
     this.markGroup = new THREE.Group();
+    this.guideGroup = new THREE.Group();
     this.overlay = null;
     view.onUpdate((dt) => this.tick(dt));
   }
@@ -175,6 +176,8 @@ export class Board {
     this.overlayRing.count = 0;
     this.overlayRing.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(tops.length * 3), 3);
     this.overlayRing.renderOrder = 10;
+    this.overlay.frustumCulled = false;
+    this.overlayRing.frustumCulled = false;
     this.root.add(this.overlayRing);
     this.overlay.count = 0;
     this.overlay.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(tops.length * 3), 3);
@@ -182,6 +185,7 @@ export class Board {
     this.root.add(this.overlay);
     this.pathGroup = new THREE.Group(); this.root.add(this.pathGroup);
     this.markGroup = new THREE.Group(); this.root.add(this.markGroup);
+    this.guideGroup = new THREE.Group(); this.root.add(this.guideGroup);
 
     // camera bounds
     const minX = 0, maxX = 1.5 * (map.w - 1);
@@ -310,6 +314,7 @@ export class Board {
     if (this.water) this.water.material.emissiveIntensity = 0.35 + Math.sin(this.time * 1.5) * 0.12;
     if (this.lava) this.lava.material.color.setHSL(0.04 + Math.sin(this.time * 2) * 0.012, 1, 0.5 + Math.sin(this.time * 3.1) * 0.06);
     if (this.overlay) this.overlay.material.opacity = 0.32 + Math.sin(this.time * 4) * 0.08;
+    for (const m of this.guideGroup.children) { m.rotation.y += dt * 1.5; const k = 1 + Math.sin(this.time * 5) * 0.08; m.scale.set(k, 1, k); }
     if (this.markGroup) for (const m of this.markGroup.children) if (m.userData.spin) m.rotation.y += dt * m.userData.spin;
   }
 
@@ -399,6 +404,21 @@ export class Board {
     this.markGroup.add(m);
     onTop(m);
     return m;
+  }
+  // Tutorial guide: a pulsing beacon over one hex (not cleared by battle redraws)
+  setGuide(q, r, color = 0xffd23e) {
+    this.guideGroup.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+    this.guideGroup.clear();
+    if (q === null || q === undefined || !this.map) return;
+    const w = hexWorld(this.map, q, r);
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(hexRingGeo(0.95, 0.12).rotateY(Math.PI / 6), new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3, 6, 1, true).translate(0, 1.5, 0), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.5, 4).rotateX(Math.PI).translate(0, 2.2, 0), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+    g.add(ring, beam, tip);
+    ring.renderOrder = 12;
+    g.position.copy(w).y += 0.06;
+    this.guideGroup.add(g);
   }
   setGridVisible(v) { if (this.grid) this.grid.visible = v; }
 }

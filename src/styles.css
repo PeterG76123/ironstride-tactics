@@ -248,3 +248,22 @@ table.stats th { font-family: var(--display); font-size: 10px; letter-spacing: 0
   .btn { letter-spacing: 0.08em; }
   .opt { grid-template-columns: 100px 1fr 40px; }
 }
+
+/* ------------------------------------------------------------ training coach */
+.coach { position: absolute; z-index: 15; top: calc(60px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 16px)); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; border-color: rgba(255, 210, 62, 0.7); box-shadow: 0 0 24px rgba(255, 210, 62, 0.25), 0 10px 40px rgba(0, 0, 0, 0.6); animation: screenIn 0.3s ease-out; }
+.coach .ct { font-family: var(--display); font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; color: #ffd23e; text-shadow: 0 0 10px rgba(255, 210, 62, 0.6); }
+.coach .cx { font-size: 15px; line-height: 1.45; color: #e6f6ff; }
+.coach .cx b { color: #fff; }
+.coach .actions { position: static; padding: 0; }
+.coach.min .cx, .coach.min .actions, .coach.min .hint { display: none; }
+#hud.training .roster { display: none; }
+@keyframes tutPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 210, 62, 0.0); border-color: #ffd23e; } 50% { box-shadow: 0 0 22px 4px rgba(255, 210, 62, 0.75); border-color: #fff; } }
+
+@media (min-width: 900px) and (orientation: landscape) {
+  .coach { left: calc(10px + var(--safe-l)); transform: none; width: 330px; }
+}
+@media (orientation: portrait) {
+  .coach { padding: 9px 11px; gap: 5px; }
+  .coach .cx { font-size: 13.5px; line-height: 1.35; }
+  .coach .ct { font-size: 13px; }
+}

@@ -13,6 +13,7 @@ import { hexWorld } from './render/board.js';
 import { play, playMusic, MUSIC } from './audio.js';
 import { settings } from './settings.js';
 import { esc } from './ui/hud.js';
+import { Tutorial } from './tutorial.js';
 
 const SAVE_KEY = 'ironstride-tactics-battle';
 const C = { walk: 0x2ef6ff, run: 0xffb42e, jump: 0xff3df2, target: 0xff3b5c, self: 0xffffff };
@@ -52,6 +53,7 @@ export class Battle {
     const { state, events } = createBattle(cfg);
     this.begin(state, events, onEnd);
   }
+  get training() { return this.state?.meta?.mode === 'training'; }
   resume(state, onEnd) { this.begin(state, [], onEnd); }
   begin(state, events, onEnd) {
     this.state = state;
@@ -75,11 +77,16 @@ export class Battle {
     playMusic([MUSIC.combat1, MUSIC.combat2, MUSIC.combat3][state.seed % 3]);
     this.ui = null;
     this.running = true;
+    this.tutorial?.destroy();
+    this.tutorial = this.training ? new Tutorial(this.app) : null;
+    hud.el.classList.toggle('training', !!this.tutorial);
     this.playEvents(events).then(() => this.next());
   }
   stop() {
     this.running = false;
     this.unhookTags?.();
+    this.tutorial?.destroy();
+    this.tutorial = null;
     this.app.hud.show(false);
     this.app.board.clearPath(); this.app.board.clearMarks?.(); this.app.board.setHighlights([]);
   }
@@ -118,6 +125,7 @@ export class Battle {
     const keep = this.ui && p.units.includes(this.ui.unit) && this.ui.phase === p.phase;
     const uid = keep ? this.ui.unit : this.pickDefault(p);
     this.select(uid, p);
+    this.tutorial?.check({ trigger: 'prompt', p, state: st });
   }
   pickDefault(p) {
     // closest-to-enemy first in weapons, slowest first in movement
@@ -139,6 +147,7 @@ export class Battle {
     const res = act(this.state, a);
     if (!res.ok) { play('error'); this.app.hud.banner(res.error, 'en', 1200); this.busy = false; return; }
     play('confirm');
+    this.tutorial?.check({ trigger: 'action', action: a, state: this.state });
     this.setUI(null);
     this.app.board.clearPath(); this.app.board.clearMarks(); this.app.board.setHighlights([]);
     await this.playEvents(res.events);
@@ -203,7 +212,10 @@ export class Battle {
   focus(u) {
     const w = hexWorld(this.state.map, u.q, u.r);
     const portrait = window.innerWidth < window.innerHeight;
-    this.app.view.rig.focus(w.x, w.z + (portrait ? 2.2 : 0.5));
+    // in training, frame the ground ahead (north) of the unit so the coach panel doesn't hide it
+    const lead = this.tutorial ? (portrait ? -1.2 : 0) : 0;
+    const side = this.tutorial && !portrait && window.innerWidth > 900 ? -3.5 : 0;
+    this.app.view.rig.focus(w.x + side, w.z + (portrait ? 2.2 : 0.5) + lead);
   }
   centerOnSelected() { if (this.ui) this.focus(this.state.units[this.ui.unit]); }
 

@@ -10,6 +10,7 @@ import { settings, saveSettings, resetSettings } from '../settings.js';
 import { play, playMusic, MUSIC, applyVolumes, updateMusicVolume } from '../audio.js';
 import { CREDITS } from '../manifest.js';
 import { Battle } from '../battle.js';
+import { trainingConfig } from '../tutorial.js';
 import { esc } from './hud.js';
 
 const CAMP_KEY = 'ironstride-tactics-campaign';
@@ -53,6 +54,7 @@ export class Screens {
       <div class="menu">
         ${save ? '<button class="btn primary" data-go="continue">Continue Battle</button>' : ''}
         <button class="btn ${save ? '' : 'primary'}" data-go="campaign">Campaign${camp ? ' · ' + esc(FACTIONS[camp.faction].short) : ''}</button>
+        <button class="btn ${settings.trainingDone ? '' : 'amber'}" data-go="training">Training${settings.trainingDone ? '' : ' · start here'}</button>
         <button class="btn" data-go="skirmish">Skirmish</button>
         <button class="btn" data-go="options">Options</button>
         <button class="btn" data-go="help">How to Play</button>
@@ -63,9 +65,21 @@ export class Screens {
       continue: () => this.app.resume(save),
       campaign: () => this.campaignMenu(),
       skirmish: () => this.skirmishSetup(),
+      training: () => this.training(),
       options: () => this.options(() => this.title()),
       help: () => this.help(() => this.title()),
       credits: () => this.credits(),
+    });
+  }
+
+  // ---------------------------------------------------------------- training
+  training() {
+    this.app.startBattle(trainingConfig(), (state) => {
+      const won = state.winner === 0;
+      if (won) { settings.trainingDone = true; saveSettings(); }
+      this.results(state, () => (won ? this.title() : this.training()), won
+        ? ['Training complete. You are cleared for skirmish and campaign duty.', 'Tip: try a Skirmish with a full lance next, or start the Campaign.']
+        : ['The simulator reset. Press Continue to try again.']);
     });
   }
 

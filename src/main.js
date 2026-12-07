@@ -64,7 +64,8 @@ app.startBattle = (cfg, onEnd) => {
 app.resume = (state) => {
   app.screens.clear();
   app.showBackdrop(false);
-  const onEnd = state.meta?.mode === 'campaign' ? (s) => app.screens.missionOver(s) : (s) => app.screens.results(s, () => app.screens.skirmishSetup());
+  const mode = state.meta?.mode;
+  const onEnd = mode === 'campaign' ? (s) => app.screens.missionOver(s) : mode === 'training' ? (s) => app.screens.results(s, () => app.screens.title()) : (s) => app.screens.results(s, () => app.screens.skirmishSetup());
   app.battle.resume(state, onEnd);
 };
 app.applySettings = () => {
