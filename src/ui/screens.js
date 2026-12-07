@@ -366,7 +366,7 @@ export class Screens {
       <p class="brief">IRONSTRIDE TACTICS is an original hex-based mech strategy game. All names, factions and rules text are original.</p>
       <table class="stats"><tr><th>Asset</th><th>Author</th><th>License</th></tr>
       ${CREDITS.map((c) => `<tr><td>${esc(c.what)}</td><td>${c.url ? `<a href="${c.url}" target="_blank" rel="noopener" style="color:var(--cyan)">${esc(c.who)}</a>` : esc(c.who)}</td><td>${esc(c.lic)}</td></tr>`).join('')}</table>
-      <p class="hint">CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC0: https://creativecommons.org/publicdomain/zero/1.0/ · SIL OFL: https://openfontlicense.org</p>
+      <p class="hint">CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/ · CC0: https://creativecommons.org/publicdomain/zero/1.0/ · SIL OFL: https://openfontlicense.org</p>
     </div></div>`, { back: () => this.title() });
   }
 }

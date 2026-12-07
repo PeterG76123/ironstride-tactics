@@ -539,7 +539,7 @@ export class Battle {
           });
           break;
         }
-        case 'stand': V(e.unit)?.setProne(false); play('servo'); await wait(400); break;
+        case 'stand': V(e.unit)?.setProne(false); play('stand'); await wait(400); break;
         case 'exit': {
           const v = V(e.unit);
           fx.explosion(v.worldPoint(0.3), 0.4);
@@ -578,20 +578,21 @@ export class Battle {
           if (e.struct) fx.puff(p, true, 0.6, 0.8);
           hud.floater(view, p, `-${e.armor + e.struct} ${e.loc}${e.rear ? '(R)' : ''}`, 'dmg');
           units.flinch(e.unit);
-          play('hitArmor', { vol: 0.5 });
+          play(e.struct ? 'hit' : 'hitArmor', { vol: 0.7 });
           await wait(90);
           break;
         }
         case 'cover': hud.floater(view, V(e.unit).worldPoint(0.2), 'COVER', 'miss'); break;
         case 'pd': { const v = V(e.unit); fx.sparks(v.worldPoint(0.9), 0xffff60, 16); hud.floater(view, v.worldPoint(1), 'POINT DEFENSE', 'heat'); play('mg'); break; }
-        case 'crit': hud.floater(view, V(e.unit).worldPoint(0.8), `CRIT ${e.item}`, 'crit'); play('crit'); await wait(250); break;
+        case 'crit': hud.floater(view, V(e.unit).worldPoint(0.8), `CRIT ${e.item}`, 'crit'); play('crit'); if (st.units[e.unit].side === this.playerSide) play('alarm', { vol: 0.6 }); await wait(250); break;
         case 'locDestroyed': { const v = V(e.unit); fx.explosion(v.worldPoint(0.6), 0.5); play('expS'); hud.floater(view, v.worldPoint(0.9), `${LOC_NAMES[e.loc]} DESTROYED`, 'crit'); view.rig.shake(0.1); await wait(300); break; }
         case 'explosion': { const v = V(e.unit); fx.explosion(v.worldPoint(0.5), 1.2); play('ammoBoom'); view.rig.shake(0.35); await wait(500); break; }
         case 'destroyed': {
           const v = V(e.unit);
           fx.explosion(v.worldPoint(0.5), 1.6);
           setTimeout(() => fx.explosion(v.worldPoint(0.7), 1), 250 / speed);
-          play('expL');
+          play('boom');
+          setTimeout(() => play('expL', { vol: 0.7 }), 220 / speed);
           view.rig.shake(0.45);
           v.destroy();
           hud.banner(`${st.units[e.unit].name.toUpperCase()} DESTROYED`, st.units[e.unit].side === this.playerSide ? 'en' : 'pl', 1400);
@@ -609,7 +610,7 @@ export class Battle {
           void u;
           break;
         }
-        case 'heatroll': hud.showDice(e.roll, e.need, 'Shutdown avoid', e.ok); await wait(600); break;
+        case 'heatroll': play('heatwarn', { vol: 0.8 }); hud.showDice(e.roll, e.need, 'Shutdown avoid', e.ok); await wait(600); break;
         case 'shutdown': hud.floater(view, V(e.unit).worldPoint(1.1), 'SHUTDOWN', 'crit'); play('shutdown'); await wait(400); break;
         case 'startup': hud.floater(view, V(e.unit).worldPoint(1.1), 'RESTART', 'heat'); play('startup'); break;
         case 'declarePhys': break;
@@ -672,7 +673,7 @@ export class Battle {
       fx.explosion(to, def.dmg >= 10 || def.count ? 0.5 : 0.3);
       play(def.dmg >= 10 ? 'expS' : 'hit', { vol: 0.7 });
     } else hud.floater(view, to, 'MISS', 'miss');
-    hud.showDice(e.roll, e.need, def.short, e.hit);
+    hud.showDice(e.roll, e.need, def.short, e.hit, false);
     await wait(def.count ? 120 : 220);
   }
 }

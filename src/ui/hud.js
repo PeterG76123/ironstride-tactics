@@ -5,6 +5,7 @@ import { walkMP, runMP, jumpMP, dissipation, healthFrac, isLocDestroyed } from '
 import { PHASES } from '../engine/game.js';
 import { prob2d6 } from '../engine/rng.js';
 import { settings } from '../settings.js';
+import { play } from '../audio.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -168,8 +169,9 @@ export class Hud {
     this.floaters.appendChild(el);
     setTimeout(() => el.remove(), 1500);
   }
-  showDice(roll, need, label, ok) {
+  showDice(roll, need, label, ok, sound = true) {
     if (!settings.showDice) return;
+    if (sound) play('dice', { vol: 0.5 });
     const box = h(`<div class="dicebox panel"><span class="label">${esc(label)}</span><span class="die roll">${roll.a}</span><span class="die roll">${roll.b}</span><span class="res ${ok ? 'ok' : 'no'}">${roll.total} vs ${need}+ ${ok ? 'HIT' : 'MISS'}</span></div>`);
     this.dice.innerHTML = '';
     this.dice.appendChild(box);

@@ -32,12 +32,18 @@ Pushing to `main` deploys to GitHub Pages (`.github/workflows/pages.yml`).
 | "Basic Mech" (poly.pizza/m/6DWG0Xex7td) | Mike Rezl | CC-BY 3.0 |
 | "Mech concept" (poly.pizza/m/51h2ELk0o6n) | Raul Yo | CC-BY 3.0 |
 | "Mech Assault Walker" (poly.pizza/m/6s3_n8xzzvo) | Alimayo Arango | CC-BY 3.0 |
-| Hexagon Kit, Nature Kit, Particle Pack, Crosshair Pack, Sci-Fi Sounds, Interface Sounds, Music Jingles | Kenney | CC0 |
+| Hexagon Kit, Nature Kit, Particle Pack, Crosshair Pack, Interface Sounds, Music Jingles, Casino Audio (dice) | Kenney | CC0 |
 | Kloppenheim 02 (Pure Sky) | Poly Haven | CC0 |
 | "kurt" space skybox | Calinou | CC0 |
-| "Mech Stomp / Step Sound" | hc (OpenGameArt) | CC0 |
+| Sci-Fi Pack Vol 1 (energy shots, plasma, charge, boost, power-up/down) | JC Sounds | CC-BY 4.0 (opengameart.org/content/jc-sounds-sci-fi-pack-vol-1) |
+| "Tesla coil powered death ray", "Big low frequency explosion boom" | Hansjörg Malthaner (Varkalandar) | CC-BY 4.0 |
+| Chaingun shots, 4 projectile launches, 2 high quality explosions | Michel Baradari (apollo-music.de) | CC-BY 3.0 |
+| 3 Background Crash Explosion Bangs | Copyright 2012 Iwan "qubodup" Gabovitch (qubodup.net) | CC-BY 3.0 |
+| Robotic mechanic step sounds | Lee Barkovich (submitted by qubodup) | CC-BY 3.0 |
+| Doomsday Laser Cannon (TAD), Laser weapon burst fire (celestialghost8), Electricity Game Sound Pack (faxcorp), 25 bang SFX + 75 breaking/falling/hit SFX (rubberduck), Naval Battle Sounds / Rocket launch / Impact / Metal Clang (qubodup), Mechanical Explosion (Spring Spring), Machine shutting down (Cough-E), Boost (EZduzziteh) | various (OpenGameArt) | CC0 |
+| Blowtorch, evacuation alarm, falling steel bars | Joseph Sardin (BigSoundBank) | CC0 |
 | "Friendly Talk On a Robotic Battlefield" | illin (OpenGameArt) | CC0 |
 | "Midnight Drive" | congusbongus (OpenGameArt) | CC0 |
 | Orbitron, Rajdhani fonts | Matt McInerney; Indian Type Foundry | SIL OFL 1.1 (see `public/assets/fonts/`) |
 
-CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/. Asset files were recolored, resized or converted (FBX to GLB) for the web.
+CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/. Asset files were recolored, resized, trimmed, re-levelled or converted (FBX to GLB, audio to mono WAV) for the web.

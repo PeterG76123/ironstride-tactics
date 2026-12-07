@@ -82,7 +82,10 @@ const unlock = async () => {
   applyVolumes();
   setMusicFiles(Object.fromEntries(Object.entries(MUSIC_FILES).map(([k, v]) => [k, BASE + v])));
   playMusic(app.battle.running ? MUSIC.combat1 : MUSIC.title);
-  await loadSamples(Object.fromEntries(Object.entries(SOUNDS).map(([k, list]) => [k, list.map((u) => BASE + u)])));
+  await loadSamples(Object.fromEntries(Object.entries(SOUNDS).map(([k, spec]) => {
+    const urls = (Array.isArray(spec) ? spec : spec.urls).map((u) => BASE + u);
+    return [k, Array.isArray(spec) ? urls : { ...spec, urls }];
+  })));
 };
 window.addEventListener('pointerdown', unlock, { capture: true });
 window.addEventListener('keydown', unlock, { capture: true });

@@ -123,10 +123,13 @@ const SFX = {
 // ------------------------------------------------------------------ sampled sounds
 // name -> array of AudioBuffers (variants). Filled by loadSamples() if asset files exist.
 const SAMPLES = {};
+const SAMPLE_GAIN = {};
 export async function loadSamples(manifest) {
   if (!ctx) return;
-  await Promise.all(Object.entries(manifest).map(async ([name, urls]) => {
+  await Promise.all(Object.entries(manifest).map(async ([name, spec]) => {
+    const urls = Array.isArray(spec) || typeof spec === 'string' ? spec : spec.urls;
     const bufs = [];
+    if (spec.gain) SAMPLE_GAIN[name] = spec.gain;
     for (const url of [].concat(urls)) {
       try {
         const r = await fetch(url);
@@ -143,7 +146,9 @@ function playSample(name, t, dest, rate = 1) {
   const s = ctx.createBufferSource();
   s.buffer = list[Math.floor(Math.random() * list.length)];
   s.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
-  s.connect(dest); s.start(t);
+  if (SAMPLE_GAIN[name]) { const g = ctx.createGain(); g.gain.value = SAMPLE_GAIN[name]; s.connect(g); g.connect(dest); }
+  else s.connect(dest);
+  s.start(t);
   return true;
 }
 
