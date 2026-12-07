@@ -99,6 +99,7 @@ export class CareerUI {
       sell: (uid) => { const m = this.c.mechs.find((x) => x.uid === +uid); this.s.confirm(`Sell ${MECHS[m.chassis].name}?`, `You will receive ${cr(K.sellValue(m))}.`, () => this.act(() => K.sell(this.c, +uid), 'Sold'), () => this.hub()); },
       hire: (kind) => this.act(() => K.hire(this.c, kind), 'Pilot hired'),
       dismiss: (pid) => this.act(() => K.dismiss(this.c, +pid), 'Pilot dismissed'),
+      newboard: () => { play('ui'); K.newBoard(this.c); this.hub('contracts'); },
       train: () => this.training(),
       retire: () => this.s.confirm('Retire this career?', 'Your mechs, pilots and credits will be lost. Free Battle stays unlocked if you unlocked it.', () => { K.deleteCareer(); this.s.title(); }, () => this.hub()),
     });
@@ -123,6 +124,7 @@ export class CareerUI {
       <div class="cl">${esc(k.employer)} · ${esc(BIOMES[k.biome].name)} · ${TYPE_LABEL[k.type]} · <span class="tier ${k.tier}">${k.kind === 'story' ? 'Story' : K.loadCareer() && ({ easy: 'Easy', normal: 'Standard', hard: 'Hard' })[k.tier]}</span>${k.salvage ? ' · Salvage' : ''}</div>
       <div class="lance" style="margin-top:4px">${k.enemies.map((id) => `<span class="chip"><b>${esc(MECHS[id].name.toUpperCase())}</b> ${MECHS[id].tons}t</span>`).join('')}</div></div>`;
     return `<div class="clist">${st && !st.locked ? job(st) : ''}${c.contracts.map(job).join('')}
+      <button class="btn small" data-go="newboard">↻ Look for other work</button>
       ${st && st.locked ? `<div class="hint">★ Next story contract (${esc(st.mission.title)}) unlocks when you own ${st.needs} mechs.</div>` : ''}
       <div class="actions" style="justify-content:space-between"><button class="btn small" data-go="train">Training simulator${c.trainingPaid ? '' : ` (+${cr(K.TRAINING_PAY)})`}</button><button class="btn small danger" data-go="retire">Retire career</button></div></div>`;
   }

@@ -159,42 +159,74 @@ function deployable(c) {
   const mechs = c.mechs.filter((m) => !m.wrecked).sort((a, b) => MECHS[b.chassis].tons - MECHS[a.chassis].tons);
   return mechs.slice(0, Math.min(4, c.pilots.length));
 }
-const EMPLOYERS = ['Starglass Consortium', 'Harrow Valley Co-op', 'Free Traders of Kiln', 'Hollowfrost Mining Guild', 'Veyra Survey Office', 'Glassworks Cartel'];
-const OPS = { destroy: ['SCRAP RUN', 'CLEAN SWEEP', 'HAMMERFALL', 'RED LEDGER', 'NIGHT WORK'], survive: ['HOLD THE LINE', 'IRON WALL', 'LAST LIGHT'], breakthrough: ['SMASH AND GRAB', 'OPEN ROAD', 'BREAKOUT'] };
+const EMPLOYERS = ['Starglass Consortium', 'Harrow Valley Co-op', 'Free Traders of Kiln', 'Hollowfrost Mining Guild', 'Veyra Survey Office', 'Glassworks Cartel',
+  'Duskmere Salvage', 'Ashline Rail Authority', 'Saltpan Water Board', 'Copperhook Freight', 'Emberfield Colony Council', 'Lantern Reach Hospice', 'Orrin & Vale Insurers', 'Brightwater Relay Station'];
+const OPS = {
+  destroy: ['SCRAP RUN', 'CLEAN SWEEP', 'HAMMERFALL', 'RED LEDGER', 'NIGHT WORK', 'PEST CONTROL', 'BAD DEBT', 'DUST DEVIL', 'TIN CAN', 'LOOSE BOLT', 'COLD CALL', 'SHORT FUSE', 'GLASS JAW', 'TRIPWIRE', 'BLACK MARK', 'RUST BUCKET'],
+  survive: ['HOLD THE LINE', 'IRON WALL', 'LAST LIGHT', 'STAND FAST', 'DEAD WEIGHT', 'NAIL DOWN', 'FENCE POST', 'LONG NIGHT', 'ANVIL'],
+  breakthrough: ['SMASH AND GRAB', 'OPEN ROAD', 'BREAKOUT', 'FAST LANE', 'RUNNING START', 'GATECRASH', 'EXIT WOUND', 'SKIP TRACE', 'DAYLIGHT'],
+};
+// one line of story per job, so boards don't all read the same
+const FLAVOR = {
+  destroy: ['Raiders hit a supply convoy and are still picking over the wreckage.', 'A scavenger crew has been stripping relay towers along the ridge.', 'Somebody\'s mechs keep probing the perimeter at night.', 'A deserter lance went rogue and is shaking down local farms.', 'Claim jumpers moved onto a dig site that isn\'t theirs.', 'Pirates set up a toll on the trade road.', 'A rival outfit is poaching salvage in the area.'],
+  survive: ['A survey team needs cover while they pack up their gear.', 'A stalled cargo hauler needs guarding until the tow arrives.', 'Hold a pumping station while engineers restart it.', 'Keep a field hospital safe until evacuation flyers land.'],
+  breakthrough: ['A courier package has to reach the north road, no questions asked.', 'Punch through a blockade before the pass closes.', 'Get past a checkpoint the locals say is "lightly" held.', 'Run sensitive cargo through contested ground.'],
+};
 const TIERS = { easy: { mult: 0.7, pay: 1.0, gunnery: 5, piloting: 6, label: 'Easy' }, normal: { mult: 1.0, pay: 1.4, gunnery: 4, piloting: 5, label: 'Standard' }, hard: { mult: 1.35, pay: 1.9, gunnery: 4, piloting: 4, label: 'Hard' } };
 
 export function genBoard(c) {
   const out = [];
-  const rng = makeRng(c.seed + (c.won + c.lost) * 977 + c.nextId * 13);
+  c.boardRolls = (c.boardRolls || 0);
+  const rng = makeRng(c.seed + (c.won + c.lost) * 977 + c.nextId * 13 + c.boardRolls * 7919);
+  const pick = (arr, used) => { const free = arr.filter((x) => !used.has(x)); const x = (free.length ? free : arr)[Math.floor(rng() * (free.length ? free : arr).length)]; used.add(x); return x; };
   const dep = deployable(c);
   const myTons = dep.reduce((s, m) => s + MECHS[m.chassis].tons, 0) || 20;
   const n = Math.max(1, dep.length);
   const first = c.won + c.lost === 0;
-  const tiers = first ? ['easy', 'easy', 'normal'] : ['easy', 'normal', 'hard'];
+  // plenty of easy work while you build up a lance; more variety once you're established
+  const early = ownedCount(c) < FREE_UNLOCK_MECHS;
+  const tiers = first ? ['easy', 'easy', 'easy', 'normal'] : early ? ['easy', 'easy', 'easy', 'normal', 'hard'] : ['easy', 'easy', 'normal', 'normal', 'hard'];
+  const usedTitles = new Set(c.lastTitles || []), usedEmp = new Set(), usedLineups = new Set(), usedFlavor = new Set(), usedBiomes = new Set();
   tiers.forEach((tier, i) => {
     const T = TIERS[tier];
     let type = 'destroy';
     const r = rng();
-    if (n >= 2 && r < 0.2) type = 'survive';
-    else if (n >= 2 && r < 0.4) type = 'breakthrough';
-    const count = Math.max(1, Math.min(5, n + (tier === 'hard' ? 1 : 0) - (tier === 'easy' && n > 2 ? 1 : 0)));
-    const enemies = first && i === 0 ? ['skitter'] : pickForce(Math.max(20, myTons * T.mult * (count / n)), count, Math.floor(rng() * 1e9));
+    if (!(first && i === 0)) { if (r < 0.2) type = 'survive'; else if (r < 0.36) type = 'breakthrough'; }
+    let count = Math.max(1, Math.min(5, n + (tier === 'hard' ? 1 : 0) - (tier === 'easy' && n > 2 ? 1 : 0)));
+    if (tier === 'easy' && n === 1 && myTons >= 40 && rng() < 0.3) count = 2; // a pair of light raiders
+    // extra enemies beyond your lance size scale gently, or a lone mech meets two heavies
+    const ratio = count > n ? Math.sqrt(count / n) : count / n;
+    const jitter = tier === 'easy' ? 0.7 + rng() * 0.6 : 0.85 + rng() * 0.3;
+    const target = myTons * T.mult * jitter * ratio;
+    let enemies;
+    for (let tries = 0; tries < 10; tries++) {
+      const t = tries ? target * (0.65 + rng() * 0.6) : target; // nudge the size if this lineup is already on the board
+      enemies = first && i === 0 ? ['skitter'] : pickForce(Math.max(20 * count, t), count, Math.floor(rng() * 1e9));
+      if (!usedLineups.has(enemies.join())) break;
+    }
+    usedLineups.add(enemies.join());
     const eTons = enemies.reduce((s, id) => s + MECHS[id].tons, 0);
     const typeMult = type === 'survive' ? 0.9 : type === 'breakthrough' ? 1.1 : 1;
     const pay = Math.round((eTons * 1700 * T.pay * typeMult + 18000) / 1000) * 1000;
-    const biome = BIOME_ORDER[Math.floor(rng() * BIOME_ORDER.length)];
-    const ops = OPS[type];
+    const biome = pick(BIOME_ORDER, usedBiomes);
     const ef = rng() < 0.5 ? 'cinder' : 'argent';
     out.push({
       id: `${Date.now().toString(36)}${i}`, kind: 'job', tier, type, enemies, pay, biome,
       size: enemies.length + n <= 4 ? 'small' : enemies.length + n <= 7 ? 'medium' : 'large',
       seed: Math.floor(rng() * 1e9), salvage: tier !== 'easy' || rng() < 0.5,
-      title: ops[(Math.floor(rng() * ops.length) + i) % ops.length], employer: EMPLOYERS[(Math.floor(rng() * EMPLOYERS.length) + i * 2) % EMPLOYERS.length],
+      title: pick(OPS[type], usedTitles), employer: pick(EMPLOYERS, usedEmp), flavor: pick(FLAVOR[type], usedFlavor),
       enemyFaction: ef, gunnery: T.gunnery, piloting: T.piloting,
       objective: type === 'survive' ? { type, turns: 7 } : type === 'breakthrough' ? { type, needed: Math.max(1, Math.ceil(n / 2)), maxTurns: 14 } : { type, maxTurns: 25 },
     });
   });
+  c.lastTitles = out.map((k) => k.title);
   return out;
+}
+// Ask around for different work (free): rerolls the job board
+export function newBoard(c) {
+  c.boardRolls = (c.boardRolls || 0) + 1;
+  c.contracts = genBoard(c);
+  saveCareer(c);
 }
 export function storyContract(c) {
   const C = CAMPAIGNS[c.faction];
@@ -210,7 +242,7 @@ export function storyContract(c) {
 export function contractBrief(k) {
   if (k.kind === 'story') return k.briefing;
   const what = { destroy: 'Destroy every hostile mech in the area.', survive: `Hold your ground for ${k.objective.turns} turns.`, breakthrough: `Get ${k.objective.needed} of your mechs off the NORTH edge within ${k.objective.maxTurns} turns.` }[k.type];
-  return `${k.employer} is hiring. ${k.enemies.length} hostile mech${k.enemies.length > 1 ? 's' : ''} ${k.type === 'survive' ? 'will hit your position' : k.enemies.length > 1 ? 'are operating in the area' : 'is operating in the area'}.\n\n${what}${k.salvage ? '\n\nSalvage rights included: you may claim one wreck afterwards.' : ''}`;
+  return `${k.employer} is hiring.${k.flavor ? ' ' + k.flavor : ''} ${k.enemies.length} hostile mech${k.enemies.length > 1 ? 's' : ''} ${k.type === 'survive' ? 'will hit your position' : k.enemies.length > 1 ? 'are operating in the area' : 'is operating in the area'}.\n\n${what}${k.salvage ? '\n\nSalvage rights included: you may claim one wreck afterwards.' : ''}`;
 }
 
 // Build a battle config for a contract with chosen owned mechs (uids)
