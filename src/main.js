@@ -121,7 +121,16 @@ loadAssets(MANIFEST, (f) => { bar.style.width = Math.round(f * 100) + '%'; }).th
 });
 // Offline support (production builds only)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register(BASE + 'sw.js').catch((e) => console.warn('SW failed', e)));
+  // When a new version's service worker takes over, reload once so the player sees it.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloaded) return;
+    reloaded = true;
+    app.battle.save();
+    location.reload();
+  });
+  window.addEventListener('load', () => navigator.serviceWorker.register(BASE + 'sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch((e) => console.warn('SW failed', e)));
 }
 window.__app = app;
 app.settings = settings;

@@ -80,7 +80,7 @@ export class Screens {
         <button class="btn" data-go="help">How to Play</button>
         <button class="btn" data-go="credits">Credits</button>
       </div>
-      <div class="foot">v0.1 · original game in the IRONSTRIDE universe · tap anywhere to enable sound</div>
+      <div class="foot">v0.2 · original game in the IRONSTRIDE universe · tap anywhere to enable sound</div>
     </div>`, {
       continue: () => this.app.resume(save),
       career: () => this.app.career.open(),
