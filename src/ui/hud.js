@@ -104,7 +104,7 @@ export class Hud {
       const cls = ['rost', u.id === selId ? 'sel' : '', hv.dead || u.exited ? 'dead' : '', !actable.has(u.id) && !hv.dead ? 'done' : ''].join(' ');
       return `<div class="${cls}" data-act="pick" data-arg="${u.id}" data-unit="${u.id}"><div class="n"><span>${esc(u.name.toUpperCase())}</span><span class="hpt">${u.exited ? 'EXIT' : hv.dead ? 'KIA' : hp + '%'}</span></div>
         <div class="bar hpb"><i style="width:${hp}%;background:${hpColor(hp / 100)}"></i></div>
-        <div class="bar heat" data-heat="${u.id}">${this.heatBarHTML()}</div>${notes && notes[u.id] ? `<div class="why ${notes[u.id].ok ? 'ok' : 'no'}">${notes[u.id].ok ? '🎯' : '✖'} ${esc(notes[u.id].text)}</div>` : ''}</div>`;
+        <div class="bar heat" data-heat="${u.id}">${this.heatBarHTML()}</div><div class="rst"></div>${notes && notes[u.id] ? `<div class="why ${notes[u.id].ok ? 'ok' : 'no'}">${notes[u.id].ok ? '🎯' : '✖'} ${esc(notes[u.id].text)}</div>` : ''}</div>`;
     }).join('');
     this.rosterState = state;
     el.querySelectorAll('.bar.heat[data-heat]').forEach((b) => this.paintHeat(b, state.units[+b.dataset.heat]));
@@ -235,9 +235,17 @@ export class Hud {
       const u = state.units[+r.dataset.unit];
       if (!u || u.exited) return;
       const hv = this.healthView(u), hp = Math.round(hv.hp * 100);
-      const k = `${hp}|${hv.dead}`;
+      const heat = this.heatView(u).total;
+      const k = `${hp}|${hv.dead}|${heat}|${u.shutdown}|${u.prone}|${u.pilot.conscious}`;
       if (r.dataset.k === k) return;
       r.dataset.k = k;
+      // status line: heat once it starts to bite, plus anything that stops the mech acting
+      const st = r.querySelector('.rst');
+      const flags = hv.dead ? [] : [u.shutdown ? '<b class="bad">SHUTDOWN</b>' : '', !u.pilot.conscious ? '<b class="bad">PILOT KO</b>' : '', u.prone ? '<b class="warn">PRONE</b>' : ''].filter(Boolean);
+      const hot = !hv.dead && heat >= 5 ? `<span class="${heat >= 14 ? 'bad' : 'warn'}">🔥${heat}</span>` : '';
+      st.innerHTML = [hot, ...flags].filter(Boolean).join(' ');
+      st.style.display = st.innerHTML ? '' : 'none';
+      r.classList.toggle('down', !hv.dead && (u.shutdown || !u.pilot.conscious));
       r.querySelector('.hpt').textContent = hv.dead ? 'KIA' : hp + '%';
       const i = r.querySelector('.hpb > i');
       i.style.width = hp + '%'; i.style.background = hpColor(hp / 100);
