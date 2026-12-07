@@ -100,6 +100,9 @@ export const SOUNDS = {
   toggle: [S + 'toggle_001.ogg', S + 'switch_002.ogg'],
   tick: [S + 'tick_001.ogg'],
 };
+// Radio voice lines (generated with Windows text-to-speech, radio-processed): name -> variant count
+const VOICE_COUNTS = { alpha: 1, damage: 2, defeat: 1, enemydown: 1, fire: 5, heat: 1, hold: 2, holdfire: 2, initlose: 1, initwin: 1, jump: 2, kill: 3, lost: 2, melee: 2, move: 5, run: 2, select: 4, shutdown: 1, stand: 1, training: 1, victory: 1 };
+export const VOICES = Object.fromEntries(Object.entries(VOICE_COUNTS).map(([k, n]) => ['v_' + k, Array.from({ length: n }, (_, i) => `assets/voice/${k}_${i + 1}.wav`)]));
 export const MUSIC_FILES = { 0: 'assets/music/menu.ogg', 4: 'assets/music/menu.ogg', 1: 'assets/music/battle.ogg', 3: 'assets/music/battle.ogg', 5: 'assets/music/victory.ogg' };
 
 export const CREDITS = [
@@ -128,6 +131,7 @@ export const CREDITS = [
   { what: 'Blowtorch, evacuation alarm, falling steel bars', who: 'Joseph Sardin (BigSoundBank)', lic: 'CC0', url: 'https://bigsoundbank.com' },
   { what: '"Friendly Talk On a Robotic Battlefield"', who: 'illin', lic: 'CC0', url: 'https://opengameart.org' },
   { what: '"Midnight Drive"', who: 'congusbongus', lic: 'CC0', url: 'https://opengameart.org' },
+  { what: 'Radio voice lines (generated with Windows text-to-speech voices David, Hazel and Zira, radio-processed)', who: 'IRONSTRIDE TACTICS', lic: '', url: '' },
   { what: 'Orbitron and Rajdhani fonts', who: 'Matt McInerney / Indian Type Foundry', lic: 'SIL OFL 1.1', url: 'https://fonts.google.com' },
   { what: 'Game design, code, synthesized music and fallback art', who: 'IRONSTRIDE TACTICS', lic: '', url: '' },
 ];

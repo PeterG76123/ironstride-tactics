@@ -9,7 +9,7 @@ import { Hud } from './ui/hud.js';
 import { Screens } from './ui/screens.js';
 import { Battle } from './battle.js';
 import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, audioReady } from './audio.js';
-import { MANIFEST, SOUNDS, MUSIC_FILES } from './manifest.js';
+import { MANIFEST, SOUNDS, MUSIC_FILES, VOICES } from './manifest.js';
 import { settings } from './settings.js';
 import { createBattle } from './engine/game.js';
 import { generateMap } from './engine/mapgen.js';
@@ -68,7 +68,9 @@ app.resume = (state) => {
   const onEnd = mode === 'campaign' ? (s) => app.screens.missionOver(s) : mode === 'training' ? (s) => app.screens.results(s, () => app.screens.title()) : (s) => app.screens.results(s, () => app.screens.skirmishSetup());
   app.battle.resume(state, onEnd);
 };
+appEl.classList.toggle('crt', !!settings.scanlines);
 app.applySettings = () => {
+  appEl.classList.toggle('crt', !!settings.scanlines);
   applyVolumes();
   view.applySettings();
   board.setGridVisible(settings.showGrid);
@@ -82,7 +84,7 @@ const unlock = async () => {
   applyVolumes();
   setMusicFiles(Object.fromEntries(Object.entries(MUSIC_FILES).map(([k, v]) => [k, BASE + v])));
   playMusic(app.battle.running ? MUSIC.combat1 : MUSIC.title);
-  await loadSamples(Object.fromEntries(Object.entries(SOUNDS).map(([k, spec]) => {
+  await loadSamples(Object.fromEntries(Object.entries({ ...SOUNDS, ...VOICES }).map(([k, spec]) => {
     const urls = (Array.isArray(spec) ? spec : spec.urls).map((u) => BASE + u);
     return [k, Array.isArray(spec) ? urls : { ...spec, urls }];
   })));
@@ -105,3 +107,4 @@ loadAssets(MANIFEST, (f) => { bar.style.width = Math.round(f * 100) + '%'; }).th
   app.screens.title();
 });
 window.__app = app;
+app.settings = settings;

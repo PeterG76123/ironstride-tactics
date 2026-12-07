@@ -169,14 +169,59 @@ export class Hud {
     this.floaters.appendChild(el);
     setTimeout(() => el.remove(), 1500);
   }
-  showDice(roll, need, label, ok, sound = true) {
-    if (!settings.showDice) return;
-    if (sound) play('dice', { vol: 0.5 });
-    const box = h(`<div class="dicebox panel"><span class="label">${esc(label)}</span><span class="die roll">${roll.a}</span><span class="die roll">${roll.b}</span><span class="res ${ok ? 'ok' : 'no'}">${roll.total} vs ${need}+ ${ok ? 'HIT' : 'MISS'}</span></div>`);
+  // Show a 2d6 result. opts: { sound, tumble (s), hold (ms), words: ['HIT','MISS'] }. Resolves once the dice land.
+  showDice(roll, need, label, ok, opts = {}) {
+    const manual = settings.diceMode === 'manual';
+    if (!settings.showDice && !opts.force) return Promise.resolve();
+    if (opts.sound !== false) play('dice', { vol: 0.5 });
+    const [yes, no] = opts.words || ['HIT', 'MISS'];
+    const box = h(`<div class="dicebox panel"><span class="label">${esc(label)}</span><span class="die">?</span><span class="die">?</span><span class="res">need ${need}+</span></div>`);
     this.dice.innerHTML = '';
     this.dice.appendChild(box);
     clearTimeout(this._dt);
-    this._dt = setTimeout(() => box.remove(), 900 / settings.animSpeed);
+    const dice = box.querySelectorAll('.die');
+    const tumble = (opts.tumble ?? (manual ? 0.6 : 0.25)) * 1000 / Math.sqrt(settings.animSpeed);
+    return new Promise((res) => {
+      const t0 = performance.now();
+      const spin = setInterval(() => {
+        if (performance.now() - t0 >= tumble) {
+          clearInterval(spin);
+          dice[0].textContent = roll.a; dice[1].textContent = roll.b;
+          dice.forEach((d) => { d.classList.remove('spin'); d.classList.add('roll'); });
+          const r = box.querySelector('.res');
+          r.className = 'res ' + (ok ? 'ok' : 'no');
+          r.textContent = `${roll.total} vs ${need}+ ${ok ? yes : no}`;
+          this._dt = setTimeout(() => box.remove(), (opts.hold ?? (manual ? 1300 : 900)) / settings.animSpeed);
+          res();
+          return;
+        }
+        dice.forEach((d) => { d.textContent = 1 + Math.floor(Math.random() * 6); d.classList.add('spin'); });
+      }, 60);
+    });
+  }
+  // Manual dice: wait for the player to tap ROLL (or shake the phone). Resolves 'roll' or 'auto'.
+  rollPrompt(label, need, opts = {}) {
+    clearTimeout(this._dt);
+    const box = h(`<div class="dicebox panel rollask"><span class="label">${esc(label)}</span><span class="die wob">?</span><span class="die wob">?</span><span class="res">need ${need}+</span>
+      <button class="btn primary rollbtn">🎲 Roll</button>${opts.volley ? '<button class="btn small autobtn">Auto-roll rest</button>' : ''}</div>`);
+    this.dice.innerHTML = '';
+    this.dice.appendChild(box);
+    play('tick');
+    return new Promise((res) => {
+      const done = (v) => { this._rollResolve = null; res(v); };
+      this._rollResolve = done;
+      box.querySelector('.rollbtn').addEventListener('click', () => done('roll'));
+      box.querySelector('.autobtn')?.addEventListener('click', () => done('auto'));
+      if (!this._shakeHooked && typeof window.DeviceMotionEvent !== 'undefined') {
+        this._shakeHooked = true;
+        window.addEventListener('devicemotion', (e) => {
+          const a = e.accelerationIncludingGravity || e.acceleration;
+          if (!a || !this._rollResolve) return;
+          const g = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
+          if (g > 22) this._rollResolve('roll');
+        });
+      }
+    });
   }
 }
 

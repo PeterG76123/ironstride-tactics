@@ -10,7 +10,7 @@ import { prob2d6 } from './engine/rng.js';
 import { WEAPONS } from './data/weapons.js';
 import { TERRAIN } from './data/terrain.js';
 import { hexWorld } from './render/board.js';
-import { play, playMusic, MUSIC } from './audio.js';
+import { play, playMusic, MUSIC, radio } from './audio.js';
 import { settings } from './settings.js';
 import { esc } from './ui/hud.js';
 import { Tutorial } from './tutorial.js';
@@ -79,6 +79,7 @@ export class Battle {
     this.running = true;
     this.tutorial?.destroy();
     this.tutorial = this.training ? new Tutorial(this.app) : null;
+    if (this.tutorial) setTimeout(() => radio('training', 2), 600);
     hud.el.classList.toggle('training', !!this.tutorial);
     this.playEvents(events).then(() => this.next());
   }
@@ -147,12 +148,23 @@ export class Battle {
     const res = act(this.state, a);
     if (!res.ok) { play('error'); this.app.hud.banner(res.error, 'en', 1200); this.busy = false; return; }
     play('confirm');
+    this.ack(a);
     this.tutorial?.check({ trigger: 'action', action: a, state: this.state });
     this.setUI(null);
     this.app.board.clearPath(); this.app.board.clearMarks(); this.app.board.setHighlights([]);
     await this.playEvents(res.events);
     this.busy = false;
     this.next();
+  }
+  // Radio acknowledgement for the player's own orders
+  ack(a) {
+    if (this.state.units[a.unit]?.side !== this.playerSide) return;
+    if (a.type === 'move') radio({ walk: 'move', run: 'run', jump: 'jump', still: 'hold' }[a.mode] || 'move');
+    else if (a.type === 'stand') radio('stand');
+    else if (a.type === 'attack') {
+      if (a.target === null || !a.weapons?.length) radio('holdfire');
+      else radio(a.weapons.length >= 4 ? 'alpha' : 'fire');
+    } else if (a.type === 'physical' && a.kinds?.length) radio('melee');
   }
   autoAct() {
     const a = aiDecide(this.state);
@@ -193,13 +205,14 @@ export class Battle {
     const u = this.state.units[id];
     if (this.ui && p && this.ui.phase === 'weapons' && u.side !== this.playerSide && !u.destroyed) return this.setTarget(id);
     if (this.ui && p && this.ui.phase === 'physical' && u.side !== this.playerSide) { this.ui.target = id; this.ui.phys.clear(); return this.renderPhysical(); }
-    if (p && p.units.includes(id) && !this.state.sides[p.side].ai) return this.select(id, p);
+    if (p && p.units.includes(id) && !this.state.sides[p.side].ai) { if (id !== this.ui?.unit) radio('select'); return this.select(id, p); }
     this.inspect(id);
   }
   cycleUnit() {
     const p = prompt(this.state);
     if (!p || !this.ui || p.locked) return;
     const i = p.units.indexOf(this.ui.unit);
+    radio('select');
     this.select(p.units[(i + 1) % p.units.length], p);
   }
   inspect(id) {
@@ -516,9 +529,13 @@ export class Battle {
         case 'turn': hud.banner(`TURN ${e.turn}`, 'pl', 1200); play('phase'); await wait(500); break;
         case 'initiative': {
           const w = e.winner === this.playerSide;
-          hud.showDice(e.rolls[this.playerSide], e.rolls[1 - this.playerSide].total + 1, 'Initiative', w);
-          await wait(700);
+          const need = e.rolls[1 - this.playerSide].total + 1;
+          if (!(await this.rollFor(this.playerSide, e.rolls[this.playerSide], need, 'Initiative', w, ['WIN', 'LOSE']))) {
+            hud.showDice(e.rolls[this.playerSide], need, 'Initiative', w, { words: ['WIN', 'LOSE'] });
+            await wait(700);
+          }
           hud.banner(w ? 'INITIATIVE WON' : 'INITIATIVE LOST', w ? 'pl' : 'en', 1100);
+          radio(w ? 'initwin' : 'initlose');
           await wait(600);
           break;
         }
@@ -565,6 +582,7 @@ export class Battle {
           const pa = hexWorld(st.map, a.q, a.r), pt = hexWorld(st.map, t.q, t.r);
           view.rig.focus((pa.x + pt.x) / 2, (pa.z + pt.z) / 2 + 1.5);
           V(e.unit)?.twist(e.twist);
+          this.autoVolley = false;
           units.shootPose(e.unit);
           await wait(250);
           break;
@@ -585,7 +603,7 @@ export class Battle {
         case 'cover': hud.floater(view, V(e.unit).worldPoint(0.2), 'COVER', 'miss'); break;
         case 'pd': { const v = V(e.unit); fx.sparks(v.worldPoint(0.9), 0xffff60, 16); hud.floater(view, v.worldPoint(1), 'POINT DEFENSE', 'heat'); play('mg'); break; }
         case 'crit': hud.floater(view, V(e.unit).worldPoint(0.8), `CRIT ${e.item}`, 'crit'); play('crit'); if (st.units[e.unit].side === this.playerSide) play('alarm', { vol: 0.6 }); await wait(250); break;
-        case 'locDestroyed': { const v = V(e.unit); fx.explosion(v.worldPoint(0.6), 0.5); play('expS'); hud.floater(view, v.worldPoint(0.9), `${LOC_NAMES[e.loc]} DESTROYED`, 'crit'); view.rig.shake(0.1); await wait(300); break; }
+        case 'locDestroyed': { const v = V(e.unit); if (st.units[e.unit].side === this.playerSide) radio('damage'); fx.explosion(v.worldPoint(0.6), 0.5); play('expS'); hud.floater(view, v.worldPoint(0.9), `${LOC_NAMES[e.loc]} DESTROYED`, 'crit'); view.rig.shake(0.1); await wait(300); break; }
         case 'explosion': { const v = V(e.unit); fx.explosion(v.worldPoint(0.5), 1.2); play('ammoBoom'); view.rig.shake(0.35); await wait(500); break; }
         case 'destroyed': {
           const v = V(e.unit);
@@ -593,6 +611,7 @@ export class Battle {
           setTimeout(() => fx.explosion(v.worldPoint(0.7), 1), 250 / speed);
           play('boom');
           setTimeout(() => play('expL', { vol: 0.7 }), 220 / speed);
+          setTimeout(() => radio(st.units[e.unit].side === this.playerSide ? 'lost' : 'kill', 2), 600 / speed);
           view.rig.shake(0.45);
           v.destroy();
           hud.banner(`${st.units[e.unit].name.toUpperCase()} DESTROYED`, st.units[e.unit].side === this.playerSide ? 'en' : 'pl', 1400);
@@ -602,7 +621,9 @@ export class Battle {
         case 'pilot': hud.floater(view, V(e.unit).worldPoint(1.1), `PILOT HIT ${e.hits}/6`, 'crit'); play('alarm'); await wait(200); break;
         case 'unconscious': hud.floater(view, V(e.unit).worldPoint(1.2), 'PILOT UNCONSCIOUS', 'crit'); break;
         case 'conscious': hud.floater(view, V(e.unit).worldPoint(1.2), 'PILOT AWAKE', 'heat'); break;
-        case 'psr': hud.showDice(e.roll, e.need, `Piloting (${e.reason})`, e.ok); await wait(650); break;
+        case 'psr':
+          if (!(await this.rollFor(st.units[e.unit].side, e.roll, e.need, `Piloting (${e.reason})`, e.ok, ['PASS', 'FAIL']))) { hud.showDice(e.roll, e.need, `Piloting (${e.reason})`, e.ok, { words: ['PASS', 'FAIL'] }); await wait(650); }
+          break;
         case 'fall': await units.animateFall(e.unit, e.facing); play('fall'); await wait(300); break;
         case 'heat': {
           const u = st.units[e.unit];
@@ -610,14 +631,20 @@ export class Battle {
           void u;
           break;
         }
-        case 'heatroll': play('heatwarn', { vol: 0.8 }); hud.showDice(e.roll, e.need, 'Shutdown avoid', e.ok); await wait(600); break;
-        case 'shutdown': hud.floater(view, V(e.unit).worldPoint(1.1), 'SHUTDOWN', 'crit'); play('shutdown'); await wait(400); break;
+        case 'heatroll':
+          play('heatwarn', { vol: 0.8 });
+          if (st.units[e.unit].side === this.playerSide) radio('heat', 2);
+          if (!(await this.rollFor(st.units[e.unit].side, e.roll, e.need, 'Avoid shutdown', e.ok, ['SAFE', 'SHUTDOWN']))) { hud.showDice(e.roll, e.need, 'Avoid shutdown', e.ok, { words: ['SAFE', 'SHUTDOWN'] }); await wait(600); }
+          break;
+        case 'shutdown': hud.floater(view, V(e.unit).worldPoint(1.1), 'SHUTDOWN', 'crit'); play('shutdown'); if (st.units[e.unit].side === this.playerSide) radio('shutdown', 2); await wait(400); break;
         case 'startup': hud.floater(view, V(e.unit).worldPoint(1.1), 'RESTART', 'heat'); play('startup'); break;
         case 'declarePhys': break;
         case 'phys': {
+          const lbl = e.kind === 'kick' ? 'Kick' : 'Punch';
+          const rolled = await this.rollFor(st.units[e.unit].side, e.roll, e.need, lbl, e.hit);
           units.meleePose(e.unit, e.kind);
           await wait(350);
-          hud.showDice(e.roll, e.need, e.kind === 'kick' ? 'Kick' : 'Punch', e.hit);
+          if (!rolled) hud.showDice(e.roll, e.need, lbl, e.hit);
           if (e.hit) { play('hit'); fx.sparks(V(e.target).worldPoint(e.kind === 'kick' ? 0.2 : 0.7), 0xffffff, 18); view.rig.shake(0.15); }
           else hud.floater(view, V(e.target).worldPoint(0.9), 'MISS', 'miss');
           await wait(400);
@@ -627,6 +654,7 @@ export class Battle {
         case 'gameOver': {
           const win = e.winner === this.playerSide;
           playMusic(win ? MUSIC.victory : MUSIC.defeat);
+          radio(win ? 'victory' : 'defeat', 3);
           hud.banner(win ? 'VICTORY' : e.winner === -1 ? 'DRAW' : 'DEFEAT', win ? 'pl' : 'en', 2500);
           await wait(1500);
           break;
@@ -638,6 +666,20 @@ export class Battle {
     this.refreshTop(prompt(st));
   }
 
+  // In manual dice mode, wait for the player to roll their own dice, then reveal them.
+  async rollFor(side, roll, need, label, ok, words, volley = false) {
+    const { hud } = this.app;
+    const manual = settings.diceMode === 'manual' && side === this.playerSide && !(volley && this.autoVolley);
+    if (manual) {
+      const r = await hud.rollPrompt(label, need, { volley });
+      if (r === 'auto') this.autoVolley = true;
+      await hud.showDice(roll, need, label, ok, { force: true, words });
+      await wait(450);
+      return true;
+    }
+    return false;
+  }
+
   async animShot(e) {
     const { units, fx, hud, view } = this.app;
     const st = this.state;
@@ -645,6 +687,7 @@ export class Battle {
     const u = st.units[e.unit];
     const w = u.weapons[e.w];
     const def = WEAPONS[e.wid];
+    const rolled = await this.rollFor(u.side, e.roll, e.need, def.short, e.hit, null, true);
     const from = a.muzzle(w.loc);
     let to = t.hitPoint();
     if (!e.hit) to = to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2.5, (Math.random() - 0.2) * 1.2, (Math.random() - 0.5) * 2.5));
@@ -673,7 +716,7 @@ export class Battle {
       fx.explosion(to, def.dmg >= 10 || def.count ? 0.5 : 0.3);
       play(def.dmg >= 10 ? 'expS' : 'hit', { vol: 0.7 });
     } else hud.floater(view, to, 'MISS', 'miss');
-    hud.showDice(e.roll, e.need, def.short, e.hit, false);
+    if (!rolled) hud.showDice(e.roll, e.need, def.short, e.hit, { sound: false });
     await wait(def.count ? 120 : 220);
   }
 }

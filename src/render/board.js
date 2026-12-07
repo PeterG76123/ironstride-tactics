@@ -88,10 +88,12 @@ export class Board {
       const p = toPixel(q, r);
       const T = TERRAIN[h.t];
       const top = hexTop(map, q, r);
-      const height = top + 1.2;
+      // sink the column just under the Kenney tile so the two top faces never z-fight
+      const colTop = assets.models['t-grass'] && !T.water ? top - 0.1 : top;
+      const height = colTop + 1.2;
       const g = new THREE.CylinderGeometry(0.985, 0.985, height, 6, 1);
       g.rotateY(Math.PI / 6);
-      g.translate(p.x, top - height / 2, p.z);
+      g.translate(p.x, colTop - height / 2, p.z);
       // vertex colours: top face terrain tint, sides darker
       const n = g.attributes.position.count;
       const cols = new Float32Array(n * 3);
@@ -99,7 +101,7 @@ export class Board {
       const jitter = (rng() - 0.5) * 0.08;
       for (let i = 0; i < n; i++) {
         const y = g.attributes.position.getY(i);
-        const isTop = y > top - 0.001;
+        const isTop = y > colTop - 0.001;
         color.copy(isTop ? base : new THREE.Color(P.side)).offsetHSL(0, 0, isTop ? jitter + h.e * 0.025 : -0.02 + h.e * 0.02);
         cols[i * 3] = color.r; cols[i * 3 + 1] = color.g; cols[i * 3 + 2] = color.b;
       }

@@ -310,15 +310,17 @@ export class Screens {
     const tog = (k, label) => seg(k, label, [[true, 'On'], [false, 'Off']]);
     this.set(`<div class="screen scroll ${inBattle ? '' : ''}" style="${inBattle ? 'background:rgba(0,0,0,.6)' : ''}"><div class="sheet panel">
       <div class="row between"><h2 class="neon">Options</h2><button class="btn small" data-go="back">Done</button></div>
-      <h3>Audio</h3>${slider('master', 'Master')}${slider('music', 'Music')}${slider('sfx', 'Effects')}
+      <h3>Audio</h3>${slider('master', 'Master')}${slider('music', 'Music')}${slider('sfx', 'Effects')}${slider('voiceVol', 'Radio voice')}
+      ${tog('voice', 'Radio chatter')}
       <h3>Gameplay</h3>
       ${seg('animSpeed', 'Animation', [[1, 'Normal'], [2, 'Fast'], [4, 'Turbo']])}
       ${seg('aiSpeed', 'Enemy turns', [[1, 'Watch'], [2, 'Quick']])}
-      ${tog('showDice', 'Dice rolls')}${tog('autoCamera', 'Auto camera')}${tog('showGrid', 'Hex grid')}
+      ${seg('diceMode', 'Your dice', [['auto', 'Auto'], ['manual', 'Tap to roll']])}
+      ${tog('showDice', 'Show dice')}${tog('autoCamera', 'Auto camera')}${tog('showGrid', 'Hex grid')}
       ${seg('difficulty', 'Default AI', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]))}
       <h3>Graphics</h3>
       ${seg('quality', 'Quality', [['auto', 'Auto'], ['low', 'Low'], ['high', 'High']])}
-      ${tog('glow', 'Neon glow')}${tog('shadows', 'Shadows')}
+      ${tog('glow', 'Neon glow')}${tog('shadows', 'Shadows')}${tog('scanlines', 'CRT lines')}
       <div class="hint">Quality changes apply after reloading the page.</div>
       <div class="actions"><button class="btn danger" data-go="reset">Reset defaults</button></div>
     </div></div>`, {

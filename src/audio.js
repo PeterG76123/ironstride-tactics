@@ -153,6 +153,31 @@ function playSample(name, t, dest, rate = 1) {
 }
 
 // play a sound. opts: vol, pan, dist (meters; attenuates), delay
+// ------------------------------------------------------------------ radio chatter
+// One transmission at a time; priority >= 2 may cut in. Music ducks underneath.
+let radioSrc = null, radioEnd = 0, radioLast = {};
+export function radio(name, priority = 1) {
+  if (!ctx || !settings.voice) return;
+  const list = SAMPLES['v_' + name];
+  if (!list) return;
+  const now = ctx.currentTime;
+  if (now < radioEnd && priority < 2) return;
+  if (priority < 2 && radioLast[name] && now - radioLast[name] < 4) return;
+  radioLast[name] = now;
+  if (radioSrc) { try { radioSrc.stop(); } catch { /* already stopped */ } }
+  const buf = list[Math.floor(Math.random() * list.length)];
+  const s = ctx.createBufferSource();
+  s.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = settings.voiceVol ?? 0.9;
+  s.connect(g); g.connect(voiceBus);
+  s.start(now + 0.02);
+  radioSrc = s;
+  radioEnd = now + buf.duration;
+  const m = settings.music * 0.55;
+  musicBus.gain.setTargetAtTime(m * 0.45, now, 0.05);
+  musicBus.gain.setTargetAtTime(m, now + buf.duration, 0.3);
+}
+
 export function play(name, opts = {}) {
   if (!ctx || (!SFX[name] && !SAMPLES[name])) return;
   let vol = opts.vol ?? 1;
