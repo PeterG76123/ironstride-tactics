@@ -110,6 +110,7 @@ export class Battle {
     hud.show(true);
     hud.fillLog(state.log);
     this.unhookTags?.();
+    hud.coolOf = (u) => (this.state ? dissipation(u) + terrainCooling(this.state, u) : 0);
     this.unhookTags = view.onUpdate(() => { if (this.state) hud.updateTags(this.state, view, units, this.playerSide); });
     playMusic([MUSIC.combat1, MUSIC.combat2, MUSIC.combat3][state.seed % 3]);
     this.ui = null;
@@ -763,13 +764,20 @@ export class Battle {
   // ---------------------------------------------------------------- event playback
   async playEvents(events) {
     this.playing = true;
-    try { await this.playEventsInner(events); } finally { this.playing = false; this.app.hud.heatHold.clear(); }
+    try { await this.playEventsInner(events); } finally { this.playing = false; this.app.hud.heatHold.clear(); this.app.hud.dmgHold.clear(); }
   }
   async playEventsInner(events) {
     const { units, fx, hud, view } = this.app;
     // heat bars keep showing this turn's build-up until the heat phase actually plays
     hud.heatHold.clear();
     for (const e of events) if (e.t === 'heat') hud.heatHold.set(e.unit, { heat: e.from, build: e.gen });
+    // health bars and "DESTROYED" only change as each hit / kill is animated
+    hud.dmgHold.clear();
+    const holdOf = (id) => { let x = hud.dmgHold.get(id); if (!x) { x = { pend: 0, shown: true }; hud.dmgHold.set(id, x); } return x; };
+    for (const e of events) {
+      if (e.t === 'dmg') holdOf(e.unit).pend += e.armor + e.struct * 1.5;
+      else if (e.t === 'destroyed') holdOf(e.unit).shown = false;
+    }
     const st = this.state;
     const speed = settings.animSpeed;
     units.speed = speed; fx.speed = speed;
@@ -870,6 +878,8 @@ export class Battle {
         }
         case 'shot': await this.animShot(e); break;
         case 'dmg': {
+          const dh = hud.dmgHold.get(e.unit);
+          if (dh) dh.pend = Math.max(0, dh.pend - (e.armor + e.struct * 1.5));
           const v = V(e.unit);
           if (!v) break;
           const p = v.hitPoint();
@@ -887,6 +897,8 @@ export class Battle {
         case 'locDestroyed': { const v = V(e.unit); if (st.units[e.unit].side === this.playerSide) radio('damage'); fx.explosion(v.worldPoint(0.6), 0.5); play('expS'); hud.floater(view, v.worldPoint(0.9), `${LOC_NAMES[e.loc]} DESTROYED`, 'crit'); view.rig.shake(0.1); await wait(300); break; }
         case 'explosion': { const v = V(e.unit); fx.explosion(v.worldPoint(0.5), 1.2); play('ammoBoom'); view.rig.shake(0.35); await wait(500); break; }
         case 'destroyed': {
+          const kh = hud.dmgHold.get(e.unit);
+          if (kh) kh.shown = true;
           const v = V(e.unit);
           fx.explosion(v.worldPoint(0.5), 1.6);
           setTimeout(() => fx.explosion(v.worldPoint(0.7), 1), 250 / speed);
@@ -916,7 +928,12 @@ export class Battle {
         case 'heat': {
           const u = st.units[e.unit];
           hud.heatHold.delete(e.unit);
-          if (e.to >= 8 || e.to - e.from >= 6) hud.floater(view, V(e.unit).worldPoint(1.15), `HEAT ${e.to}`, 'heat');
+          // show the cooling, so a drop back to 0 makes sense
+          if (u.side === this.playerSide && V(e.unit) && (e.gen || e.from)) {
+            hud.floater(view, V(e.unit).worldPoint(1.3), `HEAT ${e.from + e.gen} → ${e.to}  (sinks −${e.diss})`, 'heat', 2.4);
+            await wait(350);
+          }
+          if (u.side !== this.playerSide && (e.to >= 8 || e.to - e.from >= 6)) hud.floater(view, V(e.unit).worldPoint(1.15), `HEAT ${e.to}`, 'heat');
           if (settings.combatReports && u.side === this.playerSide && e.to >= 5) {
             const fx2 = heatEffects(e.to);
             hud.report(`🔥 ${esc(u.name.toUpperCase())} HEAT ${e.to}`, [fx2.length ? `Next turn: <span class="bad">${fx2.join(' · ')}</span>` : 'Warm, but no penalties yet', `Built ${e.gen}, sinks removed ${e.diss}`], 'en', 3600);

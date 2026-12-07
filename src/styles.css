@@ -490,3 +490,8 @@ details summary { cursor: pointer; margin: 6px 0; }
 .wi-strip i.rs { background: #39ff8f; } .wi-strip i.rm { background: #ffd23e; } .wi-strip i.rl { background: #ff8a3c; } .wi-strip i.rmin { background: repeating-linear-gradient(45deg, #ff3b5c 0 3px, #5a1020 3px 6px); }
 .wi-ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--dim); font-family: var(--mono); margin-bottom: 6px; }
 @media (max-width: 520px) { .wrow { grid-template-columns: 22px 1fr 34px 34px 44px 24px; } }
+/* heat cools visibly, and a cyan tick marks where it will settle after the sinks */
+.bar.heat > i { transition: width 1.1s ease; }
+.bar.heat > u { position: absolute; top: -1px; bottom: -1px; width: 2px; background: #2ef6ff; box-shadow: 0 0 4px #2ef6ff; transition: left 0.35s ease; }
+.bar.heat { overflow: visible; }
+.heatbar u { display: none; }

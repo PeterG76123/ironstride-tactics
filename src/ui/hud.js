@@ -1,7 +1,7 @@
 // Battle HUD: top bar, roster, unit record card, action panels, tags, floaters, dice, log.
 import { WEAPONS } from '../data/weapons.js';
 import { LOC_NAMES } from '../engine/unit.js';
-import { walkMP, runMP, jumpMP, dissipation, healthFrac, isLocDestroyed } from '../engine/unit.js';
+import { walkMP, runMP, jumpMP, dissipation, healthFrac, healthRaw, isLocDestroyed } from '../engine/unit.js';
 import { PHASES } from '../engine/game.js';
 import { prob2d6 } from '../engine/rng.js';
 import { settings } from '../settings.js';
@@ -39,6 +39,8 @@ export class Hud {
     });
     this.tagEls = new Map();
     this.heatHold = new Map(); // unit id -> { heat, build } shown while combat plays out
+    this.dmgHold = new Map(); // unit id -> { pend: damage points not yet animated, shown: false while a kill is still to be animated }
+    this.coolOf = null; // (u) => heat removed per turn (sinks + terrain), set by the battle
     this.heatPlan = null; this.nextPlan = null; // { id, add } heat the player is planning
     this.logOpen = false;
   }
@@ -86,10 +88,11 @@ export class Hud {
   roster(state, side, selId, actable, notes = null) {
     const el = $('.roster', this.el);
     el.innerHTML = state.units.filter((u) => u.side === side).map((u) => {
-      const hp = Math.max(0, Math.round(healthFrac(u) * 100));
-      const cls = ['rost', u.id === selId ? 'sel' : '', u.destroyed || u.exited ? 'dead' : '', !actable.has(u.id) && !u.destroyed ? 'done' : ''].join(' ');
-      return `<div class="${cls}" data-act="pick" data-arg="${u.id}"><div class="n"><span>${esc(u.name.toUpperCase())}</span><span>${u.exited ? 'EXIT' : u.destroyed ? 'KIA' : hp + '%'}</span></div>
-        <div class="bar"><i style="width:${hp}%;background:${hpColor(hp / 100)}"></i></div>
+      const hv = this.healthView(u);
+      const hp = Math.round(hv.hp * 100);
+      const cls = ['rost', u.id === selId ? 'sel' : '', hv.dead || u.exited ? 'dead' : '', !actable.has(u.id) && !hv.dead ? 'done' : ''].join(' ');
+      return `<div class="${cls}" data-act="pick" data-arg="${u.id}" data-unit="${u.id}"><div class="n"><span>${esc(u.name.toUpperCase())}</span><span class="hpt">${u.exited ? 'EXIT' : hv.dead ? 'KIA' : hp + '%'}</span></div>
+        <div class="bar hpb"><i style="width:${hp}%;background:${hpColor(hp / 100)}"></i></div>
         <div class="bar heat" data-heat="${u.id}">${this.heatBarHTML()}</div>${notes && notes[u.id] ? `<div class="why ${notes[u.id].ok ? 'ok' : 'no'}">${notes[u.id].ok ? '🎯' : '✖'} ${esc(notes[u.id].text)}</div>` : ''}</div>`;
     }).join('');
     this.rosterState = state;
@@ -145,20 +148,32 @@ export class Hud {
     const plan = !hold && this.heatPlan && this.heatPlan.id === u.id ? this.heatPlan.add : 0;
     return { heat, build, plan, total: heat + build + plan };
   }
-  heatBarHTML() { return '<i></i><s></s><b></b>'; }
+  // Health as the player should see it: damage only counts once its hit has been animated
+  healthView(u) {
+    const hold = this.dmgHold.get(u.id);
+    if (!hold) return { hp: Math.max(0, healthFrac(u)), dead: u.destroyed };
+    const dead = u.destroyed && hold.shown; // the kill only shows once its explosion has played
+    return { hp: dead ? 0 : Math.max(0.01, healthRaw(u, hold.pend)), dead };
+  }
+  heatBarHTML() { return '<i></i><s></s><b></b><u></u>'; }
   paintHeat(bar, u) {
     const v = this.heatView(u);
-    const k = `${v.heat}|${v.build}|${v.plan}`;
+    const cool = this.coolOf ? this.coolOf(u) : 0;
+    const after = Math.max(0, v.total - cool);
+    const k = `${v.heat}|${v.build}|${v.plan}|${after}`;
     if (bar.dataset.k === k) return;
     bar.dataset.k = k;
     const pct = (x) => Math.min(100, (x / 30) * 100);
     const a = pct(v.heat), b = Math.min(100 - a, pct(v.build)), c = Math.min(100 - a - b, pct(v.plan));
-    const [i, s, p] = bar.children;
+    const [i, s, p, m] = bar.children;
     i.style.width = a + '%';
     s.style.left = a + '%'; s.style.width = b + '%';
     p.style.left = a + b + '%'; p.style.width = c + '%';
+    // cyan tick: where heat settles once the sinks have cooled the mech at the end of the turn
+    m.style.left = `calc(${pct(after)}% - 1px)`;
+    m.style.display = v.build || v.plan ? '' : 'none';
     bar.classList.toggle('hot', v.total >= 8);
-    bar.title = `Heat ${v.heat}/30${v.build ? ` +${v.build} building` : ''}${v.plan ? ` +${v.plan} planned` : ''}`;
+    bar.title = `Heat ${v.heat}/30${v.build ? ` +${v.build} building` : ''}${v.plan ? ` +${v.plan} planned` : ''}${v.build || v.plan ? ` → ${after} after sinks cool it` : ''}`;
   }
   setBottom(html) {
     this.heatPlan = this.nextPlan || null;
@@ -190,6 +205,18 @@ export class Hud {
   // ---------------------------------------------------------------- tags & floaters
   updateTags(state, view, units, playerSide) {
     this.el.querySelectorAll('.roster .bar.heat[data-heat]').forEach((b) => { const u = state.units[+b.dataset.heat]; if (u) this.paintHeat(b, u); });
+    this.el.querySelectorAll('.roster .rost[data-unit]').forEach((r) => {
+      const u = state.units[+r.dataset.unit];
+      if (!u || u.exited) return;
+      const hv = this.healthView(u), hp = Math.round(hv.hp * 100);
+      const k = `${hp}|${hv.dead}`;
+      if (r.dataset.k === k) return;
+      r.dataset.k = k;
+      r.querySelector('.hpt').textContent = hv.dead ? 'KIA' : hp + '%';
+      const i = r.querySelector('.hpb > i');
+      i.style.width = hp + '%'; i.style.background = hpColor(hp / 100);
+      r.classList.toggle('dead', hv.dead);
+    });
     for (const u of state.units) {
       let el = this.tagEls.get(u.id);
       const v = units.get(u.id);
@@ -203,19 +230,19 @@ export class Hud {
       if (!p) { el.style.display = 'none'; continue; }
       el.style.display = '';
       el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
-      const hp = Math.max(0, healthFrac(u));
+      const hvw = this.healthView(u), hp = hvw.hp, dead = hvw.dead;
       const heatBar = el.querySelector('.bar.heat');
       if (heatBar) this.paintHeat(heatBar, u);
       const hv = this.heatView(u);
-      const key = `${u.name}|${hp.toFixed(2)}|${hv.total}|${u.prone}|${u.shutdown}|${u.destroyed}|${u.pilot.conscious}`;
+      const key = `${u.name}|${hp.toFixed(2)}|${hv.total}|${u.prone}|${u.shutdown}|${dead}|${u.pilot.conscious}`;
       if (el.dataset.k !== key) {
         el.dataset.k = key;
         el.querySelector('.nm').textContent = u.name.toUpperCase();
         const hb = el.querySelector('.bar:not(.heat) > i');
         hb.style.width = hp * 100 + '%';
         hb.style.background = hpColor(hp);
-        el.querySelector('.st').textContent = u.destroyed ? '✖ DESTROYED' : [u.side === playerSide && hv.total >= 5 ? `🔥${hv.total}` : '', u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
-        el.classList.toggle('dead', u.destroyed);
+        el.querySelector('.st').textContent = dead ? '✖ DESTROYED' : [u.side === playerSide && hv.total >= 5 ? `🔥${hv.total}` : '', u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
+        el.classList.toggle('dead', dead);
       }
     }
   }
