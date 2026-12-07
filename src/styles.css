@@ -495,3 +495,7 @@ details summary { cursor: pointer; margin: 6px 0; }
 .bar.heat > u { position: absolute; top: -1px; bottom: -1px; width: 2px; background: #2ef6ff; box-shadow: 0 0 4px #2ef6ff; transition: left 0.35s ease; }
 .bar.heat { overflow: visible; }
 .heatbar u { display: none; }
+/* heat phase: the bar turns icy and drains as the sinks cool the mech */
+.bar.heat.cooling > i { transition: width 0.1s linear; background: linear-gradient(90deg, #2ef6ff, #8fd8ff); animation: coolPulse 0.45s ease-in-out infinite alternate; }
+@keyframes coolPulse { from { box-shadow: 0 0 2px #2ef6ff; } to { box-shadow: 0 0 9px #2ef6ff; } }
+.floater.cool { color: #8ff4ff; font-size: 13px; }

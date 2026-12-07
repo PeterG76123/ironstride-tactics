@@ -928,9 +928,10 @@ export class Battle {
         case 'heat': {
           const u = st.units[e.unit];
           hud.heatHold.delete(e.unit);
+          hud.coolHeat(e.unit, e.from + e.gen, e.to, 2000 / Math.sqrt(speed)); // bar drains down as the sinks work
           // show the cooling, so a drop back to 0 makes sense
           if (u.side === this.playerSide && V(e.unit) && (e.gen || e.from)) {
-            hud.floater(view, V(e.unit).worldPoint(1.3), `HEAT ${e.from + e.gen} → ${e.to}  (sinks −${e.diss})`, 'heat', 2.4);
+            hud.floater(view, V(e.unit).worldPoint(1.3), `❄ COOLING ${e.from + e.gen} → ${e.to}  (sinks −${e.diss})`, 'cool', 2.6);
             await wait(350);
           }
           if (u.side !== this.playerSide && (e.to >= 8 || e.to - e.from >= 6)) hud.floater(view, V(e.unit).worldPoint(1.15), `HEAT ${e.to}`, 'heat');

@@ -40,6 +40,7 @@ export class Hud {
     this.tagEls = new Map();
     this.heatHold = new Map(); // unit id -> { heat, build } shown while combat plays out
     this.dmgHold = new Map(); // unit id -> { pend: damage points not yet animated, shown: false while a kill is still to be animated }
+    this.coolAnim = new Map(); // unit id -> { from, to, t0, ms } heat draining away in the heat phase
     this.coolOf = null; // (u) => heat removed per turn (sinks + terrain), set by the battle
     this.heatPlan = null; this.nextPlan = null; // { id, add } heat the player is planning
     this.logOpen = false;
@@ -141,7 +142,21 @@ export class Hud {
   // ---------------------------------------------------------------- live heat
   // What a heat bar shows: committed heat, heat already built this turn (moves made,
   // weapons declared), plus a preview of what the player is planning right now.
+  // Drain a heat bar from `from` down to `to` over `ms`, so cooling reads as cooling
+  coolHeat(id, from, to, ms) {
+    if (from <= to) { this.coolAnim.delete(id); return; }
+    this.coolAnim.set(id, { from, to, t0: performance.now(), ms });
+  }
   heatView(u) {
+    const ca = this.coolAnim.get(u.id);
+    if (ca) {
+      const k = Math.min(1, (performance.now() - ca.t0) / ca.ms);
+      if (k >= 1) this.coolAnim.delete(u.id);
+      else {
+        const heat = Math.round(ca.from + (ca.to - ca.from) * (1 - (1 - k) * (1 - k)));
+        return { heat, build: 0, plan: 0, total: heat, cooling: true };
+      }
+    }
     const hold = this.heatHold.get(u.id); // during playback: hold the pre-heat-phase value until its event plays
     const heat = hold ? hold.heat : u.heat;
     const build = hold ? hold.build : Math.max(0, u.heatBuild);
@@ -160,7 +175,7 @@ export class Hud {
     const v = this.heatView(u);
     const cool = this.coolOf ? this.coolOf(u) : 0;
     const after = Math.max(0, v.total - cool);
-    const k = `${v.heat}|${v.build}|${v.plan}|${after}`;
+    const k = `${v.heat}|${v.build}|${v.plan}|${after}|${!!v.cooling}`;
     if (bar.dataset.k === k) return;
     bar.dataset.k = k;
     const pct = (x) => Math.min(100, (x / 30) * 100);
@@ -172,6 +187,7 @@ export class Hud {
     // cyan tick: where heat settles once the sinks have cooled the mech at the end of the turn
     m.style.left = `calc(${pct(after)}% - 1px)`;
     m.style.display = v.build || v.plan ? '' : 'none';
+    bar.classList.toggle('cooling', !!v.cooling);
     bar.classList.toggle('hot', v.total >= 8);
     bar.title = `Heat ${v.heat}/30${v.build ? ` +${v.build} building` : ''}${v.plan ? ` +${v.plan} planned` : ''}${v.build || v.plan ? ` → ${after} after sinks cool it` : ''}`;
   }
@@ -234,14 +250,14 @@ export class Hud {
       const heatBar = el.querySelector('.bar.heat');
       if (heatBar) this.paintHeat(heatBar, u);
       const hv = this.heatView(u);
-      const key = `${u.name}|${hp.toFixed(2)}|${hv.total}|${u.prone}|${u.shutdown}|${dead}|${u.pilot.conscious}`;
+      const key = `${u.name}|${hp.toFixed(2)}|${hv.total}|${!!hv.cooling}|${u.prone}|${u.shutdown}|${dead}|${u.pilot.conscious}`;
       if (el.dataset.k !== key) {
         el.dataset.k = key;
         el.querySelector('.nm').textContent = u.name.toUpperCase();
         const hb = el.querySelector('.bar:not(.heat) > i');
         hb.style.width = hp * 100 + '%';
         hb.style.background = hpColor(hp);
-        el.querySelector('.st').textContent = dead ? '✖ DESTROYED' : [u.side === playerSide && hv.total >= 5 ? `🔥${hv.total}` : '', u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
+        el.querySelector('.st').textContent = dead ? '✖ DESTROYED' : [u.side === playerSide && hv.cooling ? `❄ ${hv.total}` : u.side === playerSide && hv.total >= 5 ? `🔥${hv.total}` : '', u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
         el.classList.toggle('dead', dead);
       }
     }
