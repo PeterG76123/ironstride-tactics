@@ -22,7 +22,12 @@ export function price(id) {
   const t = MECHS[id].tons;
   return Math.round((t * t * 45 + t * 4000) / 5000) * 5000;
 }
-export const sellValue = (m) => (m.loaner ? 0 : Math.round((price(m.chassis) * 0.45 * conditionFrac(m)) / 1000) * 1000);
+// Resale: up to 45% of list price in perfect condition, never below 25% (wrecks sell for scrap at 25%)
+export const sellValue = (m) => {
+  if (m.loaner) return 0;
+  const frac = m.wrecked ? 0.25 : Math.max(0.25, 0.45 * conditionFrac(m));
+  return Math.round((price(m.chassis) * frac) / 1000) * 1000;
+};
 function fullUnit(chassis) { return buildUnit(chassis); }
 export function conditionFrac(m) {
   if (m.wrecked) return 0;
@@ -95,9 +100,10 @@ export function buy(c, chassis) {
 export function sell(c, uid) {
   const m = c.mechs.find((x) => x.uid === uid);
   if (!m) return 'No such mech';
-  if (c.mechs.length <= 1) return 'You cannot sell your last mech';
+  if (m.loaner) return 'The loaner mech is on loan: it can\'t be sold';
   c.credits += sellValue(m);
   c.mechs = c.mechs.filter((x) => x !== m);
+  ensureLoaner(c); // selling your last mech while broke still leaves you something to fight with
   saveCareer(c);
   return null;
 }

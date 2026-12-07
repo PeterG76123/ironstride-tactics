@@ -6,6 +6,7 @@ import { PHASES } from '../engine/game.js';
 import { prob2d6 } from '../engine/rng.js';
 import { settings } from '../settings.js';
 import { play } from '../audio.js';
+import { gripHTML, refreshPeek } from './drag.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -22,7 +23,7 @@ export class Hud {
       </div>
       <div class="roster"></div>
       <div class="log panel hidden"></div>
-      <div class="bottom"></div>
+      <div class="bottom" data-drag="down">${gripHTML()}<div class="bcontent"></div></div>
     </div>`);
     app.appendChild(this.el);
     this.tags = h('<div id="tags"></div>'); app.appendChild(this.tags);
@@ -129,8 +130,9 @@ export class Hud {
   }
   setBottom(html) {
     const b = $('.bottom', this.el);
-    b.innerHTML = html;
+    $('.bcontent', b).innerHTML = html;
     b.classList.remove('away');
+    refreshPeek(b);
   }
   // Slide the action panel out of the way while combat plays out
   hideBottom() { $('.bottom', this.el).classList.add('away'); }
@@ -139,6 +141,11 @@ export class Hud {
   report(title, lines, cls = 'pl', ms = 3200) {
     if (!this.reports) { this.reports = h('<div id="reports"></div>'); this.app.appendChild(this.reports); }
     const card = h(`<div class="report panel ${cls}"><div class="rt">${title}</div>${lines.map((l) => `<div class="rl">${l}</div>`).join('')}</div>`);
+    // sit at the bottom of the screen, or just above the action panel when it is showing
+    const b = $('.bottom', this.el);
+    const panelUp = b && !this.el.classList.contains('hidden') && !b.classList.contains('away') && b.querySelector('.bcontent')?.childElementCount;
+    const top = panelUp ? b.querySelector('.bcontent').getBoundingClientRect().top : window.innerHeight;
+    this.reports.style.bottom = Math.max(12, window.innerHeight - top + 10) + 'px';
     this.reports.appendChild(card);
     while (this.reports.childElementCount > 3) this.reports.firstElementChild.remove();
     setTimeout(() => card.classList.add('out'), ms / Math.sqrt(settings.animSpeed));

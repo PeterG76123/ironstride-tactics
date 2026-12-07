@@ -12,11 +12,15 @@ import { CREDITS } from '../manifest.js';
 import { Battle } from '../battle.js';
 import { trainingConfig } from '../tutorial.js';
 import { dossierHTML, compareHTML, mechThumb } from './mechinfo.js';
+import { gripHTML } from './drag.js';
 import { pickForce, loadCareer, ownedCount, freeUnlocked, FREE_UNLOCK_MECHS, rankOf } from '../career.js';
 import { esc } from './hud.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const PLAYER_NAMES = ['Vex', 'Rook', 'Ash', 'Nova', 'Kade', 'Juno', 'Sable', 'Tycho'];
+/* global __BUILD__ */
+const B = typeof __BUILD__ !== 'undefined' ? __BUILD__ : { n: 'dev', sha: '', time: new Date().toISOString() };
+export const VERSION_TEXT = `v0.3 · build #${B.n} · ${new Date(B.time).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
 const NEUTRAL = {
   player: { primary: 0x283a6c, secondary: 0x1a1d26, accent: 0x2ef6ff },
   enemy: { primary: 0x8c2e1c, secondary: 0x2b2522, accent: 0xff3b5c },
@@ -42,6 +46,7 @@ export class Screens {
     this.el.innerHTML = '';
     this.actions = actions;
     if (html) this.el.appendChild(h(html));
+    this.addGrips(this.el);
   }
   clear() { this.set(''); }
 
@@ -55,7 +60,16 @@ export class Screens {
       if (b.dataset.go === 'info') { play('ui'); this.mechInfo(b.dataset.arg); }
     });
     this.el.appendChild(layer);
+    this.addGrips(layer);
     return layer;
+  }
+  // Popups over the battlefield get a grab bar so they can be tucked away
+  addGrips(root) {
+    root.querySelectorAll('.modal > .panel, .olayer > .sheet').forEach((p) => {
+      if (p.dataset.drag) return;
+      p.dataset.drag = 'down';
+      p.insertAdjacentHTML('afterbegin', gripHTML());
+    });
   }
   mechInfo(id, unit = null) { this.overlay(unit ? 'Mech status' : 'Mech dossier', dossierHTML(id, unit)); }
   compare() { this.overlay('Compare mechs', compareHTML()); }
@@ -80,7 +94,7 @@ export class Screens {
         <button class="btn" data-go="help">How to Play</button>
         <button class="btn" data-go="credits">Credits</button>
       </div>
-      <div class="foot">v0.2 · original game in the IRONSTRIDE universe · tap anywhere to enable sound</div>
+      <div class="foot"><b class="ver">${VERSION_TEXT}</b><br>original game in the IRONSTRIDE universe · tap anywhere to enable sound</div>
     </div>`, {
       continue: () => this.app.resume(save),
       career: () => this.app.career.open(),
@@ -186,6 +200,7 @@ export class Screens {
       <button class="btn" data-go="auto">Auto-play this unit</button>
       <button class="btn danger" data-go="quit">Quit to Menu</button>
       <div class="hint">Battles are saved automatically. Continue from the title screen.</div>
+      <div class="hint ver">${VERSION_TEXT}</div>
     </div></div>`, {
       resume: () => this.clear(),
       opts: () => this.options(() => this.clear(), true),

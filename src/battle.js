@@ -634,22 +634,18 @@ export class Battle {
         ${this.app.hud.weaponList(u, pv, this.ui.weapons)}
         <div class="stats"><span><span class="k">EXPECTED DAMAGE</span> ${ev.toFixed(1)}</span></div>
         ${heatcast}
-        <div class="actbar" style="margin-top:8px">
-          ${this.twistButtons()}
-          <button class="btn small" data-act="all">All</button>
-        </div>
+        ${this.twistButtons()}
         <div class="actbar" style="margin-top:8px">
           <button class="btn small" data-act="hold">Don't fire</button>
+          <button class="btn small" data-act="all">All</button>
           ${this.navButtons()}
           <button class="btn small danger" data-act="fire" ${this.ui.weapons.size ? '' : 'disabled'}>Fire ✦</button>
         </div>`;
     } else {
       const why = reps.find((r) => !r.ok);
       extra = `${chips}<div class="hint" style="margin-top:8px">${reps.some((r) => r.ok) ? 'Tap a green target to aim at it.' : `This mech has no shot this turn${why ? `: the nearest enemy is ${esc(why.reason)}` : ''}. Try twisting the torso, or hold fire.`}</div>
-        <div class="actbar" style="margin-top:8px">
-          ${this.twistButtons()}
-        </div><div class="actbar" style="margin-top:8px">${this.navButtons()}<button class="btn small" data-act="hold">Don't fire</button>
-        </div>`;
+        ${this.twistButtons()}
+        <div class="actbar" style="margin-top:8px">${this.navButtons()}<button class="btn small" data-act="hold">Don't fire</button></div>`;
     }
     this.app.hud.setBottom(this.app.hud.unitCard(u, extra));
     this.app.units.get(u.id)?.twist(this.ui.twist);
@@ -657,10 +653,9 @@ export class Battle {
   }
   twistButtons() {
     const tw = this.ui.twist;
-    return `<div class="twistrow"><button class="btn small" data-act="twist" data-arg="-1" ${tw <= -1 ? 'disabled' : ''}>◀ Twist left</button>
-      <span class="facelbl">Torso: <b>${tw === 0 ? 'straight ahead' : tw < 0 ? 'twisted left' : 'twisted right'}</b></span>
-      <button class="btn small" data-act="twist" data-arg="1" ${tw >= 1 ? 'disabled' : ''}>Twist right ▶</button></div>
-      <div class="hint">Green lines: torso and leg weapons fire inside them. Amber: arm weapons also reach the sides.</div>`;
+    return `<div class="twistrow"><span class="facelbl full">Torso: <b>${tw === 0 ? 'straight ahead' : tw < 0 ? 'twisted left' : 'twisted right'}</b> <span class="k long">· green lines = firing arc, amber = arm reach</span></span>
+      <button class="btn small" data-act="twist" data-arg="-1" ${tw <= -1 ? 'disabled' : ''}>◀ Twist left</button>
+      <button class="btn small" data-act="twist" data-arg="1" ${tw >= 1 ? 'disabled' : ''}>Twist right ▶</button></div>`;
   }
   navButtons() {
     const p = prompt(this.state);

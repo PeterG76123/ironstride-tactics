@@ -7,6 +7,7 @@ import { distance } from './engine/hex.js';
 import { TERRAIN } from './data/terrain.js';
 import { play } from './audio.js';
 import { esc } from './ui/hud.js';
+import { gripHTML, refreshPeek } from './ui/drag.js';
 
 export function trainingConfig() {
   return {
@@ -111,6 +112,7 @@ export class Tutorial {
     this.shown = false;
     this.el = document.createElement('div');
     this.el.className = 'coach panel';
+    this.el.dataset.drag = 'up';
     this.el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-coach]');
       if (!b) return;
@@ -165,6 +167,7 @@ export class Tutorial {
     this.el.innerHTML = `<div class="row between"><span class="label">Training · ${n}/${STEPS.length}</span><span><button class="btn small" data-coach="hide">–</button> <button class="btn small" data-coach="skip">Skip</button></span></div>
       <div class="ct neon">${esc(s.title)}</div>
       <div class="cx">${s.text}</div>
-      ${s.done === 'next' ? '<div class="actions"><button class="btn small primary" data-coach="next">Got it ▸</button></div>' : '<div class="hint">Do it on the board to continue.</div>'}`;
+      ${s.done === 'next' ? '<div class="actions"><button class="btn small primary" data-coach="next">Got it ▸</button></div>' : '<div class="hint">Do it on the board to continue.</div>'}${gripHTML()}`;
+    refreshPeek(this.el);
   }
 }

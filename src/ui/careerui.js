@@ -135,7 +135,7 @@ export class CareerUI {
     }).join('')}</div>${total ? `<div class="actions"><button class="btn primary" data-go="repairall" ${c.credits >= total ? '' : 'disabled'}>Repair all · ${cr(total)}</button></div>` : '<div class="hint">All mechs fully repaired.</div>'}`;
   }
   marketHTML(c) {
-    return `<div class="row between"><span class="hint">Prices scale with tonnage. Sold mechs fetch 45% of value, less damage.</span><button class="btn small" data-go="compare">Compare all</button></div>
+    return `<div class="row between"><span class="hint">Prices scale with tonnage. Selling pays up to 45% of value in good condition, and at least 25% even if damaged or wrecked.</span><button class="btn small" data-go="compare">Compare all</button></div>
       <div class="cards">${MECH_ORDER.map((id) => {
         const p = K.price(id), own = c.mechs.filter((m) => m.chassis === id && !m.loaner).length;
         return this.mechCard(id, `<div class="price">${cr(p)}</div>${own ? `<div class="cl">Owned: ${own}</div>` : ''}<button class="btn small" style="margin-top:6px;width:100%" data-go="buy" data-arg="${id}" ${c.credits >= p ? '' : 'disabled'}>Buy</button>`, false, '', id);

@@ -26,8 +26,16 @@ function offlineCache() {
   };
 }
 
+// Build stamp shown in the game (GitHub Actions run number on deploys, "dev" locally)
+const BUILD = {
+  n: process.env.GITHUB_RUN_NUMBER || 'dev',
+  sha: (process.env.GITHUB_SHA || '').slice(0, 7),
+  time: new Date().toISOString(),
+};
+
 export default defineConfig({
   base: './',
+  define: { __BUILD__: JSON.stringify(BUILD) },
   server: { port: 5174, host: true },
   build: { outDir: 'dist', chunkSizeWarningLimit: 2000 },
   plugins: [offlineCache()],

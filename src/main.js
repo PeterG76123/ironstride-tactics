@@ -12,6 +12,8 @@ import { Battle } from './battle.js';
 import { Multiplayer } from './ui/mp.js';
 import { CareerUI } from './ui/careerui.js';
 import { prerenderThumbs } from './ui/mechinfo.js';
+import { installDrag } from './ui/drag.js';
+installDrag();
 import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, audioReady } from './audio.js';
 import { MANIFEST, SOUNDS, MUSIC_FILES, VOICES } from './manifest.js';
 import { settings } from './settings.js';
