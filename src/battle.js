@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { createBattle, act, prompt, enemiesOf, PHASES } from './engine/game.js';
 import { aiDecide } from './engine/ai.js';
-import { reachable, jumpTargets, pathOf, weaponPreview, physicalOptions, tmmFor, getHex, MODE_MOD, terrainCooling } from './engine/rules.js';
-import { key, distance, neighbor, dirToward, DIRS } from './engine/hex.js';
-import { walkMP, runMP, jumpMP, isOperational, dissipation, LOC_NAMES, shutdownNeed, healthFrac, heatEffects } from './engine/unit.js';
+import { reachable, jumpTargets, pathOf, weaponPreview, physicalOptions, tmmFor, getHex, MODE_MOD, terrainCooling, arcOf, unitAt, blockerAt } from './engine/rules.js';
+import { key, distance, neighbor, dirToward, DIRS, DIR_NAMES, wrapDir } from './engine/hex.js';
+import { walkMP, runMP, jumpMP, isOperational, dissipation, LOC_NAMES, shutdownNeed, healthFrac, heatEffects, heatMovePenalty, legsLost, slotHit } from './engine/unit.js';
 import { prob2d6 } from './engine/rng.js';
 import { WEAPONS } from './data/weapons.js';
 import { TERRAIN } from './data/terrain.js';
@@ -59,6 +59,9 @@ export class Battle {
     hud.on('center', () => this.centerOnSelected());
     hud.on('auto', () => this.autoAct());
     hud.on('heatinfo', () => app.screens.heatGuide());
+    hud.on('face', (d) => this.rotateFacing(+d));
+    hud.on('faceenemy', () => this.faceEnemy());
+    hud.on('turninplace', () => { const u = this.state.units[this.ui.unit]; if (this.isReachable({ q: u.q, r: u.r })) this.chooseDest(u.q, u.r); else this.explain('Can\'t turn', ['No MP left to turn.']); });
     hud.on('target', (id) => {
       if (!this.ui || this.ui.phase !== 'weapons') return;
       const u = this.state.units[this.ui.unit], e = this.state.units[+id];
@@ -214,7 +217,7 @@ export class Battle {
     this.ack(a);
     this.tutorial?.check({ trigger: 'action', action: a, state: this.state });
     this.setUI(null);
-    this.app.board.clearPath(); this.app.board.clearMarks(); this.app.board.setHighlights([]);
+    this.app.board.clearPath(); this.app.board.clearMarks(); this.app.board.setHighlights([]); this.app.board.clearArc();
     await this.playEvents(res.events);
     this.busy = false;
     if (this.net) this.sendHash();
@@ -328,7 +331,57 @@ export class Battle {
     if (this.ui && p && this.ui.phase === 'weapons' && u.side !== this.playerSide && !u.destroyed) return this.setTarget(id);
     if (this.ui && p && this.ui.phase === 'physical' && u.side !== this.playerSide) { this.ui.target = id; this.ui.phys.clear(); return this.renderPhysical(); }
     if (p && p.units.includes(id) && !this.state.sides[p.side].ai) { if (id !== this.ui?.unit) radio('select'); return this.select(id, p); }
+    if (p && u.side === this.playerSide && !u.destroyed && !this.state.sides[p.side].ai) this.explain(`${u.name.toUpperCase()} CAN'T ACT`, [this.whyIdle(u, p.phase)]);
     this.inspect(id);
+  }
+  explain(title, lines) { play('error'); this.app.hud.report(`✖ ${esc(title)}`, lines.map((l) => esc(l)), 'en', 4000); }
+  whyIdle(u, phase) {
+    if (u.shutdown) return 'It is shut down from heat. It may restart in the heat phase once it cools down.';
+    if (!u.pilot.conscious) return 'Its pilot is unconscious. They may wake up at the end of the turn.';
+    if (phase === 'movement') return u.turn.moved ? 'It has already moved this turn.' : 'It is not this mech\'s turn to move yet.';
+    if (phase === 'weapons') return u.turn.fired.length ? 'It has already fired this turn.' : `It has no shot: ${fireSummary(this.state, u, enemiesOf(this.state, u)).text.replace(/^no shot \(|\)$/g, '')}.`;
+    if (phase === 'physical') return 'It is not next to an enemy it can punch or kick.';
+    return 'It cannot act right now.';
+  }
+  // Why a mech has no (or reduced) movement
+  moveLimits(u) {
+    const out = [];
+    if (u.shutdown) out.push('shut down');
+    if (legsLost(u) === 2) out.push('both legs destroyed');
+    else if (legsLost(u) === 1) out.push('a leg is destroyed (1 MP max)');
+    if (u.gyroHits >= 2) out.push('gyro destroyed');
+    for (const l of ['LL', 'RL']) if (slotHit(u, l, 'hip')) out.push('hip damaged (half speed)');
+    const hp = heatMovePenalty(u.heat);
+    if (hp) out.push(`heat ${u.heat}: −${hp} MP`);
+    return out;
+  }
+  // Explain why a hex can't be reached in the current mode
+  unreachableReason(hx) {
+    const st = this.state, u = st.units[this.ui.unit];
+    const occ = st.units.find((o) => o.id !== u.id && !o.exited && o.q === hx.q && o.r === hx.r);
+    if (occ) return occ.destroyed ? 'A wreck is blocking that hex.' : `${occ.name} is standing there.`;
+    if (!getHex(st.map, hx.q, hx.r)) return 'That is off the map.';
+    const mode = this.ui.mode;
+    if (mode === 'jump') {
+      const d = distance(u, hx), j = jumpMP(u);
+      if (d > j) return `Too far to jump: ${d} hexes away, your jump jets reach ${j}.`;
+      return 'Too high to jump onto from here.';
+    }
+    const far = reachable(st, u, mode, 40).states;
+    let need = Infinity;
+    for (const n of far.values()) if (n.q === hx.q && n.r === hx.r) need = Math.min(need, n.cost);
+    if (!isFinite(need)) return mode === 'run' ? 'No forward path: running can\'t go backwards, and cliffs (3+ levels) or enemy mechs block the way.' : 'No path: cliffs (3+ levels) or enemy mechs block the way.';
+    const have = this.ui.reach.mp;
+    const tips = [];
+    if (mode === 'walk' && need <= runMP(u) - u.turn.mpUsed) tips.push('switch to RUN');
+    if (jumpMP(u) && distance(u, hx) <= jumpMP(u) && !u.turn.stood) tips.push('or JUMP');
+    return `Too far: getting there costs ${need} MP (woods, rough ground, climbing and turning all cost extra), you have ${have} in ${mode.toUpperCase()}.${tips.length ? ' Try: ' + tips.join(' ') + '.' : ''}`;
+  }
+  focusHex(q, r) {
+    const w = hexWorld(this.state.map, q, r);
+    const portrait = window.innerWidth < window.innerHeight;
+    const flip = this.playerSide === 1 ? -1 : 1;
+    this.app.view.rig.focus(w.x, w.z + (portrait ? 2.6 : 0.8) * flip);
   }
   cycleUnit() {
     const p = prompt(this.state);
@@ -366,6 +419,7 @@ export class Battle {
     else if (mode) this.ui.reach = reachable(this.state, u, mode);
     else this.ui.reach = null;
     this.drawMoveHighlights();
+    this.app.board.showArc(u.q, u.r, u.facing);
     this.renderMove();
   }
   drawMoveHighlights() {
@@ -398,6 +452,7 @@ export class Battle {
     }
     this.ui.dest = { q, r, f };
     play('select');
+    this.focusHex(q, r);
     this.showDest();
     return true;
   }
@@ -408,8 +463,33 @@ export class Battle {
     if (this.ui.mode === 'jump') path = [{ q: u.q, r: u.r, f: u.facing }, { q: d.q, r: d.r, f: d.f }];
     else path = pathOf(this.ui.reach.states.get(`${d.q},${d.r},${d.f}`));
     this.app.board.showPath(path, C[this.ui.mode], this.destFacings(d.q, d.r), d.f);
+    this.app.board.showArc(d.q, d.r, d.f);
     this.drawMoveHighlights();
     this.renderMove();
+  }
+  // Facing controls: cycle through the facings you can afford at the destination
+  rotateFacing(dir) {
+    const d = this.ui?.dest;
+    if (!d) return;
+    const fs = this.destFacings(d.q, d.r);
+    for (let k = 1; k <= 6; k++) {
+      const f = wrapDir(d.f + dir * k);
+      if (fs.includes(f)) { d.f = f; play('servo'); this.showDest(); return; }
+    }
+    this.explain('Can\'t turn further', ['Not enough MP left to turn any more at this spot. Turning costs 1 MP per hexside.']);
+  }
+  faceEnemy() {
+    const d = this.ui?.dest;
+    if (!d) return;
+    const u = this.state.units[this.ui.unit];
+    const en = enemiesOf(this.state, u).sort((a, b) => distance(d, a) - distance(d, b))[0];
+    if (!en) return;
+    const want = dirToward(d, en);
+    const fs = this.destFacings(d.q, d.r);
+    d.f = fs.slice().sort((a, b) => dirDelta(a, want) - dirDelta(b, want))[0];
+    play('servo');
+    this.showDest();
+    if (d.f !== want) this.explain('Can\'t fully face the enemy', [`Not enough MP left to turn all the way. Best you can do is ${DIR_NAMES[d.f]}.`]);
   }
   renderMove() {
     const st = this.state;
@@ -425,10 +505,20 @@ export class Battle {
       const tmm = tmmFor(hexes, this.ui.mode === 'jump');
       const hx = getHex(st.map, d.q, d.r);
       const heat = this.ui.mode === 'walk' ? 1 : this.ui.mode === 'run' ? 2 : Math.max(3, hexes);
-      info = `<div class="stats"><span><span class="k">COST</span> ${cost} MP</span><span><span class="k">DEFENSE</span> +${tmm}${TERRAIN[hx.t].woods ? ' +' + TERRAIN[hx.t].woods + ' woods' : ''}</span><span><span class="k">YOUR AIM</span> +${MODE_MOD[this.ui.mode]}</span><span><span class="k">HEAT</span> +${heat}${TERRAIN[hx.t].enterHeat ? ' (+magma)' : ''}</span><span class="k">${esc(TERRAIN[hx.t].name)}${hx.e ? ' · level ' + hx.e : ''}</span></div>
-        <div class="hint" style="margin-top:4px">Tap a neighbouring hex to change facing.</div>`;
+      const mpLeft = this.ui.mode === 'jump' ? 0 : this.ui.reach.mp - cost;
+      const en = enemiesOf(st, u).sort((a, b) => distance(d, a) - distance(d, b))[0];
+      const rel = en ? arcOf(d.f, d, en) : null;
+      const relTxt = !en ? '' : rel === 'front' ? `<span style="color:var(--green)">${esc(en.name)} ahead ✓</span>` : rel === 'rear' ? `<span style="color:var(--red)">${esc(en.name)} BEHIND you</span>` : `<span style="color:var(--amber)">${esc(en.name)} to your ${rel}</span>`;
+      info = `<div class="stats"><span><span class="k">COST</span> ${cost} MP${this.ui.mode !== 'jump' ? ` (${mpLeft} left)` : ''}</span><span><span class="k">DEFENSE</span> +${tmm}${TERRAIN[hx.t].woods ? ' +' + TERRAIN[hx.t].woods + ' woods' : ''}</span><span><span class="k">YOUR AIM</span> +${MODE_MOD[this.ui.mode]}</span><span><span class="k">HEAT</span> +${heat}${TERRAIN[hx.t].enterHeat ? ' (+magma)' : ''}</span><span class="k">${esc(TERRAIN[hx.t].name)}${hx.e ? ' · level ' + hx.e : ''}</span></div>
+        <div class="facerow"><button class="btn small" data-act="face" data-arg="-1">◀ Turn</button><span class="facelbl"><b>Facing ${DIR_NAMES[d.f]}</b> ${relTxt}</span><button class="btn small" data-act="face" data-arg="1">Turn ▶</button><button class="btn small" data-act="faceenemy" ${en ? '' : 'disabled'}>Face enemy</button></div>
+        <div class="hint">${this.ui.mode === 'jump' ? 'Jumping lets you land facing any direction for free.' : 'Turning costs 1 MP per hexside: the green lines show your new firing arc.'}</div>`;
     } else if (u.prone) info = `<div class="hint" style="margin-top:6px">Your mech is down. Stand up (piloting roll) or stay prone.</div>`;
-    else info = `<div class="hint" style="margin-top:6px">Pick a mode, then tap a highlighted hex.</div>`;
+    else {
+      const lim = this.moveLimits(u);
+      const en = enemiesOf(st, u).sort((a, b) => distance(u, a) - distance(u, b))[0];
+      const rel = en ? arcOf(u.facing, u, en) : null;
+      info = `<div class="hint" style="margin-top:6px">Facing <b>${DIR_NAMES[u.facing]}</b>${en ? ` · ${esc(en.name)} is ${rel === 'front' ? 'ahead' : rel === 'rear' ? 'behind you' : 'to your ' + rel}` : ''}. Pick a mode, then tap a highlighted hex${this.ui.mode === 'walk' ? ', or tap your own hex to turn in place' : ''}.</div>${lim.length ? `<div class="hint" style="color:var(--amber)">Movement limited: ${esc(lim.join(', '))}.</div>` : ''}`;
+    }
     const modeBtn = (m, label, mp) => `<button class="btn small ${this.ui.mode === m ? 'on' : ''}" data-act="mode" data-arg="${m}" ${mp > 0 && !u.prone ? '' : 'disabled'}>${label} ${mp}</button>`;
     const p = prompt(st);
     const extra = `${info}
@@ -437,7 +527,7 @@ export class Battle {
       </div>
       <div class="actbar" style="margin-top:8px">
         ${u.prone && !u.turn.stood ? `<button class="btn small amber" data-act="stand" ${walkMP(u) >= 2 ? '' : 'disabled'}>Stand up</button>` : ''}
-        <button class="btn small" data-act="still">${u.turn.stood ? 'Stop here' : u.prone ? 'Stay down' : 'Hold position'}</button>
+        <button class="btn small" data-act="still">${u.turn.stood ? 'Stop here' : u.prone ? 'Stay down' : 'Don\'t move'}</button>
         ${p && p.units.length > 1 && !p.locked ? '<button class="btn small" data-act="next">Next ▸</button>' : ''}
         <button class="btn small primary" data-act="confirm" ${this.ui.dest ? '' : 'disabled'}>Move ✓</button>
       </div>`;
@@ -545,12 +635,11 @@ export class Battle {
         <div class="stats"><span><span class="k">EXPECTED DAMAGE</span> ${ev.toFixed(1)}</span></div>
         ${heatcast}
         <div class="actbar" style="margin-top:8px">
-          <button class="btn small" data-act="twist" data-arg="-1" ${this.ui.twist <= -1 ? 'disabled' : ''}>⟲ Twist</button>
-          <button class="btn small" data-act="twist" data-arg="1" ${this.ui.twist >= 1 ? 'disabled' : ''}>Twist ⟳</button>
+          ${this.twistButtons()}
           <button class="btn small" data-act="all">All</button>
         </div>
         <div class="actbar" style="margin-top:8px">
-          <button class="btn small" data-act="hold">Hold fire</button>
+          <button class="btn small" data-act="hold">Don't fire</button>
           ${this.navButtons()}
           <button class="btn small danger" data-act="fire" ${this.ui.weapons.size ? '' : 'disabled'}>Fire ✦</button>
         </div>`;
@@ -558,12 +647,20 @@ export class Battle {
       const why = reps.find((r) => !r.ok);
       extra = `${chips}<div class="hint" style="margin-top:8px">${reps.some((r) => r.ok) ? 'Tap a green target to aim at it.' : `This mech has no shot this turn${why ? `: the nearest enemy is ${esc(why.reason)}` : ''}. Try twisting the torso, or hold fire.`}</div>
         <div class="actbar" style="margin-top:8px">
-          <button class="btn small" data-act="twist" data-arg="-1">⟲ Twist</button><button class="btn small" data-act="twist" data-arg="1">Twist ⟳</button>
-          ${this.navButtons()}<button class="btn small" data-act="hold">Hold fire</button>
+          ${this.twistButtons()}
+        </div><div class="actbar" style="margin-top:8px">${this.navButtons()}<button class="btn small" data-act="hold">Don't fire</button>
         </div>`;
     }
     this.app.hud.setBottom(this.app.hud.unitCard(u, extra));
     this.app.units.get(u.id)?.twist(this.ui.twist);
+    this.app.board.showArc(u.q, u.r, wrapDir(u.facing + this.ui.twist), u.arms);
+  }
+  twistButtons() {
+    const tw = this.ui.twist;
+    return `<div class="twistrow"><button class="btn small" data-act="twist" data-arg="-1" ${tw <= -1 ? 'disabled' : ''}>◀ Twist left</button>
+      <span class="facelbl">Torso: <b>${tw === 0 ? 'straight ahead' : tw < 0 ? 'twisted left' : 'twisted right'}</b></span>
+      <button class="btn small" data-act="twist" data-arg="1" ${tw >= 1 ? 'disabled' : ''}>Twist right ▶</button></div>
+      <div class="hint">Green lines: torso and leg weapons fire inside them. Amber: arm weapons also reach the sides.</div>`;
   }
   navButtons() {
     const p = prompt(this.state);
@@ -637,6 +734,7 @@ export class Battle {
       }
     }
     if (occupant) { this.tapUnit(occupant.id); return; }
+    if (myTurn && this.ui.phase === 'movement' && this.ui.mode) { this.explain("Can't move there", [this.unreachableReason(hx)]); return; }
     this.app.hud.floater(this.app.view, hexWorld(st.map, hx.q, hx.r), terrainLabel(st, hx), 'miss');
   }
   isReachable(hx) {

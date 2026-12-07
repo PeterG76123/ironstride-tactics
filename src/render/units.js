@@ -122,6 +122,13 @@ export class UnitView {
     this.ring.position.y = 0.05;
     this.ring.renderOrder = 3;
     this.root.add(this.ring);
+    // facing chevron at the front of the ring (points where the legs face)
+    const tri = new THREE.Shape();
+    tri.moveTo(0, 0.28); tri.lineTo(-0.2, 0); tri.lineTo(0.2, 0); tri.closePath();
+    this.chevron = new THREE.Mesh(new THREE.ShapeGeometry(tri).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0, 0.0), new THREE.MeshBasicMaterial({ color: TEAM_COLORS[u.side], depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+    this.chevron.position.set(0, 0.07, 0.9);
+    this.chevron.renderOrder = 1;
+    this.root.add(this.chevron);
     this.walkPhase = 0;
     this.selected = false;
     this.dead = false;
@@ -196,6 +203,7 @@ export class UnitView {
     });
     // grey ring + scorch mark on the ground
     this.ring.material.color.set(0x5a5a5a);
+    this.chevron.visible = false;
     if (!this.scorch) {
       const tex = assets.textures.scorch;
       this.scorch = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex || null, color: 0x000000, transparent: true, opacity: tex ? 0.85 : 0.45, depthWrite: false }));

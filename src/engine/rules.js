@@ -39,8 +39,8 @@ function enterCost(map, from, to) {
 
 // Dijkstra over (hex, facing). Returns { states: Map(stateKey -> node), dests: Map(hexKey -> [nodes]) }
 // node: { q, r, f, cost, hexes, prev, back }
-export function reachable(state, u, mode) {
-  const mp = availableMP(u, mode);
+export function reachable(state, u, mode, mpOverride) {
+  const mp = mpOverride ?? availableMP(u, mode);
   const states = new Map();
   const dests = new Map();
   const sk = (q, r, f) => q + ',' + r + ',' + f;

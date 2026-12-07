@@ -396,3 +396,7 @@ details summary { cursor: pointer; margin: 6px 0; }
 .price { font-family: var(--display); color: #ffd23e; font-size: 13px; margin-top: 4px; }
 .tier.easy { color: var(--green); } .tier.normal { color: var(--amber); } .tier.hard { color: var(--red); }
 @media (max-width: 600px) { .cstats { grid-template-columns: 1fr 1fr; } }
+/* facing + twist controls */
+.facerow, .twistrow { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+.facelbl { flex: 1; min-width: 120px; text-align: center; font-size: 13px; }
+.facelbl b { font-family: var(--display); font-size: 11px; letter-spacing: 0.08em; }

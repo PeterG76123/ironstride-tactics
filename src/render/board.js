@@ -75,6 +75,7 @@ export class Board {
     this.pathGroup = new THREE.Group();
     this.markGroup = new THREE.Group();
     this.guideGroup = new THREE.Group();
+    this.arcGroup = new THREE.Group();
     this.overlay = null;
     view.onUpdate((dt) => this.tick(dt));
   }
@@ -208,6 +209,7 @@ export class Board {
     this.pathGroup = new THREE.Group(); this.root.add(this.pathGroup);
     this.markGroup = new THREE.Group(); this.root.add(this.markGroup);
     this.guideGroup = new THREE.Group(); this.root.add(this.guideGroup);
+    this.arcGroup = new THREE.Group(); this.root.add(this.arcGroup);
 
     // camera bounds
     const minX = 0, maxX = 1.5 * (map.w - 1);
@@ -440,6 +442,31 @@ export class Board {
     onTop(m);
     return m;
   }
+  // Firing arc overlay: front arc (green, 120°) and optional arm arcs (amber, out to ±150°).
+  // Drawn in the opaque pass under mechs (renderOrder 1, no depth test) so terrain never hides it.
+  showArc(q, r, facing, arms = false) {
+    this.clearArc();
+    if (!this.map) return;
+    const w = hexWorld(this.map, q, r);
+    const R = 7.5;
+    const H = facing * 60;
+    const mk = (geo, color) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, depthTest: false, depthWrite: false, toneMapped: false, side: THREE.DoubleSide })); m.renderOrder = 1; return m; };
+    const deg = Math.PI / 180;
+    const edge = (h, color, len = R) => {
+      const g = new THREE.PlaneGeometry(0.06, len - 0.9).translate(0, (len + 0.9) / 2, 0).rotateX(-Math.PI / 2); // along -z
+      const m = mk(g, color);
+      m.rotation.y = -h * deg;
+      return m;
+    };
+    const arc = (h0, h1, color, radius = R) => mk(new THREE.RingGeometry(radius - 0.04, radius + 0.04, 40, 1, (90 - h1) * deg, (h1 - h0) * deg).rotateX(-Math.PI / 2), color);
+    const g = new THREE.Group();
+    g.add(edge(H - 60, 0x39ff8f), edge(H + 60, 0x39ff8f), arc(H - 60, H + 60, 0x39ff8f));
+    if (arms) g.add(edge(H - 150, 0xffb42e, R * 0.7), edge(H + 150, 0xffb42e, R * 0.7), arc(H + 60, H + 150, 0xffb42e, R * 0.7), arc(H - 150, H - 60, 0xffb42e, R * 0.7));
+    g.position.copy(w).y += 0.08;
+    this.arcGroup.add(g);
+  }
+  clearArc() { this.arcGroup?.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); this.arcGroup?.clear(); }
+
   // Tutorial guide: a pulsing beacon over one hex (not cleared by battle redraws)
   setGuide(q, r, color = 0xffd23e) {
     this.guideGroup.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
