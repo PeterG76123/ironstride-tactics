@@ -9,6 +9,7 @@ import { settings, saveSettings } from '../settings.js';
 import { play } from '../audio.js';
 import { esc } from './hud.js';
 import { mechCard } from './screens.js';
+import { loadCareer, freeUnlocked, FREE_UNLOCK_MECHS } from '../career.js';
 
 const MP_SAVE = 'ironstride-tactics-mp';
 const COLORS = [
@@ -24,8 +25,19 @@ export class Multiplayer {
     this.reset();
   }
   get screens() { return this.app.screens; }
+  // Until Free Battle is unlocked you fight with the mechs in your career hangar
+  // (each as many times as you own it). Duels never damage career mechs.
+  hangar() {
+    if (freeUnlocked()) return null;
+    const c = loadCareer();
+    const pool = {};
+    for (const m of c?.mechs || []) if (!m.wrecked) pool[m.chassis] = (pool[m.chassis] || 0) + 1;
+    return pool;
+  }
   reset() {
-    this.me = { name: settings.playerName || 'Pilot', lance: ['halberd', 'mantis', 'warden', 'needle'], ready: false };
+    const pool = this.hangar();
+    const start = pool ? Object.entries(pool).flatMap(([id, n]) => Array(n).fill(id)).sort((a, b) => MECHS[b].tons - MECHS[a].tons).slice(0, 4) : ['halberd', 'mantis', 'warden', 'needle'];
+    this.me = { name: settings.playerName || 'Pilot', lance: start, ready: false };
     this.opp = null;
     this.map = { biome: 'random', size: 'medium' };
     this.inBattle = false;
@@ -213,6 +225,8 @@ export class Multiplayer {
     const saved = host && loadMpSave();
     const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="btn small ${this.map[key] === v ? 'on' : ''}" data-go="map" data-arg="${key}:${v}" ${host ? '' : 'disabled'}>${l}</button>`).join('')}</div>`;
     const canStart = host && me.ready && opp?.ready && me.lance.length && opp.lance.length;
+    const pool = this.hangar();
+    if (pool) me.lance = me.lance.filter((id, i) => me.lance.slice(0, i + 1).filter((x) => x === id).length <= (pool[id] || 0)); // never more than you own
     this.screens.set(`<div class="screen scroll"><div class="sheet panel">
       <div class="row between"><h2 class="neon">Lobby · ${host ? 'Host' : 'Guest'}</h2><button class="btn small" data-go="leave">Leave</button></div>
       <div class="row"><span class="label">Callsign</span><input class="namein" maxlength="14" value="${esc(me.name)}"></div>
@@ -221,7 +235,9 @@ export class Multiplayer {
         <div class="lance" style="margin-top:6px">${(opp?.lance || []).map((id) => `<span class="chip"><b>${esc(MECHS[id].name.toUpperCase())}</b> ${MECHS[id].tons}t</span>`).join('')}</div></div>
       <div class="row between"><h3>Your lance (${me.lance.length}/4 · ${tons} tons)</h3><button class="btn small" data-go="compare">Compare all</button></div>
       <div class="lance">${me.lance.map((id, i) => `<span class="chip"><b>${esc(MECHS[id].name.toUpperCase())}</b> ${MECHS[id].tons}t ${me.ready ? '' : `<span class="x" data-go="rm" data-arg="${i}">✕</span>`}</span>`).join('')}</div>
-      ${me.ready ? '' : `<div class="cards">${MECH_ORDER.map((id) => { const n = me.lance.filter((x) => x === id).length; return mechCard(id, n ? `<span class="badge">×${n}</span>` : '', n > 0, 'add'); }).join('')}</div>`}
+      ${this.lobbyMsg ? `<div class="hint" style="color:var(--amber)">${esc(this.lobbyMsg)}</div>` : ''}
+      ${pool ? `<div class="hint">Using <b>your career hangar</b>: each mech you own can go once (duels don't damage them). Own <b>${FREE_UNLOCK_MECHS} mechs</b> to pick <b>any</b> mech, any number of times.</div>` : ''}
+      ${me.ready ? '' : `<div class="cards">${(pool ? MECH_ORDER.filter((id) => pool[id]) : MECH_ORDER).map((id) => { const n = me.lance.filter((x) => x === id).length; return mechCard(id, `${n ? `<span class="badge">×${n}</span>` : ''}${pool ? `<div class="cl" style="color:var(--dim)">You own ${pool[id]}</div>` : ''}`, n > 0, 'add'); }).join('')}</div>`}
       <h3>Battlefield ${host ? '' : '(host chooses)'}</h3>
       ${seg('biome', [['random', 'Random'], ...BIOME_ORDER.map((b) => [b, BIOMES[b].name.split(' ').pop()])])}
       ${seg('size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']])}
@@ -232,8 +248,15 @@ export class Multiplayer {
       </div>
     </div></div>`, {
       leave: () => this.menu(),
-      add: (id) => { if (me.lance.length < 4) { me.lance.push(id); play('select'); } else play('error'); this.lobbyRender(); this.sendLobby(); },
-      rm: (i) => { me.lance.splice(+i, 1); this.lobbyRender(); this.sendLobby(); },
+      add: (id) => {
+        const p = this.hangar();
+        this.lobbyMsg = '';
+        if (me.lance.length >= 4) { play('error'); this.lobbyMsg = 'A lance holds 4 mechs: tap ✕ on one to remove it first.'; }
+        else if (p && me.lance.filter((x) => x === id).length >= (p[id] || 0)) { play('error'); this.lobbyMsg = `You only own ${p[id]} ${MECHS[id].name}${p[id] > 1 ? 's' : ''}, and ${p[id] > 1 ? 'they are' : 'it is'} already in your lance. Own ${FREE_UNLOCK_MECHS} mechs to pick freely.`; }
+        else { me.lance.push(id); play('select'); }
+        this.lobbyRender(); this.sendLobby();
+      },
+      rm: (i) => { me.lance.splice(+i, 1); this.lobbyMsg = ''; this.lobbyRender(); this.sendLobby(); },
       map: (arg) => { const [k, v] = arg.split(':'); this.map[k] = v; this.lobbyRender(); this.sendLobby(); },
       ready: () => { me.ready = !me.ready; play('toggle'); this.lobbyRender(); this.sendLobby(); },
       start: () => this.hostStart(),

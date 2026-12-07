@@ -3,7 +3,8 @@
 // player just did (with "Try again" rewinding to the moment the step began).
 import { LESSONS, PLANNED, lessonById } from './lessons.js';
 import { offsetToAxial } from './engine/hex.js';
-import { getHex, arcOf, weaponPreview } from './engine/rules.js';
+import { getHex, arcOf, weaponPreview, reachable, lineOfSight } from './engine/rules.js';
+import { distance } from './engine/hex.js';
 import { hexWorld } from './render/board.js';
 import { settings, saveSettings } from './settings.js';
 import { play } from './audio.js';
@@ -22,6 +23,7 @@ export class LessonCoach {
     this.shown = false; this.judging = false;
     this.hold = null; this.card = null;
     this.lastPrompt = null;
+    this.myAct = {};
     // coach panel (slides up out of the way by its grip, like the other popups)
     this.el = document.createElement('div');
     this.el.className = 'coach panel lcoach';
@@ -49,7 +51,13 @@ export class LessonCoach {
   // The pointer lives in the top screen layer so it can point inside info panels too
   // (that layer gets rebuilt by screen changes, so re-attach when needed).
   mountPtr() { const host = document.getElementById('screens') || appEl(); if (this.ptr.parentElement !== host) host.appendChild(this.ptr); }
+  // Let the player roll their own dice for one lesson (restored afterwards)
+  manualDice(on) {
+    if (on) { if (this.prevDice === undefined) this.prevDice = settings.diceMode; settings.diceMode = 'manual'; }
+    else if (this.prevDice !== undefined) { settings.diceMode = this.prevDice; this.prevDice = undefined; }
+  }
   destroy() {
+    this.manualDice(false);
     this.alive = false;
     this.el.remove(); this.ptr.remove();
     this.card?.remove();
@@ -67,6 +75,31 @@ export class LessonCoach {
     if (!c) return false;
     return Math.abs(r.yawGoal - c.yaw) > 0.25 || Math.abs(r.distGoal - c.dist) > 2.5 || r.goal.distanceTo(c.goal) > 2;
   }
+  // A walkable hex with a clear view of the enemy (fewest trees in the way, then closest)
+  losHex() {
+    if (this.losCache && this.losCache.i === this.i) return this.losCache.h;
+    const st = this.battle.state, u = this.me(), e = this.foe();
+    let best = null, bs = -1e9;
+    for (const [, nodes] of reachable(st, u, 'walk').dests) {
+      const n = nodes[0];
+      if (n.q === u.q && n.r === u.r) continue;
+      const los = lineOfSight(st, u, e, n, e);
+      if (!los.ok) continue;
+      const s = -(los.woods + (los.targetWoods || 0)) * 3 - distance(n, u) * 0.4 - Math.abs(distance(n, e) - 5) * 0.3;
+      if (s > bs) { bs = s; best = { q: n.q, r: n.r }; }
+    }
+    this.losCache = { i: this.i, h: best || { q: u.q, r: u.r } };
+    return this.losCache.h;
+  }
+  // Undo the automatic best-twist so the player can do it themselves
+  untwist() {
+    const b = this.battle, ui = b.ui;
+    if (!ui || ui.phase !== 'weapons' || ui.target == null) return;
+    ui.twist = 0;
+    ui.preview = weaponPreview(b.state, b.state.units[ui.unit], b.state.units[ui.target], 0);
+    ui.weapons = new Set(ui.preview.results.filter((r) => r.ok).map((r) => r.i));
+    b.renderWeapons();
+  }
   selectAllWeapons() {
     const b = this.battle, ui = b.ui;
     if (!ui || ui.phase !== 'weapons' || ui.target == null) return;
@@ -80,7 +113,7 @@ export class LessonCoach {
   check(ctx) {
     if (!this.alive || !ctx) return;
     if (ctx.trigger === 'prompt') this.lastPrompt = ctx;
-    if (ctx.trigger === 'action') this.lastPrompt = null;
+    if (ctx.trigger === 'action') { this.lastPrompt = null; this.myAct[ctx.action.type] = ctx.action; } // the player's own last move / attack / strike
     if (this.card) return;
     for (let guard = 0; guard < 30; guard++) {
       const s = this.L.steps[this.i];
@@ -90,7 +123,9 @@ export class LessonCoach {
         this.show(s);
       }
       if (this.judging) {
-        const jw = s.judgeWhen || ((c) => c.trigger === 'played' && !c.ai);
+        // moves are judged as soon as they play; attacks only once the whole phase has resolved
+        // (that may come after the enemy declares, depending on initiative)
+        const jw = s.judgeWhen || ((c) => c.trigger === 'played' && (c.events.some((e) => e.t === 'resolveEnd') || (!c.ai && c.action.type === 'move')));
         if (jw(ctx, this)) this.resultCard(s, s.judge(ctx, this));
         return;
       }
@@ -166,6 +201,7 @@ export class LessonCoach {
   retry() {
     const snap = JSON.parse(this.snap);
     snap.meta = { ...snap.meta, lessonStep: this.i, lessonRetry: true };
+    snap.rng = (snap.rng + 7919 * (1 + Math.floor(Math.random() * 1e6))) | 0; // fresh dice, or a missed roll would just repeat
     const b = this.battle, onEnd = b.onEnd;
     b.stop();
     b.resume(snap, onEnd);
@@ -185,12 +221,12 @@ export class LessonCoach {
   frame(t) {
     if (t - this.lastTick > 250) { this.lastTick = t; if (!this.card) this.check({ trigger: 'tick', state: this.battle.state }); }
     const s = this.L.steps[this.i];
-    const target = !this.card && this.shown && !this.judging && s?.point ? s.point(this) : null;
+    const target = !this.card && this.shown && (!this.judging || s?.pointLive) && s?.point ? s.point(this) : null;
     const rect = target ? this.rectOf(target) : null;
     this.placeCoach(rect);
     this.mountPtr();
     const paused = !!document.querySelector('#screens .modal');
-    if (!rect || this.battle.playing || paused) { this.ptr.classList.add('hidden'); return; }
+    if (!rect || (this.battle.playing && !s?.pointLive) || paused) { this.ptr.classList.add('hidden'); return; }
     this.ptr.classList.remove('hidden');
     const pad = 6;
     const [ring, arrow, tip] = this.ptr.children;
@@ -255,10 +291,28 @@ function markDone(id) {
 }
 
 // ---------------------------------------------------------------- academy menu
+// Lessons with no battle (career basics): a short series of cards
+function cardsLesson(app, L, i = 0) {
+  const c = L.cards[i], last = i === L.cards.length - 1;
+  app.screens.set(`<div class="modal"><div class="panel lcardpanel"><div class="label">Tutorial · Lesson ${lessonNo(L)} · ${i + 1}/${L.cards.length}</div>
+    <h2 class="neon">${esc(c.title)}</h2><div class="brief">${c.text}</div>
+    <div class="actions"><button class="btn" data-go="${i ? 'prev' : 'quit'}">${i ? '◀ Back' : 'Academy'}</button><button class="btn primary" data-go="${last ? 'done' : 'next'}">${last ? 'Finish ✓' : 'Next ▸'}</button></div></div></div>`, {
+    prev: () => cardsLesson(app, L, i - 1), next: () => cardsLesson(app, L, i + 1), quit: () => openAcademy(app),
+    done: () => {
+      const paid = markDone(L.id), next = LESSONS[LESSONS.indexOf(L) + 1];
+      app.screens.set(`<div class="modal"><div class="panel lcardpanel"><div class="lres good">★</div><div class="label">Lesson ${lessonNo(L)} complete</div><h2 class="neon">${esc(L.title)}</h2>
+        <p class="brief">${L.outro}</p>${paid ? `<p class="brief"><b class="pay">+${K.TRAINING_PAY.toLocaleString()} cr</b> training bonus paid to your career account.</p>` : ''}
+        <div class="actions"><button class="btn primary" data-go="academy">Academy</button>${next ? '<button class="btn" data-go="nextl">Next lesson ▸</button>' : ''}</div></div></div>`,
+      { academy: () => openAcademy(app), nextl: () => startLesson(app, next.id) });
+    },
+  });
+}
 export function startLesson(app, id) {
   const L = lessonById(id);
+  if (L.cards) { app.battle.stop(); app.showBackdrop(true); return cardsLesson(app, L); }
   app.battle.stop();
-  app.startBattle(L.config(), () => openAcademy(app));
+  // if the battle ends (e.g. the target is destroyed) while a lesson card is up, let the card finish the job
+  app.startBattle(L.config(), () => { if (!app.battle.tutorial?.card) openAcademy(app); });
 }
 export function openAcademy(app, back) {
   if (back) app.academyBack = back;

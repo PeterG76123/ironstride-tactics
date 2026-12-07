@@ -32,6 +32,11 @@ export function aiDecide(state) {
     if (p.phase === 'weapons') return { type: 'attack', unit: id, target: null, weapons: [] };
     return { type: 'physical', unit: id, target: null, kinds: [] };
   }
+  // training opponents that move but never shoot back
+  if (state.sides[p.side].holdFire && p.phase !== 'movement') {
+    const id = p.units[0];
+    return p.phase === 'weapons' ? { type: 'attack', unit: id, target: null, weapons: [] } : { type: 'physical', unit: id, target: null, kinds: [] };
+  }
   const diff = DIFFICULTY[state.sides[p.side].difficulty] || DIFFICULTY.veteran;
   const units = p.units.map((id) => state.units[id]);
   if (p.phase === 'movement') {

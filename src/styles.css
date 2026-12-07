@@ -549,3 +549,4 @@ details summary { cursor: pointer; margin: 6px 0; }
 .rost .rst { letter-spacing: 0.02em; gap: 2px 4px; font-size: 9px; } .rost .rst span { font-family: var(--mono); font-size: 10px; }
 /* secondary button rows scroll with the page (main actions stay pinned to the bottom) */
 .actions.flow { position: static; background: none; padding-top: 10px; }
+.lcardpanel { text-align: left; max-width: 460px; } .lcardpanel .brief ul { padding-left: 18px; margin: 6px 0; } .lcardpanel .brief li { margin: 3px 0; }

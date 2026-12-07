@@ -87,13 +87,14 @@ export class Screens {
     const car = loadCareer();
     const free = freeUnlocked();
     const lock = `🔒 ${Math.min(ownedCount(car), FREE_UNLOCK_MECHS)}/${FREE_UNLOCK_MECHS} mechs`;
+    const mpReady = free || (car?.mechs || []).some((m) => !m.wrecked); // multiplayer with your own hangar
     this.set(`<div class="screen dim">
       <div class="logo"><div class="t1">IRONSTRIDE</div><div class="t2">TACTICS</div><div class="t3">The Veyra Schism · Hex Combat</div></div>
       <div class="menu">
         ${save ? '<button class="btn primary" data-go="continue">Continue Battle</button>' : ''}
         <button class="btn ${save ? '' : 'primary'}" data-go="career">${car ? `Career · ${esc(car.callsign)} (${esc(rankOf(car))})` : 'Start Career'}</button>
         <button class="btn ${free ? '' : 'locked'}" data-go="skirmish">Free Battle${free ? '' : ` <span class="lk">${lock}</span>`}</button>
-        <button class="btn ${free ? '' : 'locked'}" data-go="mp">Local Multiplayer${free ? '' : ` <span class="lk">${lock}</span>`}</button>
+        <button class="btn ${mpReady ? '' : 'locked'}" data-go="mp">Local Multiplayer${free ? '' : mpReady ? ' <span class="lk">your hangar</span>' : ' <span class="lk">🔒 buy a mech</span>'}</button>
         <button class="btn" data-go="tutorial">Tutorial</button>
         <button class="btn" data-go="options">Options</button>
         <button class="btn" data-go="help">How to Play</button>
@@ -104,7 +105,7 @@ export class Screens {
       continue: () => this.app.resume(save),
       career: () => this.app.career.open(),
       skirmish: () => (free ? this.skirmishSetup() : this.locked('Free Battle')),
-      mp: () => (free ? this.app.mp.menu() : this.locked('Local Multiplayer')),
+      mp: () => (free || mpReady ? this.app.mp.menu() : this.locked('Local Multiplayer')),
       options: () => this.options(() => this.title()),
       tutorial: () => openAcademy(this.app, () => this.title()),
       help: () => this.help(() => this.title()),
@@ -116,7 +117,9 @@ export class Screens {
     const car = loadCareer();
     play('error');
     this.set(`<div class="modal"><div class="panel"><h2 class="neon">🔒 ${esc(what)}</h2>
-      <p class="brief">Unlocks once you own <b>${FREE_UNLOCK_MECHS} mechs</b> at the same time in Career mode. Then you can field <b>any 4 mechs</b> on any map, against the computer or a friend.</p>
+      <p class="brief">${what === 'Local Multiplayer'
+        ? `You need at least <b>one working mech</b> of your own: start a Career and buy one${car ? ' (or repair a wrecked one in the Hangar)' : ''}. You can then duel a friend with the mechs in your hangar. Own <b>${FREE_UNLOCK_MECHS} mechs</b> to pick any mechs at all.`
+        : `Unlocks once you own <b>${FREE_UNLOCK_MECHS} mechs</b> at the same time in Career mode. Then you can field <b>any 4 mechs</b> on any map, against the computer or a friend.`}</p>
       <div class="unlockbar"><span>Progress</span><span class="mini"><i style="width:${Math.min(100, (ownedCount(car) / FREE_UNLOCK_MECHS) * 100)}%;background:var(--amber)"></i></span><b>${Math.min(ownedCount(car), FREE_UNLOCK_MECHS)}/${FREE_UNLOCK_MECHS}</b></div>
       <div class="actions"><button class="btn" data-go="back">Back</button><button class="btn primary" data-go="career">${car ? 'Go to Career' : 'Start Career'}</button></div></div></div>`,
     { back: () => this.title(), career: () => this.app.career.open() });
