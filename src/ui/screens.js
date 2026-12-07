@@ -56,6 +56,7 @@ export class Screens {
         <button class="btn ${save ? '' : 'primary'}" data-go="campaign">Campaign${camp ? ' · ' + esc(FACTIONS[camp.faction].short) : ''}</button>
         <button class="btn ${settings.trainingDone ? '' : 'amber'}" data-go="training">Training${settings.trainingDone ? '' : ' · start here'}</button>
         <button class="btn" data-go="skirmish">Skirmish</button>
+        <button class="btn" data-go="mp">Local Multiplayer</button>
         <button class="btn" data-go="options">Options</button>
         <button class="btn" data-go="help">How to Play</button>
         <button class="btn" data-go="credits">Credits</button>
@@ -66,6 +67,7 @@ export class Screens {
       campaign: () => this.campaignMenu(),
       skirmish: () => this.skirmishSetup(),
       training: () => this.training(),
+      mp: () => this.app.mp.menu(),
       options: () => this.options(() => this.title()),
       help: () => this.help(() => this.title()),
       credits: () => this.credits(),
@@ -266,10 +268,10 @@ export class Screens {
   }
 
   // ---------------------------------------------------------------- results
-  results(state, next, notes = []) {
+  results(state, next, notes = [], side = 0) {
     this.app.battle.stop();
     this.app.showBackdrop(true);
-    const win = state.winner === 0;
+    const win = state.winner === side;
     const rows = state.units.map((u) => `<tr><td style="color:${u.side ? 'var(--red)' : 'var(--cyan)'}">${esc(u.name)}</td><td>${esc(u.pilot.name)}</td><td>${u.destroyed ? 'Destroyed' : u.exited ? 'Exited' : Math.round(Object.values(u.struct).reduce((a, b) => a + b, 0) / Object.values(u.structStart).reduce((a, b) => a + b, 0) * 100) + '%'}</td><td>${u.pilot.kills}</td></tr>`).join('');
     this.set(`<div class="screen scroll"><div class="sheet panel">
       <div class="result-title ${win ? 'win' : 'lose'}">${win ? 'VICTORY' : state.winner === -1 ? 'DRAW' : 'DEFEAT'}</div>
@@ -296,7 +298,7 @@ export class Screens {
       opts: () => this.options(() => this.clear(), true),
       help: () => this.help(() => this.clear()),
       auto: () => { this.clear(); this.app.battle.autoAct(); },
-      quit: () => { this.app.battle.save(); this.title(); },
+      quit: () => { this.app.battle.save(); if (this.app.battle.net) this.app.mp.leave(); this.title(); },
     });
   }
   confirm(title, text, yes, no) {
@@ -374,7 +376,7 @@ export class Screens {
 }
 
 // ---------------------------------------------------------------- helpers
-function mechCard(id, extra = '', sel = false, go = '', arg = id) {
+export function mechCard(id, extra = '', sel = false, go = '', arg = id) {
   const m = MECHS[id];
   const st = designStats(id);
   const wpn = [...new Set(m.weapons.map((w) => WEAPONS[w[0]].short))].slice(0, 4).join(' · ');

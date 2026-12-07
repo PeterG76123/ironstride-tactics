@@ -132,6 +132,7 @@ export const CREDITS = [
   { what: '"Friendly Talk On a Robotic Battlefield"', who: 'illin', lic: 'CC0', url: 'https://opengameart.org' },
   { what: '"Midnight Drive"', who: 'congusbongus', lic: 'CC0', url: 'https://opengameart.org' },
   { what: 'Radio voice lines (generated with Windows text-to-speech voices David, Hazel and Zira, radio-processed)', who: 'IRONSTRIDE TACTICS', lic: '', url: '' },
+  { what: 'QR code libraries: qrcode, jsQR', who: 'Ryan Day; Cosmo Wolfe', lic: 'MIT; Apache-2.0', url: 'https://www.npmjs.com/package/jsqr' },
   { what: 'Orbitron and Rajdhani fonts', who: 'Matt McInerney / Indian Type Foundry', lic: 'SIL OFL 1.1', url: 'https://fonts.google.com' },
   { what: 'Game design, code, synthesized music and fallback art', who: 'IRONSTRIDE TACTICS', lic: '', url: '' },
 ];

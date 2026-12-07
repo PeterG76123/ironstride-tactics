@@ -11,6 +11,8 @@
     "check": "node tools/check-designs.mjs"
   },
   "dependencies": {
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4",
     "three": "^0.170.0"
   },
   "devDependencies": {

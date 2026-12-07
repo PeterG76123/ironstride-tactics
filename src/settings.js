@@ -17,6 +17,7 @@ const DEFAULTS = {
   trainingDone: false,
   voice: true, // radio chatter
   voiceVol: 0.9,
+  playerName: '',
 };
 export const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* ignore */ }

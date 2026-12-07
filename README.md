@@ -16,6 +16,10 @@ npm run check   # mech design tonnage/armor report
 
 Pushing to `main` deploys to GitHub Pages (`.github/workflows/pages.yml`).
 
+## Local multiplayer (no internet)
+
+Two phones on the same Wi-Fi, or one phone's hotspot. One taps **Local Multiplayer → Host**, the other **Join**, and they scan each other's QR codes (a copy/paste code works too). The link is a direct WebRTC data channel with no servers: the QR code carries a compressed offer/answer (`src/net/net.js`). Both phones run the same deterministic engine and exchange only actions, with per-action checksums and automatic full-state resync if they ever disagree. After one online visit, a service worker (`dist/sw.js`, generated at build) caches the whole game so it runs offline.
+
 ## Layout
 
 - `src/engine/`: pure, JSON-serializable rules engine (hex math, movement, line of sight, to-hit, damage, heat, AI). No DOM, so it can drive future network multiplayer.
@@ -44,6 +48,7 @@ Pushing to `main` deploys to GitHub Pages (`.github/workflows/pages.yml`).
 | Blowtorch, evacuation alarm, falling steel bars | Joseph Sardin (BigSoundBank) | CC0 |
 | "Friendly Talk On a Robotic Battlefield" | illin (OpenGameArt) | CC0 |
 | "Midnight Drive" | congusbongus (OpenGameArt) | CC0 |
+| qrcode (npm) / jsQR (npm) | Ryan Day / Cosmo Wolfe | MIT / Apache-2.0 |
 | Orbitron, Rajdhani fonts | Matt McInerney; Indian Type Foundry | SIL OFL 1.1 (see `public/assets/fonts/`) |
 
 CC-BY 3.0: https://creativecommons.org/licenses/by/3.0/ · CC-BY 4.0: https://creativecommons.org/licenses/by/4.0/. Asset files were recolored, resized, trimmed, re-levelled or converted (FBX to GLB, audio to mono WAV) for the web.

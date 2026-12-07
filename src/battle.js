@@ -14,6 +14,15 @@ import { play, playMusic, MUSIC, radio } from './audio.js';
 import { settings } from './settings.js';
 import { esc } from './ui/hud.js';
 import { Tutorial } from './tutorial.js';
+import { saveMp } from './ui/mp.js';
+
+// Cheap checksum of the game state, used to detect multiplayer desyncs
+function stateHash(st) {
+  const s = JSON.stringify(st.units) + '|' + st.rng + '|' + st.turn + '|' + st.phase + '|' + st.orderIdx;
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return h;
+}
 
 const SAVE_KEY = 'ironstride-tactics-battle';
 const C = { walk: 0x2ef6ff, run: 0xffb42e, jump: 0xff3df2, target: 0xff3b5c, self: 0xffffff };
@@ -49,27 +58,37 @@ export class Battle {
   }
 
   // ---------------------------------------------------------------- lifecycle
-  start(cfg, onEnd) {
+  start(cfg, onEnd, opts) {
     const { state, events } = createBattle(cfg);
-    this.begin(state, events, onEnd);
+    this.begin(state, events, onEnd, opts);
   }
   get training() { return this.state?.meta?.mode === 'training'; }
-  resume(state, onEnd) { this.begin(state, [], onEnd); }
-  begin(state, events, onEnd) {
+  get flip() { return this.playerSide === 1 ? -1 : 1; }
+  resume(state, onEnd, opts) { this.begin(state, [], onEnd, opts); }
+  // opts: { net, side } for local multiplayer
+  begin(state, events, onEnd, opts = {}) {
     this.state = state;
     this.onEnd = onEnd;
-    this.playerSide = 0;
+    this.playerSide = opts.side ?? 0;
+    this.net = opts.net || null;
+    this.netSeq = state.netSeq || 0;
+    this.hashes = new Map();
+    this.remoteQueue = Promise.resolve();
+    this.playing = false;
     const { board, units, view, hud } = this.app;
     board.build(state.map);
     board.setGridVisible(settings.showGrid);
     units.build(state, state.sides.map((s) => s.colors || null));
     units.speed = settings.animSpeed;
     this.app.fx.speed = settings.animSpeed;
-    const mine = state.units.filter((u) => u.side === 0 && !u.destroyed);
+    const mine = state.units.filter((u) => u.side === this.playerSide && !u.destroyed);
     const c = mine.length ? hexWorld(state.map, mine[0].q, mine[0].r) : board.center;
     view.rig.auto = null;
-    view.rig.jump(c.x, c.z - 3);
-    view.rig.distGoal = window.innerWidth < window.innerHeight ? 15 : 20; view.rig.pitchGoal = 0.95; view.rig.yawGoal = 0;
+    // the north-side player views the board from the north
+    const yaw = this.playerSide === 1 ? Math.PI : 0;
+    view.rig.yaw = view.rig.yawGoal = yaw;
+    view.rig.jump(c.x, c.z + (this.playerSide === 1 ? 3 : -3));
+    view.rig.distGoal = window.innerWidth < window.innerHeight ? 15 : 20; view.rig.pitchGoal = 0.95;
     hud.show(true);
     hud.fillLog(state.log);
     this.unhookTags?.();
@@ -93,6 +112,7 @@ export class Battle {
   }
   save() {
     if (!this.state || !this.running) return;
+    if (this.net) { if (this.state.phase !== 'over') { this.state.netSeq = this.netSeq; saveMp(this.state); } return; }
     if (this.state.phase === 'over') { localStorage.removeItem(SAVE_KEY); return; }
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.state)); } catch { /* quota */ }
   }
@@ -108,6 +128,14 @@ export class Battle {
     this.refreshTop(p);
     if (!p) {
       if (st.phase === 'over') this.finish();
+      return;
+    }
+    if (this.net && p.side !== this.playerSide) {
+      // opponent's turn on the other phone: wait for their action over the link
+      this.setUI(null);
+      this.app.units.setSelected(null);
+      this.app.board.setHighlights([]);
+      this.app.hud.setBottom(`<div class="hint panel" style="padding:10px">📡 ${esc(st.sides[p.side].name)} is ${p.phase === 'movement' ? 'moving' : p.phase === 'weapons' ? 'targeting' : 'deciding'}…</div>`);
       return;
     }
     if (st.sides[p.side].ai) {
@@ -148,13 +176,72 @@ export class Battle {
     const res = act(this.state, a);
     if (!res.ok) { play('error'); this.app.hud.banner(res.error, 'en', 1200); this.busy = false; return; }
     play('confirm');
+    if (this.net) { this.net.send({ t: 'act', seq: this.netSeq, a }); this.netSeq++; }
     this.ack(a);
     this.tutorial?.check({ trigger: 'action', action: a, state: this.state });
     this.setUI(null);
     this.app.board.clearPath(); this.app.board.clearMarks(); this.app.board.setHighlights([]);
     await this.playEvents(res.events);
     this.busy = false;
+    if (this.net) this.sendHash();
     this.next();
+  }
+
+  // ---------------------------------------------------------------- local multiplayer
+  onNet(m) {
+    if (!this.net || !this.running) return;
+    if (m.t === 'act') this.remoteQueue = this.remoteQueue.then(() => this.applyRemote(m));
+    else if (m.t === 'hash') this.checkHash(m.seq, m.h, true);
+    else if (m.t === 'needstate' && this.playerSide === 0) this.net.send({ t: 'state', state: { ...this.state, netSeq: this.netSeq } });
+    else if (m.t === 'state' && this.playerSide === 1) this.remoteQueue = this.remoteQueue.then(() => this.resync(m.state));
+  }
+  async applyRemote(m) {
+    while (this.busy || this.playing) await new Promise((r) => setTimeout(r, 50));
+    if (!this.running) return;
+    if (m.seq !== this.netSeq) { this.requestResync(); return; }
+    const res = act(this.state, m.a);
+    if (!res.ok) { console.warn('remote action rejected', res.error); this.requestResync(); return; }
+    this.netSeq++;
+    await this.playEvents(res.events);
+    this.sendHash();
+    this.next();
+  }
+  sendHash() {
+    const h = stateHash(this.state);
+    this.checkHash(this.netSeq, h, false);
+    this.net?.send({ t: 'hash', seq: this.netSeq, h });
+  }
+  checkHash(seq, h, remote) {
+    const e = this.hashes.get(seq) || {};
+    e[remote ? 'r' : 'l'] = h;
+    this.hashes.set(seq, e);
+    if (e.l !== undefined && e.r !== undefined && e.l !== e.r) { console.warn('desync at', seq); this.requestResync(); }
+    if (this.hashes.size > 50) this.hashes.delete(this.hashes.keys().next().value);
+  }
+  requestResync() {
+    if (this.playerSide === 0) this.net.send({ t: 'state', state: { ...this.state, netSeq: this.netSeq } });
+    else this.net.send({ t: 'needstate' });
+  }
+  async resync(state) {
+    while (this.busy || this.playing) await new Promise((r) => setTimeout(r, 50));
+    this.state = state;
+    this.netSeq = state.netSeq || 0;
+    this.hashes.clear();
+    this.app.units.build(state, state.sides.map((s) => s.colors || null));
+    this.app.hud.fillLog(state.log);
+    this.app.hud.banner('RESYNCED', 'pl', 900);
+    this.ui = null;
+    this.next();
+  }
+  netLost(msg = 'The link to your opponent dropped.') {
+    if (!this.net || !this.running) return;
+    this.save();
+    this.stop();
+    this.net = null;
+    this.app.screens.set(`<div class="screen"><div class="sheet panel"><h2 class="neon-m">Connection lost</h2>
+      <p class="brief">${esc(msg)}</p><p class="brief">The battle is saved. Pair again, and the <b>host</b> can tap <b>Resume saved battle</b> in the lobby.</p>
+      <div class="actions"><button class="btn" data-go="menu">Main Menu</button><button class="btn primary" data-go="mp">Pair again</button></div></div></div>`,
+    { menu: () => this.app.screens.title(), mp: () => this.app.mp.menu() });
   }
   // Radio acknowledgement for the player's own orders
   ack(a) {
@@ -228,7 +315,8 @@ export class Battle {
     // in training, frame the ground ahead (north) of the unit so the coach panel doesn't hide it
     const lead = this.tutorial ? (portrait ? -1.2 : 0) : 0;
     const side = this.tutorial && !portrait && window.innerWidth > 900 ? -3.5 : 0;
-    this.app.view.rig.focus(w.x + side, w.z + (portrait ? 2.2 : 0.5) + lead);
+    const flip = this.playerSide === 1 ? -1 : 1; // camera looks south for the north player
+    this.app.view.rig.focus(w.x + side * flip, w.z + ((portrait ? 2.2 : 0.5) + lead) * flip);
   }
   centerOnSelected() { if (this.ui) this.focus(this.state.units[this.ui.unit]); }
 
@@ -517,6 +605,10 @@ export class Battle {
 
   // ---------------------------------------------------------------- event playback
   async playEvents(events) {
+    this.playing = true;
+    try { await this.playEventsInner(events); } finally { this.playing = false; }
+  }
+  async playEventsInner(events) {
     const { units, fx, hud, view } = this.app;
     const st = this.state;
     const speed = settings.animSpeed;
@@ -546,10 +638,10 @@ export class Battle {
         case 'move': {
           const u = st.units[e.unit];
           if (e.mode === 'still') break;
-          if (settings.autoCamera && u.side !== this.playerSide) { const w = hexWorld(st.map, e.path[0].q, e.path[0].r); view.rig.focus(w.x, w.z + 1.5); }
+          if (settings.autoCamera && u.side !== this.playerSide) { const w = hexWorld(st.map, e.path[0].q, e.path[0].r); view.rig.focus(w.x, w.z + 1.5 * this.flip); }
           let steps = 0;
           await units.animateMove(e.unit, e.path, e.mode, (kind, pos) => {
-            if (kind === 'step') { play(u.tons >= 70 ? 'stepHeavy' : 'step', { vol: 0.5 + u.tons / 200, rate: 1.2 - u.tons / 250 }); if (settings.autoCamera && u.side !== this.playerSide && ++steps % 2 === 0) view.rig.focus(pos.x, pos.z + 1.5); }
+            if (kind === 'step') { play(u.tons >= 70 ? 'stepHeavy' : 'step', { vol: 0.5 + u.tons / 200, rate: 1.2 - u.tons / 250 }); if (settings.autoCamera && u.side !== this.playerSide && ++steps % 2 === 0) view.rig.focus(pos.x, pos.z + 1.5 * this.flip); }
             else if (kind === 'turn') play('servo', { vol: 0.4 });
             else if (kind === 'jump') play('jumpStart');
             else if (kind === 'land') play('stepHeavy', { vol: 1 });
@@ -580,7 +672,7 @@ export class Battle {
         case 'volley': {
           const a = st.units[e.unit], t = st.units[e.target];
           const pa = hexWorld(st.map, a.q, a.r), pt = hexWorld(st.map, t.q, t.r);
-          view.rig.focus((pa.x + pt.x) / 2, (pa.z + pt.z) / 2 + 1.5);
+          view.rig.focus((pa.x + pt.x) / 2, (pa.z + pt.z) / 2 + 1.5 * this.flip);
           V(e.unit)?.twist(e.twist);
           this.autoVolley = false;
           units.shootPose(e.unit);

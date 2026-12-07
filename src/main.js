@@ -8,6 +8,7 @@ import { loadAssets, assets } from './render/assets.js';
 import { Hud } from './ui/hud.js';
 import { Screens } from './ui/screens.js';
 import { Battle } from './battle.js';
+import { Multiplayer } from './ui/mp.js';
 import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, audioReady } from './audio.js';
 import { MANIFEST, SOUNDS, MUSIC_FILES, VOICES } from './manifest.js';
 import { settings } from './settings.js';
@@ -30,6 +31,7 @@ const hud = new Hud(appEl);
 const app = { view, board, fx, units, hud };
 app.battle = new Battle(app);
 app.screens = new Screens(app);
+app.mp = new Multiplayer(app);
 
 let backdropOn = false;
 app.showBackdrop = (on) => {
@@ -60,6 +62,12 @@ app.startBattle = (cfg, onEnd) => {
   app.screens.clear();
   app.showBackdrop(false);
   app.battle.start(cfg, onEnd);
+};
+app.startNetBattle = (m, net, side, onEnd) => {
+  app.screens.clear();
+  app.showBackdrop(false);
+  if (m.cfg) app.battle.start(m.cfg, onEnd, { net, side });
+  else app.battle.resume(m.state, onEnd, { net, side });
 };
 app.resume = (state) => {
   app.screens.clear();
@@ -106,5 +114,9 @@ loadAssets(MANIFEST, (f) => { bar.style.width = Math.round(f * 100) + '%'; }).th
   setTimeout(() => ld.remove(), 500);
   app.screens.title();
 });
+// Offline support (production builds only)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register(BASE + 'sw.js').catch((e) => console.warn('SW failed', e)));
+}
 window.__app = app;
 app.settings = settings;
