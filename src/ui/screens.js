@@ -128,17 +128,18 @@ export class Screens {
   // ---------------------------------------------------------------- skirmish
   skirmishSetup() {
     const S = this.skirmish;
+    const keepScroll = this.el.querySelector('.screen.scroll')?.scrollTop || 0; // re-render in place, don't jump to the top
+    S.lance = [...new Set(S.lance)]; // one of each: tapping a card toggles it in or out
     const tons = S.lance.reduce((t, id) => t + MECHS[id].tons, 0);
     const cards = MECH_ORDER.map((id) => {
-      const m = MECHS[id];
-      const n = S.lance.filter((x) => x === id).length;
-      return mechCard(id, n ? `<span class="badge">×${n}</span>` : '', n > 0, 'addmech');
+      const on = S.lance.includes(id);
+      return mechCard(id, on ? '<span class="badge">✓</span>' : '', on, 'addmech');
     }).join('');
     const seg = (key, opts) => `<div class="seg${opts.length > 5 ? ' grid3' : ''}">${opts.map(([v, l]) => `<button class="btn small ${S[key] === v ? 'on' : ''}" data-go="set" data-arg="${key}:${v}">${l}</button>`).join('')}</div>`;
     this.set(`<div class="screen scroll"><div class="sheet panel">
       <div class="row between"><h2 class="neon">Free Battle</h2><button class="btn small" data-go="back">Back</button></div>
       <div class="row between"><h3>Your lance (${S.lance.length}/4 · ${tons} tons)</h3><button class="btn small" data-go="compare">Compare all</button></div>
-      <div class="lance">${S.lance.map((id, i) => `<span class="chip"><b>${esc(MECHS[id].name.toUpperCase())}</b> ${MECHS[id].tons}t <span class="x" data-go="rmmech" data-arg="${i}">✕</span></span>`).join('') || '<span class="hint">Tap mechs below to add them.</span>'}</div>
+      <div class="hint" ${this.skMsg ? 'style="color:var(--amber)"' : ''}>${this.skMsg || 'Tap a mech to add it to your lance; tap it again to take it out.'}</div>
       <div class="cards">${cards}</div>
       <h3>Opposition</h3>
       ${seg('enemy', [['match', 'Match tonnage'], ['light', 'Lighter'], ['heavy', 'Heavier'], ['random', 'Random']])}
@@ -149,14 +150,21 @@ export class Screens {
       ${seg('size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']])}
       <h3>Mission</h3>
       ${seg('objective', [['destroy', 'Destroy all'], ['survive', 'Survive 8 turns'], ['breakthrough', 'Breakthrough']])}
-      <div class="actions"><button class="btn primary" data-go="start" ${S.lance.length ? '' : 'disabled'}>Launch ▸</button></div>
+      <div class="actions">${this.skMsg ? `<div class="hint" style="flex-basis:100%;color:var(--amber);text-align:center">${this.skMsg}</div>` : ''}<button class="btn primary" data-go="start" ${S.lance.length ? '' : 'disabled'}>Launch ▸</button></div>
     </div></div>`, {
       back: () => this.title(),
-      addmech: (id) => { if (S.lance.length < 4) { S.lance.push(id); play('select'); } else play('error'); this.skirmishSetup(); },
-      rmmech: (i) => { S.lance.splice(+i, 1); this.skirmishSetup(); },
+      addmech: (id) => {
+        this.skMsg = '';
+        if (S.lance.includes(id)) { S.lance = S.lance.filter((x) => x !== id); play('uiBack'); }
+        else if (S.lance.length < 4) { S.lance.push(id); play('select'); }
+        else { play('error'); this.skMsg = 'Your lance is full (4 mechs). Tap a selected mech to take it out first.'; }
+        this.skirmishSetup();
+      },
       set: (arg) => { const [k, v] = arg.split(':'); S[k] = isNaN(+v) ? v : +v; if (k === 'difficulty') { settings.difficulty = v; saveSettings(); } this.skirmishSetup(); },
       start: () => this.launchSkirmish(),
     });
+    const sc = this.el.querySelector('.screen.scroll');
+    if (sc) sc.scrollTop = keepScroll;
   }
   launchSkirmish() {
     const S = this.skirmish;
