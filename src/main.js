@@ -1,5 +1,6 @@
 // Boot: renderer, asset loading, audio unlock, and screen routing.
 import './styles.css';
+import * as THREE from 'three';
 import { View } from './render/scene.js';
 import { Board } from './render/board.js';
 import { Fx, setFxTextures } from './render/fx.js';
@@ -39,7 +40,7 @@ app.showBackdrop = (on) => {
   if (backdropOn) return;
   backdropOn = true;
   const seed = 7 + Math.floor(Math.random() * 1000);
-  const biomes = ['temperate', 'arctic', 'desert', 'volcanic', 'city'];
+  const biomes = ['desert', 'temperate', 'desert', 'city', 'volcanic', 'desert', 'arctic'];
   const map = generateMap({ size: [11, 11], biome: biomes[seed % biomes.length], seed, hills: 0.7 });
   const { state } = createBattle({
     seed, map, objective: { type: 'destroy' },
@@ -107,7 +108,7 @@ loadAssets(MANIFEST, (f) => { bar.style.width = Math.round(f * 100) + '%'; }).th
   setFxTextures({ glow: assets.textures.glow, smoke: assets.textures.smoke });
   // tone the bright Kenney props down to sit with the darker tile palettes
   for (const k of ['tree', 'tree2', 'tree_dark', 'pine', 'tree_snow', 'tree_snow2', 'cactus', 'cactus2', 'tree_dead', 'log', 'rock', 'rock2', 'rock_tall']) {
-    assets.models[k]?.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.userData.toned) { m.color.multiplyScalar(0.72); m.userData.toned = true; } });
+    assets.models[k]?.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.userData.toned) { m.color.lerp(new THREE.Color(0x8a7a4e), 0.4).multiplyScalar(0.8); m.userData.toned = true; } });
   }
   const ld = document.getElementById('loading');
   ld.style.opacity = 0;

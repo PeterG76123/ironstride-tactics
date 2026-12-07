@@ -15,6 +15,17 @@ const PALETTES = {
   volcanic: { clear: 0x3a3236, rough: 0x2c2628, lwoods: 0x403634, hwoods: 0x352c2a, water1: 0x2a3e4e, water2: 0x1a2c3a, lava: 0xff4a10, pave: 0x48444a, side: 0x1c1618, leaf: 0x4a3a2a, leaf2: 0x3a2a20, rock: 0x3e3436, sky: [0x14060a, 0x5a1a12], grid: 0xff3df2, fog: 0x1a0a0c },
   city: { clear: 0x4c5260, rough: 0x5c5a58, lwoods: 0x3c5a40, hwoods: 0x2c4a32, water1: 0x24465e, water2: 0x183448, lava: 0xff5a1a, pave: 0x3a3e4a, side: 0x24262e, leaf: 0x3a7a46, leaf2: 0x2a5a36, rock: 0x6a6866, sky: [0x060818, 0x40205a], grid: 0xff3df2, fog: 0x080a1c },
 };
+// Desert-combat atmosphere per biome: sky gradient (zenith, horizon), dust haze,
+// sun colour, tactical grid colour, ground plane under the board.
+const ATMOS = {
+  temperate: { sky: [0x6f8faa, 0xd6b07e], fog: 0xc7a679, sun: 0xffd9a0, grid: 0xffc46b, ground: 0x3a2e20, haze: 0.012 },
+  desert: { sky: [0x7d97ad, 0xe6b574], fog: 0xd5a96f, sun: 0xffd08a, grid: 0xffb84d, ground: 0x4a3622, haze: 0.014 },
+  arctic: { sky: [0x8fa2b4, 0xd6cfc2], fog: 0xc9c3b6, sun: 0xfff0d8, grid: 0xffd9a0, ground: 0x3c3a36, haze: 0.012 },
+  volcanic: { sky: [0x3e3030, 0xa85a36], fog: 0x7e5038, sun: 0xffb070, grid: 0xff8a3c, ground: 0x2a1e18, haze: 0.016 },
+  city: { sky: [0x6e7e8c, 0xc49c74], fog: 0xae8c6c, sun: 0xffd6a0, grid: 0xffc46b, ground: 0x33291f, haze: 0.013 },
+};
+export function atmos(biome) { return ATMOS[biome] || ATMOS.desert; }
+
 // terrain -> Kenney tile per biome
 const TILE_CHOICE = {
   temperate: { clear: 't-grass', rough: 't-stonerocks', lwoods: 't-forest', hwoods: 't-forest', water1: 't-waterrocks', water2: 't-water', lava: 't-dirt', pave: 't-stone' },
@@ -152,7 +163,11 @@ export class Board {
       }
     }
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
-    this.grid = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: P.grid, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false }));
+    // dark map lines on bright ground, glowing lines on dark ground
+    const darkLines = map.biome !== 'volcanic';
+    this.grid = new THREE.LineSegments(lg, new THREE.LineBasicMaterial(darkLines
+      ? { color: 0x2a1a08, transparent: true, opacity: 0.38, depthWrite: false }
+      : { color: atmos(map.biome).grid, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.root.add(this.grid);
 
     if (waterGeos.length) {
@@ -168,8 +183,11 @@ export class Board {
     this.buildProps(treePos, rockPos, ruinPos, P, map.biome);
     this.buildSkirt(map, P);
     this.buildSky(P);
-    this.view.scene.fog.color.set(P.fog);
-    this.view.renderer.setClearColor(P.fog);
+    const At = atmos(map.biome);
+    this.view.scene.fog.color.set(At.fog);
+    this.view.scene.fog.density = At.haze;
+    this.view.renderer.setClearColor(At.fog);
+    this.view.setLighting(At);
 
     // overlays
     this.overlay = new THREE.InstancedMesh(new THREE.ShapeGeometry(hexShape(0.88)).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }), tops.length);
@@ -221,8 +239,7 @@ export class Board {
     for (const [k, list] of groups) {
       const src = meshOf(k);
       let mat = src.material.clone();
-      const keepColours = k === 't-water' || k === 't-waterrocks';
-      if (cmKey && assets.textures[cmKey] && !(keepColours && map.biome !== 'arctic' && map.biome !== 'temperate')) { mat.map = assets.textures[cmKey]; }
+      if (cmKey && assets.textures[cmKey]) mat.map = assets.textures[cmKey];
       mat.roughness = 0.85; mat.metalness = 0.05;
       const im = new THREE.InstancedMesh(src.geometry, mat, list.length);
       list.forEach(({ t, h }, i) => {
@@ -287,24 +304,38 @@ export class Board {
   // Dark plinth under the map with a glowing rim
   buildSkirt(map, P) {
     const maxX = 1.5 * (map.w - 1), maxZ = Math.sqrt(3) * map.h;
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x05060d, roughness: 1 }));
+    const At = atmos(map.biome);
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: At.ground, roughness: 1 }));
     plane.rotation.x = -Math.PI / 2; plane.position.set(maxX / 2, -1.0, maxZ / 2);
     this.root.add(plane);
-    const grid = new THREE.GridHelper(400, 200, P.grid, P.grid);
-    grid.material.transparent = true; grid.material.opacity = 0.08; grid.material.depthWrite = false;
+    const grid = new THREE.GridHelper(400, 200, At.grid, At.grid);
+    grid.material.transparent = true; grid.material.opacity = 0.05; grid.material.depthWrite = false;
     grid.position.set(maxX / 2, -0.98, maxZ / 2);
     this.root.add(grid);
   }
+  // Hazy daylight sky: horizon dust band, sun glow, faint dust streaks
   buildSky(P) {
-    const geo = new THREE.SphereGeometry(300, 24, 12);
+    void P;
+    const At = atmos(this.map.biome);
+    const geo = new THREE.SphereGeometry(300, 32, 16);
+    const sunDir = new THREE.Vector3(-25, 45, 18).normalize();
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color(P.sky[0]) }, bot: { value: new THREE.Color(P.sky[1]) } },
+      uniforms: { top: { value: new THREE.Color(At.sky[0]) }, bot: { value: new THREE.Color(At.sky[1]) }, sunC: { value: new THREE.Color(At.sun) }, sunD: { value: sunDir } },
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform vec3 top; uniform vec3 bot; varying vec3 vP; float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);} void main(){ float t = clamp(vP.y*1.6+0.25,0.0,1.0); vec3 c = mix(bot, top, t); vec2 g = floor(vP.xz*220.0+vP.y*90.0); float s = step(0.996, h(g)) * t; gl_FragColor = vec4(c + s*0.8, 1.0); }',
+      fragmentShader: `uniform vec3 top; uniform vec3 bot; uniform vec3 sunC; uniform vec3 sunD; varying vec3 vP;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+        void main(){
+          float t = clamp(vP.y * 1.4 + 0.12, 0.0, 1.0);
+          vec3 c = mix(bot, top, pow(t, 0.7));
+          float s = max(dot(vP, sunD), 0.0);
+          c += sunC * (pow(s, 600.0) * 1.5 + pow(s, 12.0) * 0.35);
+          float dust = n(vec2(atan(vP.z, vP.x) * 6.0, vP.y * 18.0)) * smoothstep(0.35, 0.0, vP.y);
+          c = mix(c, bot * 1.05, dust * 0.25);
+          gl_FragColor = vec4(c, 1.0);
+        }`,
     });
-    const tex = assets.textures.sky;
-    if (tex) { this.view.scene.background = tex; return; }
     this.view.scene.background = null;
     const sky = new THREE.Mesh(geo, mat);
     sky.position.copy(this.center || new THREE.Vector3());

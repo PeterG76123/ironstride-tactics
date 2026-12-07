@@ -67,7 +67,7 @@ button { font-family: inherit; }
 /* ------------------------------------------------------------ screens / menus */
 #screens { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: auto; padding: calc(16px + var(--safe-t)) calc(14px + var(--safe-r)) calc(16px + var(--safe-b)) calc(14px + var(--safe-l)); animation: screenIn 0.35s ease-out; }
-.screen.dim { background: radial-gradient(ellipse at center, rgba(5, 6, 13, 0.55) 0%, rgba(5, 6, 13, 0.82) 70%); }
+.screen.dim { background: radial-gradient(ellipse at center, rgba(12, 8, 4, 0.7) 0%, rgba(8, 6, 4, 0.88) 70%); }
 .screen.scroll { background: rgba(5, 6, 13, 0.55); }
 .screen.scroll { justify-content: flex-start; overflow-y: auto; touch-action: pan-y; }
 @keyframes screenIn { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: none; } }

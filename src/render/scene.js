@@ -14,7 +14,7 @@ export class View {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, hq ? 2 : 1.5));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.95;
+    this.renderer.toneMappingExposure = 0.92;
     this.renderer.shadowMap.enabled = settings.shadows && hq;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
@@ -33,7 +33,7 @@ export class View {
     this.sun.shadow.normalBias = 0.03;
     this.scene.add(this.sun, this.sun.target);
     this.rim = new THREE.DirectionalLight(0xff3df2, 0.9);
-    this.rim.position.set(30, 20, -40);
+    this.rim.position.set(30, 25, -35);
     this.scene.add(this.rim);
     this.setupComposer();
     window.addEventListener('resize', () => this.resize());
@@ -51,7 +51,7 @@ export class View {
   setupComposer() {
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.45, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.45, 0.4, 0.95);
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
   }
@@ -68,6 +68,16 @@ export class View {
     const pr = this.renderer.getPixelRatio();
     this.composer?.setSize(w, h);
     this.bloom?.setSize(w * pr * 0.5, h * pr * 0.5);
+  }
+  // Warm low sun, dusty bounce light, cool back-light that rims the mechs
+  setLighting(At) {
+    this.sun.color.set(At.sun);
+    this.sun.intensity = 1.95;
+    this.hemi.color.set(0xffe6c4);
+    this.hemi.groundColor.set(0x4a3a28);
+    this.hemi.intensity = 0.85;
+    this.rim.color.set(0x9cc4ff);
+    this.rim.intensity = 0.8;
   }
   add(o) { this.scene.add(o); return o; }
   onUpdate(f) { this.updaters.add(f); return () => this.updaters.delete(f); }

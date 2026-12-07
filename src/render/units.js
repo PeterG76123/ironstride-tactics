@@ -8,6 +8,34 @@ import { MECH_BODIES, ANIMATED } from '../manifest.js';
 import { hexWorld } from './board.js';
 
 export const TEAM_COLORS = [0x2ef6ff, 0xff3b5c];
+
+// Fresnel rim glow in the team colour, injected into the mech's own material so
+// silhouettes read clearly against the sand (works without shadows or bloom).
+export function addRimGlow(mat, color, strength = 0.9, power = 2.6) {
+  mat.userData.rim = { value: new THREE.Color(color).multiplyScalar(strength) };
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.rimColor = mat.userData.rim;
+    shader.uniforms.rimPower = { value: power };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform vec3 rimColor;
+uniform float rimPower;`)
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        float rimF = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), rimPower);
+        totalEmissiveRadiance += rimColor * rimF;`);
+  };
+  mat.customProgramCacheKey = () => 'rim' + power;
+  mat.needsUpdate = true;
+}
+function contactShadowTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(0,0,0,0.75)'); grd.addColorStop(0.55, 'rgba(0,0,0,0.35)'); grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+let shadowTex = null;
 const facingAngle = (f) => Math.PI - (wrapDir(f) * Math.PI) / 3;
 export const mechHeight = (tons) => 1.15 + (tons / 100) * 1.0;
 
@@ -52,8 +80,9 @@ export class UnitView {
         const mats = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => {
           const c = m.clone();
           if (tex && ANIMATED.has(body.model)) { c.map = tex; c.color = new THREE.Color(0xffffff); }
-          c.color = c.color.clone().lerp(tint, 0.38);
-          c.emissive = new THREE.Color(TEAM_COLORS[u.side]).multiplyScalar(0.06);
+          c.color = c.color.clone().lerp(tint, 0.25).multiplyScalar(1.12);
+          c.emissive = new THREE.Color(TEAM_COLORS[u.side]).multiplyScalar(0.05);
+          addRimGlow(c, TEAM_COLORS[u.side]);
           return c;
         });
         o.material = mats.length === 1 ? mats[0] : mats;
@@ -72,13 +101,19 @@ export class UnitView {
       const pm = buildMech(u.chassis, { primary: tint.getHex(), secondary: 0x2a2c34, accent: TEAM_COLORS[u.side] });
       pm.root.scale.setScalar(this.height / pm.dims.height);
       pm.root.rotation.y = Math.PI; // procedural mechs face -z
+      pm.root.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); addRimGlow(o.material, TEAM_COLORS[u.side]); } });
       this.body.add(pm.root);
       this.proc = pm;
       this.model = pm.root;
     }
     // team ring
-    this.ring = new THREE.Mesh(hexRing(0.86, 0.1).rotateY(Math.PI / 6), new THREE.MeshBasicMaterial({ color: TEAM_COLORS[u.side], transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
-    this.ring.position.y = 0.04;
+    // soft contact shadow so mechs sit on the ground even with shadows off
+    this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.62 * (0.85 + u.tons / 200), 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadowTex || (shadowTex = contactShadowTex()), transparent: true, depthWrite: false, opacity: 0.85 }));
+    this.shadow.position.y = 0.03;
+    this.shadow.renderOrder = 2;
+    this.root.add(this.shadow);
+    this.ring = new THREE.Mesh(hexRing(0.88, 0.13).rotateY(Math.PI / 6), new THREE.MeshBasicMaterial({ color: TEAM_COLORS[u.side], transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false }));
+    this.ring.position.y = 0.05;
     this.ring.renderOrder = 3;
     this.root.add(this.ring);
     this.walkPhase = 0;
@@ -119,7 +154,7 @@ export class UnitView {
       this.walkPhase += dt * (this.moving ? 9 : 0);
       this.proc.animate(this.walkPhase, this.moving ? 1 : 0, dt);
     }
-    const pulse = this.selected ? 0.75 + Math.sin(t * 6) * 0.25 : this.dimmed ? 0.25 : 0.6;
+    const pulse = this.selected ? 0.75 + Math.sin(t * 6) * 0.25 : this.dimmed ? 0.3 : 0.85;
     this.ring.material.opacity = this.dead ? 0.12 : pulse;
     this.ring.scale.setScalar(this.selected ? 1 + Math.sin(t * 6) * 0.03 : 1);
   }
@@ -150,6 +185,7 @@ export class UnitView {
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         m.color.multiplyScalar(0.35);
         m.emissive?.setHex(0x110500);
+        m.userData.rim?.value.setRGB(0.12, 0.04, 0.0);
       }
     });
   }
