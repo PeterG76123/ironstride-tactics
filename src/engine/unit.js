@@ -1,0 +1,205 @@
+// Mech construction (tonnage, armor, critical slots) and derived stats.
+import { MECHS } from '../data/mechs.js';
+import { WEAPONS } from '../data/weapons.js';
+
+export const LOCS = ['HD', 'CT', 'LT', 'RT', 'LA', 'RA', 'LL', 'RL'];
+export const LOC_NAMES = { HD: 'Head', CT: 'Center Torso', LT: 'Left Torso', RT: 'Right Torso', LA: 'Left Arm', RA: 'Right Arm', LL: 'Left Leg', RL: 'Right Leg' };
+export const REAR_LOCS = ['CT', 'LT', 'RT'];
+export const SLOT_COUNT = { HD: 6, CT: 12, LT: 12, RT: 12, LA: 12, RA: 12, LL: 6, RL: 6 };
+// Where damage goes when a location is already destroyed
+export const TRANSFER = { LA: 'LT', RA: 'RT', LL: 'LT', RL: 'RT', LT: 'CT', RT: 'CT', HD: null, CT: null };
+export const SLOT_NAMES = {
+  engine: 'Fusion Core', gyro: 'Gyro', cockpit: 'Cockpit', sensors: 'Sensors', life: 'Life Support',
+  shoulder: 'Shoulder', uarm: 'Upper Arm Actuator', larm: 'Lower Arm Actuator', hand: 'Hand Actuator',
+  hip: 'Hip', uleg: 'Upper Leg Actuator', lleg: 'Lower Leg Actuator', foot: 'Foot Actuator',
+  sink: 'Heat Sink', jet: 'Jump Jet', weapon: 'Weapon', ammo: 'Ammo Bin',
+};
+
+export function structureFor(tons) {
+  const st = Math.max(3, Math.round(tons * 0.21));
+  return {
+    HD: 3, CT: Math.round(tons * 0.31 + 0.2), LT: st, RT: st,
+    LA: Math.max(2, Math.round(tons * 0.17)), RA: Math.max(2, Math.round(tons * 0.17)), LL: st, RL: st,
+  };
+}
+export function engineTons(rating) { return 0.5 * Math.round(2 * ((rating * rating) / 5000 + rating / 100)); }
+export function jetTons(tons) { return tons <= 55 ? 0.5 : tons <= 85 ? 1 : 2; }
+
+// Tonnage and slot accounting for a design. Used by unit build and tools/check-designs.
+export function designStats(id) {
+  const d = MECHS[id];
+  const rating = d.walk * d.tons;
+  const parts = {
+    structure: 0.5 * Math.round(d.tons * 0.2),
+    engine: engineTons(rating),
+    gyro: Math.ceil(rating / 100),
+    cockpit: 3,
+    sinks: Math.max(0, d.sinks - 10),
+    jets: d.jump * jetTons(d.tons),
+    weapons: d.weapons.reduce((s, w) => s + WEAPONS[w[0]].tons, 0),
+    ammo: Object.values(d.ammo || {}).reduce((s, t) => s + t, 0),
+  };
+  const used = Object.values(parts).reduce((s, v) => s + v, 0);
+  const st = structureFor(d.tons);
+  const maxArmor = LOCS.reduce((s, l) => s + (!d.arms && (l === 'LA' || l === 'RA') ? 0 : l === 'HD' ? 9 : st[l] * 2), 0);
+  const armorTons = Math.max(0, Math.floor((d.tons - used) * 2) / 2);
+  const armor = Math.min(maxArmor, armorTons * 16);
+  return { rating, parts, used, armorTons, armor, maxArmor, spare: d.tons - used - Math.ceil(armor / 16 * 2) / 2 };
+}
+
+function fixedSlots(loc, arms) {
+  switch (loc) {
+    case 'HD': return ['life', 'sensors', 'cockpit', 'sensors', 'life'];
+    case 'CT': return ['engine', 'engine', 'engine', 'gyro', 'gyro', 'gyro', 'gyro', 'engine', 'engine', 'engine'];
+    case 'LA': case 'RA': return arms ? ['shoulder', 'uarm', 'larm', 'hand'] : [];
+    case 'LL': case 'RL': return ['hip', 'uleg', 'lleg', 'foot'];
+    default: return [];
+  }
+}
+
+// Build a fresh battle unit from a design id.
+export function buildUnit(chassis, opts = {}) {
+  const d = MECHS[chassis];
+  const stats = designStats(chassis);
+  const st = structureFor(d.tons);
+  const locs = d.arms ? LOCS : LOCS.filter((l) => l !== 'LA' && l !== 'RA');
+  const slots = {};
+  for (const l of LOCS) slots[l] = fixedSlots(l, d.arms).map((k) => ({ k, hit: false }));
+  const free = (l) => SLOT_COUNT[l] - slots[l].length;
+  const weapons = d.weapons.map(([id, loc, rear], i) => {
+    const w = WEAPONS[id];
+    for (let s = 0; s < w.slots; s++) slots[loc].push({ k: 'weapon', w: i, hit: false });
+    return { id, loc, rear: !!rear, hit: false };
+  });
+  const place = (k, extra, order) => {
+    for (const l of order) if (locs.includes(l) && free(l) > 0) { slots[l].push({ k, hit: false, ...extra }); return l; }
+    return null;
+  };
+  const ammo = [];
+  for (const [id, t] of Object.entries(d.ammo || {})) {
+    for (let i = 0; i < t; i++) {
+      const loc = place('ammo', { a: ammo.length }, ['LT', 'RT', 'CT', 'LL', 'RL', 'LA', 'RA']);
+      ammo.push({ id, loc, shots: WEAPONS[id].ammo, max: WEAPONS[id].ammo });
+    }
+  }
+  for (let i = 0; i < d.jump; i++) place('jet', {}, i % 2 ? ['RL', 'RT', 'LL', 'LT', 'CT'] : ['LL', 'LT', 'RL', 'RT', 'CT']);
+  for (let i = 0; i < d.sinks - 10; i++) place('sink', {}, ['LT', 'RT', 'LA', 'RA', 'LL', 'RL', 'CT', 'HD']);
+
+  // Armor: split total by each location's max, torsos 3:1 front/rear
+  const armorMax = {};
+  for (const l of locs) armorMax[l] = l === 'HD' ? 9 : st[l] * 2;
+  const total = stats.armor;
+  const armor = {};
+  let given = 0;
+  for (const l of locs) { armor[l] = Math.floor((armorMax[l] / stats.maxArmor) * total); given += armor[l]; }
+  const fillOrder = ['CT', 'LT', 'RT', 'LL', 'RL', 'LA', 'RA', 'HD'].filter((l) => locs.includes(l));
+  for (let i = 0; given < total && i < 200; i++) {
+    const l = fillOrder[i % fillOrder.length];
+    if (armor[l] < armorMax[l]) { armor[l]++; given++; }
+  }
+  const struct = {};
+  for (const l of locs) struct[l] = st[l];
+  for (const l of REAR_LOCS) {
+    const rear = Math.max(1, Math.round(armor[l] * 0.25));
+    armor[l + 'R'] = rear;
+    armor[l] -= rear;
+  }
+  if (!d.arms) { armor.LA = armor.RA = 0; struct.LA = struct.RA = 0; }
+
+  const pilot = Object.assign({ name: 'Pilot', gunnery: 4, piloting: 5, hits: 0, conscious: true, xp: 0, kills: 0 }, opts.pilot || {});
+  pilot.hits = pilot.hits || 0; pilot.conscious = true;
+  return {
+    id: opts.id ?? 0, side: opts.side ?? 0, chassis, name: d.name, code: d.code, tons: d.tons,
+    arms: d.arms, walk: d.walk, jump: d.jump, sinks: d.sinks,
+    pilot, q: 0, r: 0, facing: 0, twist: 0,
+    prone: false, shutdown: false, destroyed: false, exited: false, deathCause: null,
+    heat: 0, heatBuild: 0,
+    armor, armorStart: { ...armor }, struct, structStart: { ...struct },
+    slots, weapons, ammo,
+    engineHits: 0, gyroHits: 0, sensorHits: 0, lifeHit: false,
+    turn: freshTurn(),
+  };
+}
+
+export function freshTurn() {
+  return { moved: false, mode: 'none', hexes: 0, mpUsed: 0, stood: false, attacked: false, physical: false, damage: 0, psr: [], mustFall: false, fired: [] };
+}
+
+// ---------------------------------------------------------------- derived stats
+const slotHit = (u, loc, k) => u.slots[loc].some((s) => s.k === k && s.hit);
+const locGone = (u, loc) => (u.struct[loc] ?? 0) <= 0;
+export const isLocDestroyed = locGone;
+
+export function heatMovePenalty(h) { return h >= 25 ? 5 : h >= 20 ? 4 : h >= 15 ? 3 : h >= 10 ? 2 : h >= 5 ? 1 : 0; }
+export function heatToHit(h) { return h >= 24 ? 4 : h >= 17 ? 3 : h >= 13 ? 2 : h >= 8 ? 1 : 0; }
+export function shutdownNeed(h) { return h >= 30 ? 99 : h >= 26 ? 10 : h >= 22 ? 8 : h >= 18 ? 6 : h >= 14 ? 4 : 0; }
+export function ammoBlowNeed(h) { return h >= 28 ? 8 : h >= 23 ? 6 : h >= 19 ? 4 : 0; }
+
+export function legsLost(u) { return (locGone(u, 'LL') ? 1 : 0) + (locGone(u, 'RL') ? 1 : 0); }
+
+export function walkMP(u) {
+  const lost = legsLost(u);
+  if (lost === 2 || u.gyroHits >= 2) return 0;
+  let w = u.walk;
+  for (const l of ['LL', 'RL']) {
+    if (locGone(u, l)) continue;
+    if (slotHit(u, l, 'hip')) w = Math.ceil(w / 2);
+    for (const k of ['uleg', 'lleg', 'foot']) if (slotHit(u, l, k)) w -= 1;
+  }
+  w -= heatMovePenalty(u.heat);
+  if (lost === 1) w = Math.min(w, 1);
+  return Math.max(0, w);
+}
+export function runMP(u) {
+  if (legsLost(u) > 0) return walkMP(u);
+  const hip = slotHit(u, 'LL', 'hip') || slotHit(u, 'RL', 'hip');
+  const w = walkMP(u);
+  return hip ? w : Math.ceil(w * 1.5);
+}
+export function jumpMP(u) {
+  let j = 0;
+  for (const l of LOCS) for (const s of u.slots[l]) if (s.k === 'jet' && !s.hit && !locGone(u, l)) j++;
+  return Math.min(u.jump, j);
+}
+export function dissipation(u) {
+  let lost = 0;
+  for (const l of LOCS) for (const s of u.slots[l]) if (s.k === 'sink' && s.hit) lost++;
+  return u.sinks - lost;
+}
+export function pilotingMods(u) {
+  const mods = [];
+  if (u.gyroHits) mods.push({ label: 'Gyro damage', v: 3 * u.gyroHits });
+  for (const l of ['LL', 'RL']) {
+    if (locGone(u, l)) { mods.push({ label: 'Leg destroyed', v: 5 }); continue; }
+    if (slotHit(u, l, 'hip')) mods.push({ label: 'Hip damage', v: 2 });
+    for (const k of ['uleg', 'lleg', 'foot']) if (slotHit(u, l, k)) mods.push({ label: SLOT_NAMES[k], v: 1 });
+  }
+  return mods;
+}
+export function canAct(u) { return !u.destroyed && !u.exited; }
+export function isOperational(u) { return canAct(u) && !u.shutdown && u.pilot.conscious; }
+
+export function totalArmor(u) { return Object.values(u.armor).reduce((s, v) => s + Math.max(0, v), 0); }
+export function totalStruct(u) { return Object.values(u.struct).reduce((s, v) => s + Math.max(0, v), 0); }
+// 0..1 health estimate used by AI and UI
+export function healthFrac(u) {
+  const a0 = Object.values(u.armorStart).reduce((s, v) => s + v, 0);
+  const s0 = Object.values(u.structStart).reduce((s, v) => s + v, 0);
+  return (totalArmor(u) + totalStruct(u) * 1.5) / (a0 + s0 * 1.5);
+}
+
+export function weaponUsable(u, i) {
+  const w = u.weapons[i];
+  if (w.hit || locGone(u, w.loc)) return false;
+  const def = WEAPONS[w.id];
+  if (def.passive) return false;
+  if (def.ammo && !u.ammo.some((a) => a.id === w.id && a.shots > 0 && !locGone(u, a.loc))) return false;
+  return true;
+}
+// Extra to-hit for a weapon from actuator damage in its arm
+export function armActuatorMod(u, loc) {
+  if (loc !== 'LA' && loc !== 'RA') return 0;
+  if (slotHit(u, loc, 'shoulder')) return 4;
+  return (slotHit(u, loc, 'uarm') ? 1 : 0) + (slotHit(u, loc, 'larm') ? 1 : 0);
+}
+export { slotHit };

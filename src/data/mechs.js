@@ -1,0 +1,68 @@
+// Board-game mech designs, from the IRONSTRIDE (Veyra) roster.
+// weapons: [weaponId, location, rear?]. ammo: { weaponId: tons }.
+// Armor is filled automatically from spare tonnage (see engine/unit.js).
+// `model` drives the procedural fallback mesh.
+export const MECHS = {
+  skitter: {
+    name: 'Skitter', code: 'SKT-2', tons: 20, walk: 8, jump: 0, sinks: 10, arms: false,
+    role: 'Scout', desc: 'A scout built around speed and nerve. Fragile, but almost impossible to pin down.',
+    weapons: [['MLAS', 'LT'], ['MLAS', 'RT'], ['SLAS', 'CT']],
+    model: { legs: 'bird', torso: 'round', armL: 'none', armR: 'none', shoulders: 'none', head: 'front', bulk: 0.85 },
+  },
+  needle: {
+    name: 'Needle', code: 'NDL-1A', tons: 30, walk: 6, jump: 6, sinks: 10, arms: true,
+    role: 'Harasser', desc: 'Gun-arms and a rocket rack on jump jets. Hits, leaps clear, and comes back from the flank.',
+    weapons: [['MLAS', 'LA'], ['MLAS', 'RA'], ['RKT4', 'RT'], ['SPL', 'LT']], ammo: { RKT4: 1 },
+    model: { legs: 'human', torso: 'wedge', armL: 'gun', armR: 'gun', shoulders: 'R', head: 'top', bulk: 0.8 },
+  },
+  vesper: {
+    name: 'Vesper', code: 'VSP-3', tons: 35, walk: 6, jump: 0, sinks: 11, arms: true,
+    role: 'Skirmisher', desc: 'A bird-legged skirmisher pairing homing rockets with a laser battery.',
+    weapons: [['MLAS', 'LA'], ['MLAS', 'RA'], ['MLAS', 'CT'], ['HRKT', 'LT'], ['HRKT', 'RT']], ammo: { HRKT: 1 },
+    model: { legs: 'bird', torso: 'wedge', armL: 'pod', armR: 'pod', shoulders: 'none', head: 'front', bulk: 0.9 },
+  },
+  halberd: {
+    name: 'Halberd', code: 'HLB-4K', tons: 45, walk: 5, jump: 4, sinks: 11, arms: true,
+    role: 'Line Breaker', desc: 'A jump-capable line breaker. The large laser reaches out; the rockets finish the job.',
+    weapons: [['LLAS', 'LA'], ['MPL', 'RA'], ['RKT4', 'LT'], ['MLAS', 'RT']], ammo: { RKT4: 1 },
+    model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'hand', shoulders: 'L', head: 'top', bulk: 1.0 },
+  },
+  mantis: {
+    name: 'Mantis', code: 'MNT-7', tons: 55, walk: 5, jump: 0, sinks: 12, arms: true,
+    role: 'Sniper', desc: 'Long-legged and long-ranged. An ion cannon on the right arm and a seeker rack on the back.',
+    weapons: [['ION', 'RA'], ['MLAS', 'LA'], ['MLAS', 'LA'], ['SK10', 'LT']], ammo: { SK10: 1 },
+    model: { legs: 'bird', torso: 'round', armL: 'gun', armR: 'gun', shoulders: 'L', head: 'front', bulk: 1.0 },
+  },
+  bastion: {
+    name: 'Bastion', code: 'BST-2C', tons: 65, walk: 4, jump: 0, sinks: 14, arms: true,
+    role: 'Fire Support', desc: 'A fire-support platform. Twin shoulder seeker racks rain missiles from beyond the ridge.',
+    weapons: [['SK15', 'LT'], ['SK15', 'RT'], ['MLAS', 'LA'], ['MLAS', 'RA'], ['MLAS', 'CT']], ammo: { SK15: 3 },
+    model: { legs: 'human', torso: 'box', armL: 'hand', armR: 'hand', shoulders: 'missile', head: 'flush', bulk: 1.15 },
+  },
+  warden: {
+    name: 'Warden', code: 'WDN-5', tons: 75, walk: 4, jump: 0, sinks: 18, arms: true,
+    role: 'Line Holder', desc: 'A balanced heavy with twin large lasers. Steady, dependable and very hard to put down.',
+    weapons: [['LLAS', 'LA'], ['LLAS', 'RA'], ['SK10', 'RT'], ['MLAS', 'CT'], ['MLAS', 'LT'], ['MLAS', 'RT']], ammo: { SK10: 1 },
+    model: { legs: 'human', torso: 'wedge', armL: 'gun', armR: 'gun', shoulders: 'R', head: 'top', bulk: 1.1 },
+  },
+  ravager: {
+    name: 'Ravager', code: 'RVG-1X', tons: 80, walk: 3, jump: 0, sinks: 16, arms: true,
+    role: 'Brawler', desc: 'Built around a siege autocannon. Close the distance and nothing survives the first volley.',
+    weapons: [['AC20', 'RT'], ['MPL', 'LA'], ['MLAS', 'LA'], ['RKT6', 'LT'], ['MPL', 'RA'], ['MLAS', 'RA'], ['MLAS', 'CT', true]], ammo: { AC20: 3, RKT6: 1 },
+    model: { legs: 'human', torso: 'round', armL: 'hand', armR: 'gun', shoulders: 'L', head: 'flush', bulk: 1.3 },
+  },
+  monolith: {
+    name: 'Monolith', code: 'MNL-9', tons: 90, walk: 3, jump: 0, sinks: 24, arms: true,
+    role: 'Artillery', desc: 'A walking battery of ion cannons. Its heat demands a disciplined pilot.',
+    weapons: [['HION', 'RA'], ['ION', 'LA'], ['SK10', 'LT'], ['MLAS', 'RT'], ['MLAS', 'RT'], ['MLAS', 'CT']], ammo: { SK10: 1 },
+    model: { legs: 'human', torso: 'tall', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'top', bulk: 1.25 },
+  },
+  juggernaut: {
+    name: 'Juggernaut', code: 'JGN-100', tons: 100, walk: 3, jump: 0, sinks: 19, arms: true,
+    role: 'Assault', desc: 'The heaviest frame in service. A rail gun, a seeker battery and enough armor to walk through a city.',
+    weapons: [['RAIL', 'RT'], ['SK15', 'LT'], ['MLAS', 'LA'], ['MLAS', 'LA'], ['MPL', 'RA'], ['RKT6', 'CT'], ['PD', 'HD']], ammo: { RAIL: 2, SK15: 1, RKT6: 1, PD: 1 },
+    model: { legs: 'human', torso: 'box', armL: 'hand', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.45 },
+  },
+};
+export const MECH_ORDER = ['skitter', 'needle', 'vesper', 'halberd', 'mantis', 'bastion', 'warden', 'ravager', 'monolith', 'juggernaut'];
+export function weightClass(tons) { return tons < 40 ? 'LIGHT' : tons < 60 ? 'MEDIUM' : tons < 80 ? 'HEAVY' : 'ASSAULT'; }
