@@ -273,7 +273,7 @@ export class Units {
       this.view.rig.shake(0.08 * (v.tons / 50));
       v.play('Idle', 0.3);
     } else {
-      const per = mode === 'run' ? 0.32 : 0.45;
+      const per = mode === 'run' ? 0.38 : 0.52;
       for (let i = 1; i < path.length; i++) {
         const p0 = path[i - 1], p1 = path[i];
         if (p0.q === p1.q && p0.r === p1.r) {

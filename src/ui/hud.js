@@ -43,7 +43,7 @@ export class Hud {
   show(v) {
     this.el.classList.toggle('hidden', !v);
     this.tags.classList.toggle('hidden', !v);
-    if (!v) { this.tags.innerHTML = ''; this.tagEls.clear(); this.floaters.innerHTML = ''; this.dice.innerHTML = ''; }
+    if (!v) { this.tags.innerHTML = ''; this.tagEls.clear(); this.floaters.innerHTML = ''; this.dice.innerHTML = ''; this.clearReports(); }
   }
   setTop(turn, phase, who, mine) {
     $('.turn', this.el).textContent = window.innerWidth < 420 ? `T${turn}` : `TURN ${turn}`;
@@ -130,7 +130,21 @@ export class Hud {
   setBottom(html) {
     const b = $('.bottom', this.el);
     b.innerHTML = html;
+    b.classList.remove('away');
   }
+  // Slide the action panel out of the way while combat plays out
+  hideBottom() { $('.bottom', this.el).classList.add('away'); }
+
+  // Combat report card (stacked, auto-dismissing)
+  report(title, lines, cls = 'pl', ms = 3200) {
+    if (!this.reports) { this.reports = h('<div id="reports"></div>'); this.app.appendChild(this.reports); }
+    const card = h(`<div class="report panel ${cls}"><div class="rt">${title}</div>${lines.map((l) => `<div class="rl">${l}</div>`).join('')}</div>`);
+    this.reports.appendChild(card);
+    while (this.reports.childElementCount > 3) this.reports.firstElementChild.remove();
+    setTimeout(() => card.classList.add('out'), ms / Math.sqrt(settings.animSpeed));
+    setTimeout(() => card.remove(), ms / Math.sqrt(settings.animSpeed) + 500);
+  }
+  clearReports() { if (this.reports) this.reports.innerHTML = ''; }
 
   // ---------------------------------------------------------------- tags & floaters
   updateTags(state, view, units, playerSide) {

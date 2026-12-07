@@ -301,6 +301,19 @@ export class Screens {
       quit: () => { this.app.battle.save(); if (this.app.battle.net) this.app.mp.leave(); this.title(); },
     });
   }
+  heatGuide() {
+    this.set(`<div class="modal"><div class="panel" style="text-align:left;max-height:86vh;overflow-y:auto">
+      <h2 class="neon" style="text-align:center">How heat works</h2>
+      <p class="brief" style="font-size:14px">Every weapon you fire and every hex you move builds <b>heat</b>. At the end of each turn your <b>heat sinks</b> remove some of it. Anything left over carries into the next turn, so firing everything every turn piles heat up fast.</p>
+      <table class="stats"><tr><th>Heat</th><th>Effect next turn</th></tr>
+        <tr><td>5+</td><td>Slower: −1 MP (−2 at 10, −3 at 15…)</td></tr>
+        <tr><td>8+</td><td>Worse aim: +1 to-hit (+2 at 13, +3 at 17, +4 at 24)</td></tr>
+        <tr><td>14+</td><td>Risk of <b>shutdown</b>: you can't move or shoot, fall over, and are easy to hit</td></tr>
+        <tr><td>19+</td><td>Risk of an <b>ammo explosion</b> inside your own mech</td></tr>
+        <tr><td>30</td><td>Automatic shutdown</td></tr></table>
+      <p class="brief" style="font-size:14px"><b>Tip:</b> fire your cool weapons (machine guns, autocannons, missiles) every turn. Save hot energy weapons for good shots. Standing in water cools you faster. The forecast under the weapon list shows exactly where you'll end up before you fire.</p>
+      <div class="actions"><button class="btn primary" data-go="close">Got it</button></div></div></div>`, { close: () => this.clear() });
+  }
   confirm(title, text, yes, no) {
     this.set(`<div class="modal"><div class="panel"><h2>${esc(title)}</h2><div class="hint">${esc(text)}</div><div class="actions"><button class="btn" data-go="no">Cancel</button><button class="btn danger" data-go="yes">Confirm</button></div></div></div>`, { yes, no });
   }
@@ -315,7 +328,7 @@ export class Screens {
       <h3>Audio</h3>${slider('master', 'Master')}${slider('music', 'Music')}${slider('sfx', 'Effects')}${slider('voiceVol', 'Radio voice')}
       ${tog('voice', 'Radio chatter')}
       <h3>Gameplay</h3>
-      ${seg('animSpeed', 'Animation', [[1, 'Normal'], [2, 'Fast'], [4, 'Turbo']])}
+      ${seg('animSpeed', 'Animation', [[0.65, 'Slow'], [1, 'Normal'], [2, 'Fast'], [4, 'Turbo']])}
       ${seg('aiSpeed', 'Enemy turns', [[1, 'Watch'], [2, 'Quick']])}
       ${seg('diceMode', 'Your dice', [['auto', 'Auto'], ['manual', 'Tap to roll']])}
       ${tog('showDice', 'Show dice')}${tog('autoCamera', 'Auto camera')}${tog('showGrid', 'Hex grid')}

@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { createBattle, act, prompt, enemiesOf, PHASES } from './engine/game.js';
 import { aiDecide } from './engine/ai.js';
-import { reachable, jumpTargets, pathOf, weaponPreview, physicalOptions, tmmFor, getHex, MODE_MOD } from './engine/rules.js';
+import { reachable, jumpTargets, pathOf, weaponPreview, physicalOptions, tmmFor, getHex, MODE_MOD, terrainCooling } from './engine/rules.js';
 import { key, distance, neighbor, dirToward, DIRS } from './engine/hex.js';
-import { walkMP, runMP, jumpMP, isOperational, dissipation, LOC_NAMES } from './engine/unit.js';
+import { walkMP, runMP, jumpMP, isOperational, dissipation, LOC_NAMES, heatMovePenalty, heatToHit, shutdownNeed, ammoBlowNeed, healthFrac } from './engine/unit.js';
 import { prob2d6 } from './engine/rng.js';
 import { WEAPONS } from './data/weapons.js';
 import { TERRAIN } from './data/terrain.js';
@@ -26,7 +26,21 @@ function stateHash(st) {
 
 const SAVE_KEY = 'ironstride-tactics-battle';
 const C = { walk: 0x2ef6ff, run: 0xffb42e, jump: 0xff3df2, target: 0xff3b5c, self: 0xffffff };
-const wait = (ms) => new Promise((r) => setTimeout(r, ms / settings.animSpeed));
+// PACE stretches every combat beat so players can follow what happens
+const PACE = 1.5;
+const wait = (ms) => new Promise((r) => setTimeout(r, (ms * PACE) / settings.animSpeed));
+
+// What a given heat level does to a mech next turn
+export function heatEffects(h) {
+  const out = [];
+  const mp = heatMovePenalty(h), aim = heatToHit(h), sd = shutdownNeed(h), ab = ammoBlowNeed(h);
+  if (mp) out.push(`−${mp} MP`);
+  if (aim) out.push(`+${aim} to-hit`);
+  if (sd >= 99) out.push('AUTOMATIC SHUTDOWN');
+  else if (sd) out.push(`${Math.round((1 - prob2d6(sd)) * 100)}% shutdown`);
+  if (ab) out.push(`${Math.round((1 - prob2d6(ab)) * 100)}% ammo explosion`);
+  return out;
+}
 
 export class Battle {
   constructor(app) {
@@ -53,6 +67,7 @@ export class Battle {
     hud.on('all', () => this.selectAllWeapons());
     hud.on('center', () => this.centerOnSelected());
     hud.on('auto', () => this.autoAct());
+    hud.on('heatinfo', () => app.screens.heatGuide());
     app.view.rig.onTap = (x, y) => this.onTap(x, y);
     this.unhookTags = null;
   }
@@ -140,8 +155,8 @@ export class Battle {
     }
     if (st.sides[p.side].ai) {
       this.setUI(null);
-      this.app.hud.setBottom(`<div class="hint panel" style="padding:10px">${esc(st.sides[p.side].name)} is ${p.phase === 'movement' ? 'moving' : p.phase === 'weapons' ? 'targeting' : 'deciding'}…</div>`);
-      await wait(settings.aiSpeed > 1 ? 120 : 350);
+      this.app.hud.hideBottom();
+      await wait(settings.aiSpeed > 1 ? 120 : 380);
       if (!this.running) return;
       const a = aiDecide(st);
       if (!a) { console.warn('AI had no action', p); return; }
@@ -171,7 +186,7 @@ export class Battle {
     this.app.hud.roster(st, this.playerSide, this.ui?.unit, actable);
   }
   async doAction(a) {
-    if (this.busy) return;
+    if (this.busy || this.playing) return;
     this.busy = true;
     const res = act(this.state, a);
     if (!res.ok) { play('error'); this.app.hud.banner(res.error, 'en', 1200); this.busy = false; return; }
@@ -288,6 +303,7 @@ export class Battle {
     this.refreshTop(p);
   }
   tapUnit(id) {
+    if (this.playing) return;
     const p = prompt(this.state);
     const u = this.state.units[id];
     if (this.ui && p && this.ui.phase === 'weapons' && u.side !== this.playerSide && !u.destroyed) return this.setTarget(id);
@@ -496,11 +512,16 @@ export class Battle {
       this.ui.preview = pv;
       let heat = 0, ev = 0;
       for (const i of this.ui.weapons) { const d = WEAPONS[u.weapons[i].id]; heat += d.heat; ev += prob2d6(pv.results[i].need) * d.dmg * (d.count ? d.count * 0.62 : 1); }
-      const proj = Math.max(0, u.heat + Math.max(0, u.heatBuild) + heat - dissipation(u));
-      const warn = proj >= 14 ? `<span style="color:var(--red)">SHUTDOWN RISK</span>` : proj >= 8 ? `<span style="color:var(--amber)">aim penalty</span>` : '';
+      const cool = dissipation(u) + terrainCooling(st, u);
+      const proj = Math.max(0, u.heat + Math.max(0, u.heatBuild) + heat - cool);
+      const eff = heatEffects(proj);
+      const lvl = shutdownNeed(proj) ? 'danger' : eff.length ? 'hot' : '';
+      const heatcast = `<div class="heatcast ${lvl}"><div class="hc1"><span>🔥 Heat after this turn: <b>${proj}</b>/30 <span class="k">(+${heat} weapons, +${Math.max(0, u.heatBuild)} moving, −${cool} sinks)</span></span><button class="btn small q" data-act="heatinfo">?</button></div>
+        <div>${eff.length ? `Next turn: <span style="color:${lvl === 'danger' ? 'var(--red)' : 'var(--amber)'}">${eff.join(' · ')}</span>` : '<span style="color:var(--green)">No heat penalties ✓</span>'}</div></div>`;
       extra = `<div class="row between" style="margin-top:6px"><span class="label">Target</span><b class="neon-m">${esc(t.name.toUpperCase())}</b><span class="mono">range ${pv.dist}</span>${!pv.los.ok ? '<span style="color:var(--red)">NO LOS</span>' : ''}</div>
         ${this.app.hud.weaponList(u, pv, this.ui.weapons)}
-        <div class="stats"><span><span class="k">HEAT AFTER</span> ${proj} ${warn}</span><span><span class="k">EXP DMG</span> ${ev.toFixed(1)}</span></div>
+        <div class="stats"><span><span class="k">EXPECTED DAMAGE</span> ${ev.toFixed(1)}</span></div>
+        ${heatcast}
         <div class="actbar" style="margin-top:8px">
           <button class="btn small" data-act="twist" data-arg="-1" ${this.ui.twist <= -1 ? 'disabled' : ''}>⟲ Twist</button>
           <button class="btn small" data-act="twist" data-arg="1" ${this.ui.twist >= 1 ? 'disabled' : ''}>Twist ⟳</button>
@@ -571,7 +592,7 @@ export class Battle {
 
   // ---------------------------------------------------------------- taps on the board
   onTap(x, y) {
-    if (!this.state || this.busy) return;
+    if (!this.state || this.busy || this.playing) return;
     const hx = this.app.board.pick(x, y);
     if (!hx) return;
     const st = this.state;
@@ -614,8 +635,28 @@ export class Battle {
     const speed = settings.animSpeed;
     units.speed = speed; fx.speed = speed;
     const V = (id) => units.get(id);
+    if (events.some((e) => e.t !== 'log' && e.t !== 'hold' && !(e.t === 'move' && e.mode === 'still'))) hud.hideBottom();
+    // combat report: gather one attacker's volley (or melee strike), then summarise it
+    let rep = null;
+    const flush = async () => {
+      if (!rep) return;
+      const r = rep; rep = null;
+      this.combatReport(r);
+      await wait(650);
+    };
     for (const e of events) {
       if (!this.running) return;
+      if (e.t === 'volley' || e.t === 'phys' || e.t === 'resolveEnd') await flush();
+      if (e.t === 'volley') rep = { a: e.unit, t: e.target, kind: 'fire', shots: 0, hits: 0, dmg: 0, crits: [], gone: [], killed: false, boom: false };
+      if (e.t === 'phys') rep = { a: e.unit, t: e.target, kind: e.kind, shots: 1, hits: e.hit ? 1 : 0, dmg: 0, crits: [], gone: [], killed: false, boom: false };
+      if (rep) {
+        if (e.t === 'shot') { rep.shots++; if (e.hit) rep.hits++; }
+        else if (e.t === 'dmg' && e.unit === rep.t) rep.dmg += e.armor + e.struct;
+        else if (e.t === 'crit' && e.unit === rep.t) rep.crits.push(e.item);
+        else if (e.t === 'locDestroyed' && e.unit === rep.t) rep.gone.push(LOC_NAMES[e.loc]);
+        else if (e.t === 'explosion' && e.unit === rep.t) rep.boom = true;
+        else if (e.t === 'destroyed' && e.unit === rep.t) rep.killed = true;
+      }
       switch (e.t) {
         case 'log': hud.addLog(e); break;
         case 'turn': hud.banner(`TURN ${e.turn}`, 'pl', 1200); play('phase'); await wait(500); break;
@@ -716,11 +757,21 @@ export class Battle {
         case 'psr':
           if (!(await this.rollFor(st.units[e.unit].side, e.roll, e.need, `Piloting (${e.reason})`, e.ok, ['PASS', 'FAIL']))) { hud.showDice(e.roll, e.need, `Piloting (${e.reason})`, e.ok, { words: ['PASS', 'FAIL'] }); await wait(650); }
           break;
-        case 'fall': await units.animateFall(e.unit, e.facing); play('fall'); await wait(300); break;
+        case 'fall': {
+          const u = st.units[e.unit];
+          await units.animateFall(e.unit, e.facing); play('fall');
+          hud.report(`${esc(u.name.toUpperCase())} FALLS`, [`Takes <span class="big">${e.dmg} damage</span> crashing down`], u.side === this.playerSide ? 'en' : 'pl');
+          await wait(450);
+          break;
+        }
         case 'heat': {
           const u = st.units[e.unit];
           if (e.to >= 8 || e.to - e.from >= 6) hud.floater(view, V(e.unit).worldPoint(1.15), `HEAT ${e.to}`, 'heat');
-          void u;
+          if (u.side === this.playerSide && e.to >= 5) {
+            const fx2 = heatEffects(e.to);
+            hud.report(`🔥 ${esc(u.name.toUpperCase())} HEAT ${e.to}`, [fx2.length ? `Next turn: <span class="bad">${fx2.join(' · ')}</span>` : 'Warm, but no penalties yet', `Built ${e.gen}, sinks removed ${e.diss}`], 'en', 3600);
+            await wait(500);
+          }
           break;
         }
         case 'heatroll':
@@ -754,8 +805,23 @@ export class Battle {
         default: break;
       }
     }
+    await flush();
     units.sync(st);
     this.refreshTop(prompt(st));
+  }
+
+  combatReport(r) {
+    const st = this.state;
+    const a = st.units[r.a], t = st.units[r.t];
+    const mine = a.side === this.playerSide;
+    const verb = r.kind === 'fire' ? `${r.hits}/${r.shots} weapons hit` : `${r.kind === 'kick' ? 'Kick' : 'Punch'} ${r.hits ? 'lands' : 'misses'}`;
+    const lines = [r.hits ? `${verb} · <span class="big">${r.dmg} damage</span>` : `${verb}`];
+    if (r.gone.length) lines.push(`<span class="bad">${r.gone.join(', ')} destroyed</span>`);
+    if (r.crits.length) lines.push(`Critical: ${esc(r.crits.join(', '))}`);
+    if (r.boom) lines.push('<span class="bad">Ammo explosion!</span>');
+    if (r.killed) lines.push(`<span class="${mine ? 'good' : 'bad'}">${esc(t.name.toUpperCase())} DESTROYED</span>`);
+    else if (r.dmg) lines.push(`${esc(t.name)} now at ${Math.max(0, Math.round(healthFrac(t) * 100))}%`);
+    this.app.hud.report(`${esc(a.name.toUpperCase())} ➜ ${esc(t.name.toUpperCase())}`, lines, mine ? 'pl' : 'en');
   }
 
   // In manual dice mode, wait for the player to roll their own dice, then reveal them.

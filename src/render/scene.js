@@ -149,7 +149,7 @@ export class CameraRig {
       } else if (this.pointers.size === 2 && pinch) {
         const now = this.pinchState();
         this.distGoal = clamp(this.distGoal * (pinch.d / now.d), this.minDist, this.maxDist);
-        this.yawGoal -= angDiff(now.a, pinch.a);
+        this.yawGoal += angDiff(now.a, pinch.a); // board turns the same way as your fingers
         this.panBy(now.cx - pinch.cx, now.cy - pinch.cy);
         this.pitchGoal = clamp(this.pitchGoal + (now.cy - pinch.cy) * 0.0, 0.45, 1.35);
         pinch = now;

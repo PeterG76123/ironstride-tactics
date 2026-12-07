@@ -151,6 +151,8 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 
 .bar > i { display: block; height: 100%; background: var(--green); box-shadow: 0 0 6px currentColor; }
 .bar.heat > i { background: linear-gradient(90deg, #ffd23e, #ff3b5c); }
 
+.bottom { transition: transform 0.35s ease, opacity 0.35s ease; }
+.bottom.away { transform: translateY(115%); opacity: 0; pointer-events: none; }
 .bottom { position: absolute; left: calc(8px + var(--safe-l)); right: calc(8px + var(--safe-r)); bottom: calc(8px + var(--safe-b)); display: flex; flex-direction: column; gap: 8px; }
 .ucard { padding: 10px 12px; display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: start; }
 .ucard .doll { width: 74px; height: 92px; }
@@ -284,3 +286,22 @@ table.stats th { font-family: var(--display); font-size: 10px; letter-spacing: 0
 .codein, .namein { width: 100%; background: rgba(0, 0, 0, 0.4); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-family: var(--mono); font-size: 14px; user-select: text; -webkit-user-select: text; }
 .namein { width: auto; flex: 1; font-family: var(--display); letter-spacing: 0.1em; }
 details summary { cursor: pointer; margin: 6px 0; }
+
+/* combat reports */
+#reports { position: absolute; z-index: 26; top: calc(62px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.report { padding: 8px 12px; border-left: 4px solid var(--cyan); animation: repIn 0.3s ease-out; transition: opacity 0.5s, transform 0.5s; }
+.report.en { border-left-color: var(--red); }
+.report.out { opacity: 0; transform: translateY(-8px); }
+.report .rt { font-family: var(--display); font-size: 13px; letter-spacing: 0.1em; }
+.report .rl { font-size: 14px; color: #e6f6ff; margin-top: 2px; }
+.report .big { font-family: var(--display); font-weight: 900; color: #ffd23e; }
+.report .bad { color: #ff8aa0; font-weight: 700; }
+.report .good { color: var(--green); font-weight: 700; }
+@keyframes repIn { from { opacity: 0; transform: translateY(-10px) scale(0.97); } to { opacity: 1; transform: none; } }
+/* heat forecast */
+.heatcast { margin-top: 6px; padding: 7px 9px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); font-size: 13px; }
+.heatcast.hot { border-color: rgba(255, 180, 46, 0.6); background: rgba(255, 180, 46, 0.08); }
+.heatcast.danger { border-color: rgba(255, 59, 92, 0.8); background: rgba(255, 59, 92, 0.12); }
+.heatcast .hc1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.heatcast b { font-family: var(--display); letter-spacing: 0.08em; }
+.heatcast .q { min-height: 26px; padding: 0 9px; font-size: 12px; }
