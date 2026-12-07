@@ -499,3 +499,12 @@ details summary { cursor: pointer; margin: 6px 0; }
 .bar.heat.cooling > i { transition: width 0.1s linear; background: linear-gradient(90deg, #2ef6ff, #8fd8ff); animation: coolPulse 0.45s ease-in-out infinite alternate; }
 @keyframes coolPulse { from { box-shadow: 0 0 2px #2ef6ff; } to { box-shadow: 0 0 9px #2ef6ff; } }
 .floater.cool { color: #8ff4ff; font-size: 13px; }
+/* pilot roster cards (fit a phone, no sideways scrolling) */
+.plist { display: flex; flex-direction: column; gap: 8px; }
+.pcard { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.pcard .ph { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 16px; }
+.pcard .pst { display: flex; flex-wrap: wrap; gap: 4px 16px; font-family: var(--mono); font-size: 14px; }
+.pcard .pst .k { font-family: var(--display); font-size: 10px; letter-spacing: 0.14em; color: var(--dim); margin-right: 4px; }
+.pcard .pst { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.pcard .pst > span { display: flex; flex-direction: column; gap: 2px; font-size: 16px; }
+.pcard .pst .k { margin-right: 0; font-size: 9px; }

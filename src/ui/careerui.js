@@ -142,10 +142,18 @@ export class CareerUI {
       }).join('')}</div>`;
   }
   pilotsHTML(c) {
-    return `<table class="stats"><tr><th>Pilot</th><th>Gunnery</th><th>Piloting</th><th>Missions</th><th>Kills</th><th></th></tr>
-      ${c.pilots.map((p) => `<tr><td><b>${esc(p.name)}</b>${p.commander ? ' <span class="tag">you</span>' : ''}<div class="mini"><i style="width:${(p.xp / 4) * 100}%;background:var(--cyan)"></i></div></td><td>${p.gunnery}</td><td>${p.piloting}</td><td>${p.missions}</td><td>${p.kills}</td><td>${p.commander ? '' : `<button class="btn small" data-go="dismiss" data-arg="${p.id}">Dismiss</button>`}</td></tr>`).join('')}</table>
-      <div class="hint">Each mech you deploy needs a pilot. Lower numbers are better. Pilots improve with experience (bar).</div>
-      <div class="actions">${Object.entries(K.HIRE).map(([k, h]) => `<button class="btn ${k === 'veteran' ? 'primary' : ''}" data-go="hire" data-arg="${k}" ${c.credits >= h.cost && c.pilots.length < K.MAX_PILOTS ? '' : 'disabled'}>Hire ${h.label} (G${h.gunnery}/P${h.piloting}) · ${cr(h.cost)}</button>`).join('')}</div>`;
+    const full = c.pilots.length >= K.MAX_PILOTS;
+    const cheap = Math.min(...Object.values(K.HIRE).map((h) => h.cost));
+    const why = full ? `Your barracks are full (${K.MAX_PILOTS} pilots). Dismiss someone to hire a new pilot.`
+      : c.credits < cheap ? `You need ${cr(cheap)} to hire a pilot; you have ${cr(c.credits)}. Win a contract to earn more.` : '';
+    return `<div class="plist">${c.pilots.map((p) => `<div class="pcard panel">
+        <div class="ph"><div><b>${esc(p.name)}</b>${p.commander ? ' <span class="tag">you</span>' : ''}</div>${p.commander ? '' : `<button class="btn small" data-go="dismiss" data-arg="${p.id}">Dismiss</button>`}</div>
+        <div class="mini" title="Experience"><i style="width:${(p.xp / 4) * 100}%;background:var(--cyan)"></i></div>
+        <div class="pst"><span><span class="k">Gunnery</span> ${p.gunnery}</span><span><span class="k">Piloting</span> ${p.piloting}</span><span><span class="k">Missions</span> ${p.missions}</span><span><span class="k">Kills</span> ${p.kills}</span></div>
+      </div>`).join('')}</div>
+      <div class="hint">Each mech you deploy needs a pilot. Lower Gunnery and Piloting numbers are better. Pilots improve with experience (the bar).</div>
+      ${why ? `<div class="hint" style="color:var(--amber)">${why}</div>` : ''}
+      <div class="actions">${Object.entries(K.HIRE).map(([k, h]) => `<button class="btn ${k === 'veteran' ? 'primary' : ''}" data-go="hire" data-arg="${k}" ${c.credits >= h.cost && !full ? '' : 'disabled'}>Hire ${h.label} (G${h.gunnery}/P${h.piloting}) · ${cr(h.cost)}</button>`).join('')}</div>`;
   }
 
   // ---------------------------------------------------------------- contract + deploy
