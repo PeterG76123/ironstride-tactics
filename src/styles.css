@@ -180,7 +180,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 
 .hint { font-size: 13px; color: var(--dim); text-align: center; letter-spacing: 0.05em; }
 .collapse { position: absolute; top: 6px; right: 8px; }
 
-.banner { position: absolute; top: 34%; left: 0; right: 0; text-align: center; pointer-events: none; z-index: 30; }
+.banner { position: absolute; top: 34%; left: 0; right: 0; text-align: center; pointer-events: none; z-index: 18; }
 .banner span { display: inline-block; padding: 12px 34px; font-family: var(--display); font-weight: 900; font-size: clamp(18px, 5vw, 34px); letter-spacing: 0.3em; text-transform: uppercase; background: linear-gradient(90deg, transparent, rgba(5, 6, 13, 0.85) 15%, rgba(5, 6, 13, 0.85) 85%, transparent); border-top: 1px solid var(--magenta); border-bottom: 1px solid var(--cyan); animation: bannerIn 1.6s ease forwards; }
 .banner.en span { color: var(--red); text-shadow: 0 0 12px var(--red); border-color: var(--red); }
 .banner.pl span { color: var(--cyan); text-shadow: 0 0 12px var(--cyan); }
@@ -205,7 +205,7 @@ input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 
 @keyframes floatUp { 0% { opacity: 0; transform: translate(-50%, -30%) scale(0.6); } 15% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -260%) scale(1); } }
 
 /* dice */
-#dice { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 31; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#dice { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 19; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .dicebox { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 12px; animation: screenIn 0.2s; }
 .die { width: 38px; height: 38px; border-radius: 9px; background: linear-gradient(145deg, #1a2350, #0b1024); border: 1px solid var(--cyan); box-shadow: 0 0 12px rgba(46, 246, 255, 0.4); display: grid; place-items: center; font-family: var(--display); font-size: 20px; font-weight: 900; color: #fff; }
 .die.roll { animation: dieRoll 0.35s ease-out; }
@@ -288,7 +288,7 @@ table.stats th { font-family: var(--display); font-size: 10px; letter-spacing: 0
 details summary { cursor: pointer; margin: 6px 0; }
 
 /* combat reports */
-#reports { position: absolute; z-index: 26; top: calc(62px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+#reports { position: absolute; z-index: 17; top: calc(62px + var(--safe-t)); left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 16px)); display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
 .report { padding: 8px 12px; border-left: 4px solid var(--cyan); animation: repIn 0.3s ease-out; transition: opacity 0.5s, transform 0.5s; }
 .report.en { border-left-color: var(--red); }
 .report.out { opacity: 0; transform: translateY(-8px); }
@@ -462,3 +462,12 @@ details summary { cursor: pointer; margin: 6px 0; }
 .peeking > .grip span { width: 64px; height: 6px; }
 .peeking > .grip em { font-size: 12px; letter-spacing: 0.18em; font-weight: 700; }
 .bottom.peeking > .grip { width: 200px; border-radius: 16px 16px 0 0; }
+/* live heat bars: solid = current heat, stripes = built this turn, pulsing = what you're planning */
+.bar.heat { position: relative; }
+.bar.heat > i { position: absolute; left: 0; top: 0; bottom: 0; display: block; transition: width 0.5s ease; }
+.bar.heat > s, .bar.heat > b { position: absolute; top: 0; bottom: 0; transition: left 0.5s ease, width 0.35s ease; }
+.bar.heat > s { background: repeating-linear-gradient(45deg, rgba(255, 170, 60, 0.95) 0 3px, rgba(255, 90, 60, 0.45) 3px 6px); }
+.bar.heat > b, .heatbar b { background: rgba(255, 230, 120, 0.9); animation: heatPlan 0.9s ease-in-out infinite alternate; }
+.heatbar b { position: absolute; top: 0; bottom: 0; }
+@keyframes heatPlan { from { opacity: 0.35; } to { opacity: 1; } }
+.stats .plan { color: #ffe678; margin-left: 2px; }

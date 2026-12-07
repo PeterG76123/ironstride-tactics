@@ -178,7 +178,8 @@ export class Battle {
   targetingBriefing() {
     const st = this.state;
     const mine = st.units.filter((u) => u.side === this.playerSide && !u.destroyed && !u.exited);
-    if (!mine.length) return;
+    // the roster already notes 🎯/✖ per mech; the card is kept for Options > Combat summaries
+    if (!mine.length || !settings.combatReports) return;
     const lines = mine.map((u) => {
       const f = fireSummary(st, u, enemiesOf(st, u));
       return `${f.ok ? '<span class="good">✓</span>' : '<span class="bad">✖</span>'} <b>${esc(u.name.toUpperCase())}</b>: ${esc(f.text)}`;
@@ -505,6 +506,7 @@ export class Battle {
       const tmm = tmmFor(hexes, this.ui.mode === 'jump');
       const hx = getHex(st.map, d.q, d.r);
       const heat = this.ui.mode === 'walk' ? 1 : this.ui.mode === 'run' ? 2 : Math.max(3, hexes);
+      this.app.hud.nextPlan = { id: u.id, add: heat + (TERRAIN[hx.t].enterHeat || 0) };
       const mpLeft = this.ui.mode === 'jump' ? 0 : this.ui.reach.mp - cost;
       const en = enemiesOf(st, u).sort((a, b) => distance(d, a) - distance(d, b))[0];
       const rel = en ? arcOf(d.f, d, en) : null;
@@ -626,6 +628,7 @@ export class Battle {
       for (const i of this.ui.weapons) { const d = WEAPONS[u.weapons[i].id]; heat += d.heat; ev += prob2d6(pv.results[i].need) * d.dmg * (d.count ? d.count * 0.62 : 1); }
       const cool = dissipation(u) + terrainCooling(st, u);
       const proj = Math.max(0, u.heat + Math.max(0, u.heatBuild) + heat - cool);
+      this.app.hud.nextPlan = heat ? { id: u.id, add: heat } : null;
       const eff = heatEffects(proj);
       const lvl = shutdownNeed(proj) ? 'danger' : eff.length ? 'hot' : '';
       const heatcast = `<div class="heatcast ${lvl}"><div class="hc1"><span>🔥 Heat after this turn: <b>${proj}</b>/30 <span class="k">(+${heat} weapons, +${Math.max(0, u.heatBuild)} moving, −${cool} sinks)</span></span><button class="btn small q" data-act="heatinfo">?</button></div>
@@ -743,10 +746,13 @@ export class Battle {
   // ---------------------------------------------------------------- event playback
   async playEvents(events) {
     this.playing = true;
-    try { await this.playEventsInner(events); } finally { this.playing = false; }
+    try { await this.playEventsInner(events); } finally { this.playing = false; this.app.hud.heatHold.clear(); }
   }
   async playEventsInner(events) {
     const { units, fx, hud, view } = this.app;
+    // heat bars keep showing this turn's build-up until the heat phase actually plays
+    hud.heatHold.clear();
+    for (const e of events) if (e.t === 'heat') hud.heatHold.set(e.unit, { heat: e.from, build: e.gen });
     const st = this.state;
     const speed = settings.animSpeed;
     units.speed = speed; fx.speed = speed;
@@ -884,6 +890,7 @@ export class Battle {
         }
         case 'heat': {
           const u = st.units[e.unit];
+          hud.heatHold.delete(e.unit);
           if (e.to >= 8 || e.to - e.from >= 6) hud.floater(view, V(e.unit).worldPoint(1.15), `HEAT ${e.to}`, 'heat');
           if (settings.combatReports && u.side === this.playerSide && e.to >= 5) {
             const fx2 = heatEffects(e.to);

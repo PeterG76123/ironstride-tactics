@@ -38,6 +38,8 @@ export class Hud {
       if (f) f(b.dataset.arg, b, e);
     });
     this.tagEls = new Map();
+    this.heatHold = new Map(); // unit id -> { heat, build } shown while combat plays out
+    this.heatPlan = null; this.nextPlan = null; // { id, add } heat the player is planning
     this.logOpen = false;
   }
   on(act, fn) { this.handlers[act] = fn; }
@@ -88,23 +90,27 @@ export class Hud {
       const cls = ['rost', u.id === selId ? 'sel' : '', u.destroyed || u.exited ? 'dead' : '', !actable.has(u.id) && !u.destroyed ? 'done' : ''].join(' ');
       return `<div class="${cls}" data-act="pick" data-arg="${u.id}"><div class="n"><span>${esc(u.name.toUpperCase())}</span><span>${u.exited ? 'EXIT' : u.destroyed ? 'KIA' : hp + '%'}</span></div>
         <div class="bar"><i style="width:${hp}%;background:${hpColor(hp / 100)}"></i></div>
-        <div class="bar heat"><i style="width:${Math.min(100, u.heat / 30 * 100)}%"></i></div>${notes && notes[u.id] ? `<div class="why ${notes[u.id].ok ? 'ok' : 'no'}">${notes[u.id].ok ? '🎯' : '✖'} ${esc(notes[u.id].text)}</div>` : ''}</div>`;
+        <div class="bar heat" data-heat="${u.id}">${this.heatBarHTML()}</div>${notes && notes[u.id] ? `<div class="why ${notes[u.id].ok ? 'ok' : 'no'}">${notes[u.id].ok ? '🎯' : '✖'} ${esc(notes[u.id].text)}</div>` : ''}</div>`;
     }).join('');
+    this.rosterState = state;
+    el.querySelectorAll('.bar.heat[data-heat]').forEach((b) => this.paintHeat(b, state.units[+b.dataset.heat]));
   }
 
   // ---------------------------------------------------------------- unit card
   unitCard(u, extra = '') {
     const w = walkMP(u), r = runMP(u), j = jumpMP(u);
     const status = [u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'PILOT OUT' : '', u.destroyed ? 'DESTROYED' : ''].filter(Boolean).join(' · ');
+    const plan = this.nextPlan && this.nextPlan.id === u.id ? this.nextPlan.add : 0;
     const heatPct = Math.min(100, (u.heat / 30) * 100);
     const buildPct = Math.min(100 - heatPct, (Math.max(0, u.heatBuild) / 30) * 100);
+    const planPct = Math.min(100 - heatPct - buildPct, (plan / 30) * 100);
     return `<div class="ucard panel">
       ${dollSVG(u)}
       <div>
         <div class="title"><b class="${u.side ? 'neon-m' : 'neon'}">${esc(u.name.toUpperCase())}</b><span>${esc(u.code)} · ${u.tons}t · ${esc(u.pilot.name)} (G${u.pilot.gunnery}/P${u.pilot.piloting})</span><button class="btn small infobtn" data-act="details" data-arg="${u.id}">ⓘ Details</button></div>
         ${status ? `<div class="label" style="color:var(--red)">${status}</div>` : ''}
-        <div class="stats"><span><span class="k">MP</span> ${w}/${r}${j ? '/' + j : ''}</span><span><span class="k">HEAT</span> ${u.heat}${u.heatBuild > 0 ? '+' + u.heatBuild : ''}</span><span><span class="k">SINKS</span> ${dissipation(u)}</span><span><span class="k">WOUNDS</span> ${u.pilot.hits}/6</span></div>
-        <div class="heatbar"><i style="width:${heatPct}%"></i><s style="left:${heatPct}%;width:${buildPct}%"></s>${[5, 8, 14, 19, 24].map((x) => `<em style="left:${(x / 30) * 100}%"></em>`).join('')}</div>
+        <div class="stats"><span><span class="k">MP</span> ${w}/${r}${j ? '/' + j : ''}</span><span><span class="k">HEAT</span> ${u.heat}${u.heatBuild > 0 ? '+' + u.heatBuild : ''}${plan ? `<span class="plan">+${plan}</span>` : ''}</span><span><span class="k">SINKS</span> ${dissipation(u)}</span><span><span class="k">WOUNDS</span> ${u.pilot.hits}/6</span></div>
+        <div class="heatbar"><i style="width:${heatPct}%"></i><s style="left:${heatPct}%;width:${buildPct}%"></s><b style="left:${heatPct + buildPct}%;width:${planPct}%"></b>${[5, 8, 14, 19, 24].map((x) => `<em style="left:${(x / 30) * 100}%"></em>`).join('')}</div>
         ${extra}
       </div></div>`;
   }
@@ -128,14 +134,41 @@ export class Hud {
       </div>`;
     }).join('')}</div>`;
   }
+  // ---------------------------------------------------------------- live heat
+  // What a heat bar shows: committed heat, heat already built this turn (moves made,
+  // weapons declared), plus a preview of what the player is planning right now.
+  heatView(u) {
+    const hold = this.heatHold.get(u.id); // during playback: hold the pre-heat-phase value until its event plays
+    const heat = hold ? hold.heat : u.heat;
+    const build = hold ? hold.build : Math.max(0, u.heatBuild);
+    const plan = !hold && this.heatPlan && this.heatPlan.id === u.id ? this.heatPlan.add : 0;
+    return { heat, build, plan, total: heat + build + plan };
+  }
+  heatBarHTML() { return '<i></i><s></s><b></b>'; }
+  paintHeat(bar, u) {
+    const v = this.heatView(u);
+    const k = `${v.heat}|${v.build}|${v.plan}`;
+    if (bar.dataset.k === k) return;
+    bar.dataset.k = k;
+    const pct = (x) => Math.min(100, (x / 30) * 100);
+    const a = pct(v.heat), b = Math.min(100 - a, pct(v.build)), c = Math.min(100 - a - b, pct(v.plan));
+    const [i, s, p] = bar.children;
+    i.style.width = a + '%';
+    s.style.left = a + '%'; s.style.width = b + '%';
+    p.style.left = a + b + '%'; p.style.width = c + '%';
+    bar.classList.toggle('hot', v.total >= 8);
+    bar.title = `Heat ${v.heat}/30${v.build ? ` +${v.build} building` : ''}${v.plan ? ` +${v.plan} planned` : ''}`;
+  }
   setBottom(html) {
+    this.heatPlan = this.nextPlan || null;
+    this.nextPlan = null;
     const b = $('.bottom', this.el);
     $('.bcontent', b).innerHTML = html;
     b.classList.remove('away');
     refreshPeek(b);
   }
   // Slide the action panel out of the way while combat plays out
-  hideBottom() { $('.bottom', this.el).classList.add('away'); }
+  hideBottom() { $('.bottom', this.el).classList.add('away'); this.heatPlan = null; }
 
   // Combat report card (stacked, auto-dismissing)
   report(title, lines, cls = 'pl', ms = 3200) {
@@ -155,12 +188,13 @@ export class Hud {
 
   // ---------------------------------------------------------------- tags & floaters
   updateTags(state, view, units, playerSide) {
+    this.el.querySelectorAll('.roster .bar.heat[data-heat]').forEach((b) => { const u = state.units[+b.dataset.heat]; if (u) this.paintHeat(b, u); });
     for (const u of state.units) {
       let el = this.tagEls.get(u.id);
       const v = units.get(u.id);
       if (!v || u.exited || !v.root.visible) { if (el) el.style.display = 'none'; continue; }
       if (!el) {
-        el = h(`<div class="utag ${u.side === playerSide ? 'pl' : 'en'}"><div class="nm"></div><div class="bar"><i></i></div>${u.side === playerSide ? '<div class="bar heat"><i></i></div>' : ''}<div class="st"></div></div>`);
+        el = h(`<div class="utag ${u.side === playerSide ? 'pl' : 'en'}"><div class="nm"></div><div class="bar"><i></i></div>${u.side === playerSide ? `<div class="bar heat">${this.heatBarHTML()}</div>` : ''}<div class="st"></div></div>`);
         this.tags.appendChild(el);
         this.tagEls.set(u.id, el);
       }
@@ -169,20 +203,17 @@ export class Hud {
       el.style.display = '';
       el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
       const hp = Math.max(0, healthFrac(u));
-      const key = `${u.name}|${hp.toFixed(2)}|${u.heat}|${u.prone}|${u.shutdown}|${u.destroyed}|${u.pilot.conscious}`;
+      const heatBar = el.querySelector('.bar.heat');
+      if (heatBar) this.paintHeat(heatBar, u);
+      const hv = this.heatView(u);
+      const key = `${u.name}|${hp.toFixed(2)}|${hv.total}|${u.prone}|${u.shutdown}|${u.destroyed}|${u.pilot.conscious}`;
       if (el.dataset.k !== key) {
         el.dataset.k = key;
         el.querySelector('.nm').textContent = u.name.toUpperCase();
         const hb = el.querySelector('.bar:not(.heat) > i');
         hb.style.width = hp * 100 + '%';
         hb.style.background = hpColor(hp);
-        const heatBar = el.querySelector('.bar.heat > i');
-        if (heatBar) {
-          heatBar.style.width = Math.min(100, (u.heat / 30) * 100) + '%';
-          heatBar.parentElement.title = `Heat ${u.heat}/30`;
-          heatBar.parentElement.classList.toggle('hot', u.heat >= 8);
-        }
-        el.querySelector('.st').textContent = u.destroyed ? '✖ DESTROYED' : [u.side === playerSide && u.heat >= 5 ? `🔥${u.heat}` : '', u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
+        el.querySelector('.st').textContent = u.destroyed ? '✖ DESTROYED' : [u.side === playerSide && hv.total >= 5 ? `🔥${hv.total}` : '', u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
         el.classList.toggle('dead', u.destroyed);
       }
     }
