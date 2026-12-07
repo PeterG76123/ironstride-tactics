@@ -14,6 +14,7 @@ import { play, playMusic, MUSIC, radio } from './audio.js';
 import { settings } from './settings.js';
 import { esc } from './ui/hud.js';
 import { Tutorial } from './tutorial.js';
+import { LessonCoach } from './lesson-coach.js';
 import { shotReport, fireSummary } from './engine/targeting.js';
 import { saveMp } from './ui/mp.js';
 
@@ -59,6 +60,7 @@ export class Battle {
     hud.on('center', () => this.centerOnSelected());
     hud.on('auto', () => this.autoAct());
     hud.on('heatinfo', () => app.screens.heatGuide());
+    hud.on('initinfo', () => this.initInfo());
     hud.on('face', (d) => this.rotateFacing(+d));
     hud.on('faceenemy', () => this.faceEnemy());
     hud.on('turninplace', () => { const u = this.state.units[this.ui.unit]; if (this.isReachable({ q: u.q, r: u.r })) this.chooseDest(u.q, u.r); else this.explain('Can\'t turn', ['No MP left to turn.']); });
@@ -116,9 +118,10 @@ export class Battle {
     this.ui = null;
     this.running = true;
     this.tutorial?.destroy();
-    this.tutorial = this.training ? new Tutorial(this.app) : null;
+    const M = state.meta || {};
+    this.tutorial = M.lesson ? new LessonCoach(this.app, this, M.lesson, M.lessonStep || 0, !!M.lessonRetry) : this.training ? new Tutorial(this.app) : null;
     if (this.tutorial) setTimeout(() => radio('training', 2), 600);
-    hud.el.classList.toggle('training', !!this.tutorial);
+    hud.el.classList.toggle('training', this.tutorial instanceof Tutorial); // the old practice coach hides the roster; lessons point at it
     this.playEvents(events).then(() => this.next());
   }
   stop() {
@@ -132,6 +135,7 @@ export class Battle {
   save() {
     if (!this.state || !this.running) return;
     if (this.net) { if (this.state.phase !== 'over') { this.state.netSeq = this.netSeq; saveMp(this.state); } return; }
+    if (this.state.meta?.lesson) return; // lessons restart from the academy, never "Continue battle"
     if (this.state.phase === 'over') { localStorage.removeItem(SAVE_KEY); return; }
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.state)); } catch { /* quota */ }
   }
@@ -141,6 +145,8 @@ export class Battle {
   // ---------------------------------------------------------------- main loop
   async next() {
     if (!this.running) return;
+    // a tutorial card is up: wait until the player has read it
+    while (this.tutorial?.hold) { await this.tutorial.hold; if (!this.running) return; }
     const st = this.state;
     this.save();
     const p = prompt(st);
@@ -167,6 +173,7 @@ export class Battle {
       const res = act(st, a);
       if (!res.ok) { console.warn('AI action rejected', res.error, a); return; }
       await this.playEvents(res.events);
+      this.tutorial?.check({ trigger: 'played', action: a, ai: true, state: st, events: res.events });
       return this.next();
     }
     // player's turn
@@ -199,6 +206,7 @@ export class Battle {
     const side = p ? p.side : 0;
     const mine = side === this.playerSide;
     this.app.hud.setTop(st.turn, st.phase === 'over' ? 'end' : st.phase, p ? (mine ? 'Your move' : st.sides[side].name) : '', mine);
+    this.app.hud.setInit(st.phase === 'over' ? null : st.initiative, this.playerSide);
     const actable = new Set(p && mine ? p.units : []);
     let notes = null;
     if (st.phase === 'weapons') {
@@ -218,11 +226,12 @@ export class Battle {
     play('confirm');
     if (this.net) { this.net.send({ t: 'act', seq: this.netSeq, a }); this.netSeq++; }
     this.ack(a);
-    this.tutorial?.check({ trigger: 'action', action: a, state: this.state });
+    this.tutorial?.check({ trigger: 'action', action: a, state: this.state, events: res.events });
     this.setUI(null);
     this.app.board.clearPath(); this.app.board.clearMarks(); this.app.board.setHighlights([]); this.app.board.clearArc();
     await this.playEvents(res.events);
     this.busy = false;
+    this.tutorial?.check({ trigger: 'played', action: a, state: this.state, events: res.events });
     if (this.net) this.sendHash();
     this.next();
   }
@@ -350,6 +359,16 @@ export class Battle {
       Object.assign(ctx, { r: pv.results[i], target: t, dist: pv.dist, arc: arcOf(wrapDir(u.facing + (w.loc === 'LL' || w.loc === 'RL' ? 0 : this.ui.twist || 0)), u, t) });
     }
     this.app.screens.weaponInfo(u.weapons[i].id, ctx);
+  }
+  initInfo() {
+    const ini = this.state?.initiative;
+    if (!ini) return;
+    play('ui');
+    const me = this.playerSide, mine = ini.winner === me;
+    const roll = `You rolled ${ini.rolls[me].total}, they rolled ${ini.rolls[1 - me].total}.`;
+    this.app.hud.report(mine ? '⚡ You have the initiative' : 'The enemy has the initiative', mine
+      ? [roll, 'They move first and you move <b>after</b>, so you see where they end up before you commit: a good turn to flank, close in or line up a rear shot.', 'Shots in the weapon phase all land at the same time, whoever has initiative.']
+      : [roll, 'You move <b>first</b> and they react to where you stop: a turn to play safe. Use cover and end facing where they can come from.', 'Shots in the weapon phase all land at the same time, whoever has initiative.'], mine ? 'pl' : 'en', 7000);
   }
   explain(title, lines) { play('error'); this.app.hud.report(`✖ ${esc(title)}`, lines.map((l) => esc(l)), 'en', 4000); }
   whyIdle(u, phase) {
@@ -732,9 +751,12 @@ export class Battle {
     const hx = this.app.board.pick(x, y);
     if (!hx) return;
     const st = this.state;
-    const occupant = st.units.find((u) => !u.exited && u.q === hx.q && u.r === hx.r && !u.destroyed) || st.units.find((u) => !u.exited && u.q === hx.q && u.r === hx.r);
+    let occupant = st.units.find((u) => !u.exited && u.q === hx.q && u.r === hx.r && !u.destroyed) || st.units.find((u) => !u.exited && u.q === hx.q && u.r === hx.r);
     const p = prompt(st);
     const myTurn = p && !st.sides[p.side].ai && this.ui;
+    // a mech's body stands up above its hex: a tap on the body means the mech
+    // (unless the tap is on a hex you could move to)
+    if (!occupant && !(myTurn && this.ui.phase === 'movement' && this.ui.mode && this.isReachable(hx))) occupant = this.unitNear(x, y);
     if (myTurn && this.ui.phase === 'movement' && this.ui.mode) {
       const d = this.ui.dest;
       // tap neighbour of chosen destination -> face it
@@ -752,6 +774,18 @@ export class Battle {
     if (occupant) { this.tapUnit(occupant.id); return; }
     if (myTurn && this.ui.phase === 'movement' && this.ui.mode) { this.explain("Can't move there", [this.unreachableReason(hx)]); return; }
     this.app.hud.floater(this.app.view, hexWorld(st.map, hx.q, hx.r), terrainLabel(st, hx), 'miss');
+  }
+  unitNear(x, y) {
+    let best = null, bd = 34;
+    for (const u of this.state.units) {
+      if (u.exited) continue;
+      const v = this.app.units.get(u.id);
+      const p = v && this.app.view.toScreen(v.worldPoint(0.55));
+      if (!p) continue;
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < bd) { bd = d; best = u; }
+    }
+    return best;
   }
   isReachable(hx) {
     if (!this.ui?.reach) return false;
@@ -956,7 +990,13 @@ export class Battle {
           units.meleePose(e.unit, e.kind);
           await wait(350);
           if (!rolled) hud.showDice(e.roll, e.need, lbl, e.hit);
-          if (e.hit) { play('hit'); fx.sparks(V(e.target).worldPoint(e.kind === 'kick' ? 0.2 : 0.7), 0xffffff, 18); view.rig.shake(0.15); }
+          if (e.hit) {
+            // chunky metal-on-metal, different every time: synthesized clang + a deep stomp sample
+            if (e.kind === 'kick') { play('clang'); play('stepHeavy', { vol: 1, rate: 0.62 + Math.random() * 0.2 }); play('hit', { vol: 0.35, rate: 0.7 + Math.random() * 0.25, delay: 0.02 }); }
+            else { play('clangLight'); play('hit', { vol: 0.5, rate: 0.85 + Math.random() * 0.3 }); }
+            fx.sparks(V(e.target).worldPoint(e.kind === 'kick' ? 0.2 : 0.7), 0xffffff, e.kind === 'kick' ? 26 : 18);
+            view.rig.shake(e.kind === 'kick' ? 0.28 : 0.15);
+          }
           else hud.floater(view, V(e.target).worldPoint(0.9), 'MISS', 'miss');
           await wait(400);
           break;

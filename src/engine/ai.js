@@ -25,6 +25,13 @@ const avgDamage = (def) => (def.count ? def.count * def.dmg * (def.streak ? 1 : 
 export function aiDecide(state) {
   const p = prompt(state);
   if (!p || !p.units.length) return null;
+  // training targets: stand still and never shoot back
+  if (state.sides[p.side].passive) {
+    const id = p.units[0];
+    if (p.phase === 'movement') return { type: 'move', unit: id, mode: 'still' };
+    if (p.phase === 'weapons') return { type: 'attack', unit: id, target: null, weapons: [] };
+    return { type: 'physical', unit: id, target: null, kinds: [] };
+  }
   const diff = DIFFICULTY[state.sides[p.side].difficulty] || DIFFICULTY.veteran;
   const units = p.units.map((id) => state.units[id]);
   if (p.phase === 'movement') {

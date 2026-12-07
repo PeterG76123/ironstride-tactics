@@ -16,6 +16,7 @@ const DEFAULTS = {
   difficulty: 'veteran',
   haptics: true,
   trainingDone: false,
+  lessonsDone: [], // academy lessons completed (ids)
   voice: true, // radio chatter
   voiceVol: 0.9,
   playerName: '',
@@ -24,7 +25,7 @@ export const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* ignore */ }
 export function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* ignore */ } }
 export function resetSettings() {
-  const keep = { freeUnlocked: settings.freeUnlocked, trainingDone: settings.trainingDone, playerName: settings.playerName };
+  const keep = { freeUnlocked: settings.freeUnlocked, trainingDone: settings.trainingDone, lessonsDone: settings.lessonsDone, playerName: settings.playerName };
   Object.assign(settings, DEFAULTS, keep);
   saveSettings();
 }

@@ -72,6 +72,18 @@ function noise(t, dur, dest, vol, ftype, f0, f1, q = 1, a = 0.003) {
   return s;
 }
 
+function metalHit(t, d, base, weight, ring) {
+  const ratios = [1, 2.32 + Math.random() * 0.5, 4.1 + Math.random() * 0.9, 6.8 + Math.random() * 1.4, 9.9 + Math.random() * 2];
+  ratios.forEach((r, i) => {
+    const f = base * r * (0.97 + Math.random() * 0.06);
+    osc(i % 2 ? 'triangle' : 'sine', f, f * (0.985 + Math.random() * 0.01), t, ring * (0.75 - i * 0.11) + Math.random() * 0.1, d, weight * (0.34 - i * 0.05));
+  });
+  noise(t, 0.07, d, 0.9 * weight, 'bandpass', 2200 + Math.random() * 1800, 900, 1.6, 0.001); // the strike
+  noise(t + 0.01, 0.22, d, 0.6 * weight, 'lowpass', 900, 120, 1, 0.004); // body of the impact
+  osc('sine', 95 + Math.random() * 25, 32, t, 0.32, d, 0.9 * weight); // weight behind it
+  if (Math.random() < 0.6) noise(t + 0.05 + Math.random() * 0.06, 0.12, d, 0.3 * weight, 'highpass', 3500, 2000, 1); // rattle of loose plating
+}
+
 // ------------------------------------------------------------------ SFX bank
 const SFX = {
   laserS(t, d) { osc('square', 1800, 600, t, 0.14, d, 0.25); osc('sine', 2400, 900, t, 0.1, d, 0.2); },
@@ -92,6 +104,10 @@ const SFX = {
   expL(t, d) { noise(t, 1.6, d, 1.2, 'lowpass', 1400, 60, 1, 0.01); osc('sine', 70, 20, t, 1.2, d, 1.1); noise(t + 0.1, 1.2, d, 0.4, 'bandpass', 600, 100, 1); },
   hit(t, d) { noise(t, 0.12, d, 0.6, 'highpass', 2500, 1200, 1); osc('square', 340, 200, t, 0.18, d, 0.2); osc('triangle', 1250, 1000, t, 0.25, d, 0.12); },
   hitArmor(t, d) { noise(t, 0.08, d, 0.35, 'bandpass', 1800, 900, 2); },
+  // Mech-on-mech impacts: a thick metal plate ringing. Inharmonic partials (like a struck
+  // steel plate) are re-tuned at random every time, so no two kicks sound alike.
+  clang(t, d) { metalHit(t, d, 120 + Math.random() * 110, 1.0, 0.9); },
+  clangLight(t, d) { metalHit(t, d, 260 + Math.random() * 160, 0.7, 0.55); },
   step(t, d) { osc('sine', 70, 30, t, 0.3, d, 0.9); noise(t, 0.2, d, 0.4, 'lowpass', 400, 80, 1); },
   stepHeavy(t, d) { osc('sine', 55, 22, t, 0.45, d, 1.0); noise(t, 0.3, d, 0.5, 'lowpass', 300, 60, 1); osc('square', 40, 25, t, 0.15, d, 0.12); },
   alarm(t, d) { osc('square', 880, 880, t, 0.12, d, 0.18); osc('square', 660, 660, t + 0.16, 0.12, d, 0.18); },

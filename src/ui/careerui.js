@@ -9,7 +9,9 @@ import { play, playMusic, MUSIC } from '../audio.js';
 import { esc } from './hud.js';
 import { mechThumb } from './mechinfo.js';
 import * as K from '../career.js';
+import { prob2d6 } from '../engine/rng.js';
 import { trainingConfig } from '../tutorial.js';
+import { openAcademy } from '../lesson-coach.js';
 
 const cr = (n) => `${Math.round(n).toLocaleString()} cr`;
 const TYPE_LABEL = { destroy: 'Destroy all', survive: 'Hold out', breakthrough: 'Breakthrough' };
@@ -53,9 +55,9 @@ export class CareerUI {
   }
   offerTraining() {
     this.s.set(`<div class="modal"><div class="panel"><h2 class="neon">Training simulator</h2>
-      <p class="brief">Run the guided training mission first? It teaches every part of a turn and pays <b>${cr(K.TRAINING_PAY)}</b> on completion.</p>
-      <div class="actions"><button class="btn" data-go="skip">Skip</button><button class="btn primary" data-go="train">Train ▸</button></div></div></div>`,
-    { skip: () => this.hub(), train: () => this.training() });
+      <p class="brief">New to mech combat? The tutorial teaches one feature per short lesson: it shows you where to look, lets you try it, and explains what happened. Finishing every lesson pays <b>${cr(K.TRAINING_PAY)}</b>.</p>
+      <div class="actions"><button class="btn" data-go="skip">Skip</button><button class="btn primary" data-go="train">Tutorial ▸</button></div></div></div>`,
+    { skip: () => this.hub(), train: () => openAcademy(this.app, () => this.hub()) });
   }
   training() {
     this.app.startBattle(trainingConfig(), (state) => {
@@ -100,7 +102,7 @@ export class CareerUI {
       hire: (kind) => this.act(() => K.hire(this.c, kind), 'Pilot hired'),
       dismiss: (pid) => this.act(() => K.dismiss(this.c, +pid), 'Pilot dismissed'),
       newboard: () => { play('ui'); K.newBoard(this.c); this.hub('contracts'); },
-      train: () => this.training(),
+      train: () => openAcademy(this.app, () => this.hub('contracts')),
       retire: () => this.s.confirm('Retire this career?', 'Your mechs, pilots and credits will be lost. Free Battle stays unlocked if you unlocked it.', () => { K.deleteCareer(); this.s.title(); }, () => this.hub()),
     });
   }
@@ -126,7 +128,7 @@ export class CareerUI {
     return `<div class="clist">${st && !st.locked ? job(st) : ''}${c.contracts.map(job).join('')}
       <button class="btn small" data-go="newboard">↻ Look for other work</button>
       ${st && st.locked ? `<div class="hint">★ Next story contract (${esc(st.mission.title)}) unlocks when you own ${st.needs} mechs.</div>` : ''}
-      <div class="actions" style="justify-content:space-between"><button class="btn small" data-go="train">Training simulator${c.trainingPaid ? '' : ` (+${cr(K.TRAINING_PAY)})`}</button><button class="btn small danger" data-go="retire">Retire career</button></div></div>`;
+      <div class="actions" style="justify-content:space-between"><button class="btn small" data-go="train">Tutorial${c.trainingPaid ? '' : ` (+${cr(K.TRAINING_PAY)})`}</button><button class="btn small danger" data-go="retire">Retire career</button></div></div>`;
   }
   hangarHTML(c) {
     const total = c.mechs.reduce((s, m) => s + K.repairCost(m), 0);
@@ -154,8 +156,19 @@ export class CareerUI {
         <div class="pst"><span><span class="k">Gunnery</span> ${p.gunnery}</span><span><span class="k">Piloting</span> ${p.piloting}</span><span><span class="k">Missions</span> ${p.missions}</span><span><span class="k">Kills</span> ${p.kills}</span></div>
       </div>`).join('')}</div>
       <div class="hint">Each mech you deploy needs a pilot. Lower Gunnery and Piloting numbers are better. Pilots improve with experience (the bar).</div>
+      ${this.hireGuideHTML()}
       ${why ? `<div class="hint" style="color:var(--amber)">${why}</div>` : ''}
       <div class="actions">${Object.entries(K.HIRE).map(([k, h]) => `<button class="btn ${k === 'veteran' ? 'primary' : ''}" data-go="hire" data-arg="${k}" ${c.credits >= h.cost && !full ? '' : 'disabled'}>Hire ${h.label} (G${h.gunnery}/P${h.piloting}) · ${cr(h.cost)}</button>`).join('')}</div>`;
+  }
+
+  // What the hire options actually change, in hit chances
+  hireGuideHTML() {
+    const pc = (n) => `${n}+ <span class="k">(${Math.round(prob2d6(n) * 100)}%)</span>`;
+    return `<div class="panel dsec hguide"><h3>What a pilot changes</h3>
+      <div class="hint"><b>Gunnery</b> is added to every shot's roll, so 1 lower means every weapon hits more often. <b>Piloting</b> is the roll to stay on your feet after heavy damage, a failed kick or a rough landing; falling down costs damage and a turn.</div>
+      <table class="stats"><tr><th>Hire</th><th>Medium-range shot</th><th>Stay standing</th></tr>
+      ${Object.values(K.HIRE).map((h) => `<tr><td><b>${h.label}</b> <span class="k">G${h.gunnery}/P${h.piloting}</span><div class="k">${cr(h.cost)}</div></td><td>${pc(h.gunnery + 2)}</td><td>${pc(h.piloting + 1)}</td></tr>`).join('')}</table>
+      <div class="hint">Both improve with experience: every 4 XP (2 per win, 1 per loss, +1 per kill) lowers their worst skill by 1. A rookie is cheap and grows; a veteran hits harder from day one.</div></div>`;
   }
 
   // ---------------------------------------------------------------- contract + deploy

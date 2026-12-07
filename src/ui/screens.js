@@ -11,6 +11,7 @@ import { play, playMusic, MUSIC, applyVolumes, updateMusicVolume } from '../audi
 import { CREDITS } from '../manifest.js';
 import { Battle } from '../battle.js';
 import { trainingConfig } from '../tutorial.js';
+import { openAcademy } from '../lesson-coach.js';
 import { dossierHTML, compareHTML, mechThumb } from './mechinfo.js';
 import { weaponInfoHTML } from './weaponinfo.js';
 import { gripHTML } from './drag.js';
@@ -93,6 +94,7 @@ export class Screens {
         <button class="btn ${save ? '' : 'primary'}" data-go="career">${car ? `Career · ${esc(car.callsign)} (${esc(rankOf(car))})` : 'Start Career'}</button>
         <button class="btn ${free ? '' : 'locked'}" data-go="skirmish">Free Battle${free ? '' : ` <span class="lk">${lock}</span>`}</button>
         <button class="btn ${free ? '' : 'locked'}" data-go="mp">Local Multiplayer${free ? '' : ` <span class="lk">${lock}</span>`}</button>
+        <button class="btn" data-go="tutorial">Tutorial</button>
         <button class="btn" data-go="options">Options</button>
         <button class="btn" data-go="help">How to Play</button>
         <button class="btn" data-go="credits">Credits</button>
@@ -104,6 +106,7 @@ export class Screens {
       skirmish: () => (free ? this.skirmishSetup() : this.locked('Free Battle')),
       mp: () => (free ? this.app.mp.menu() : this.locked('Local Multiplayer')),
       options: () => this.options(() => this.title()),
+      tutorial: () => openAcademy(this.app, () => this.title()),
       help: () => this.help(() => this.title()),
       credits: () => this.credits(),
     });

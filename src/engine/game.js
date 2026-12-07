@@ -30,7 +30,7 @@ export function createBattle(cfg) {
   };
   let id = 0;
   cfg.sides.forEach((s, si) => {
-    state.sides.push({ id: si, name: s.name, colors: s.colors || null, ai: !!s.ai, difficulty: s.difficulty || 'veteran', exited: 0 });
+    state.sides.push({ id: si, name: s.name, colors: s.colors || null, ai: !!s.ai, difficulty: s.difficulty || 'veteran', exited: 0, ...(s.passive ? { passive: true } : {}) });
     for (const def of s.units) {
       const u = buildUnit(def.chassis, { id: id++, side: si, pilot: def.pilot });
       if (def.damage) applyCarriedDamage(u, def.damage);
@@ -38,6 +38,8 @@ export function createBattle(cfg) {
     }
   });
   deploy(state, cfg.deploy);
+  // scripted scenarios (tutorial lessons) can pin units: [{ q, r, facing, heat }, ...] by unit id
+  if (cfg.place) cfg.place.forEach((pl, i) => { if (pl && state.units[i]) Object.assign(state.units[i], pl); });
   const ev = [];
   startTurn(state, ev);
   return { state, events: ev };

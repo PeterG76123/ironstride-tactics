@@ -23,6 +23,7 @@ export class Hud {
       </div>
       <div class="roster"></div>
       <div class="log panel hidden"></div>
+      <button class="initpill hidden" data-act="initinfo"></button>
       <div class="bottom" data-drag="down">${gripHTML()}<div class="bcontent"></div></div>
     </div>`);
     app.appendChild(this.el);
@@ -57,6 +58,15 @@ export class Hud {
     const w = $('.who', this.el);
     w.textContent = who;
     w.className = 'who ' + (mine ? 'pl' : 'en');
+  }
+  // Who won initiative this turn, always visible under the top-right button
+  setInit(ini, side) {
+    const el = $('.initpill', this.el);
+    if (!ini) { el.classList.add('hidden'); return; }
+    const mine = ini.winner === side;
+    el.classList.remove('hidden');
+    el.classList.toggle('pl', mine); el.classList.toggle('en', !mine);
+    el.textContent = mine ? '⚡ Initiative: yours' : 'Initiative: enemy';
   }
   banner(text, cls = 'pl', ms = 1500) {
     const b = this.bannerEl;
