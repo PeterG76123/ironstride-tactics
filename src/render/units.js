@@ -1,0 +1,308 @@
+// Mech presentation: models (downloaded GLB or procedural fallback), team rings,
+// animation clips, and scripted movement / fall / destruction sequences.
+import * as THREE from 'three';
+import { toPixel, wrapDir } from '../engine/hex.js';
+import { assets, cloneModel } from './assets.js';
+import { buildMech } from './procmech.js';
+import { MECH_BODIES, ANIMATED } from '../manifest.js';
+import { hexWorld } from './board.js';
+
+export const TEAM_COLORS = [0x2ef6ff, 0xff3b5c];
+const facingAngle = (f) => Math.PI - (wrapDir(f) * Math.PI) / 3;
+export const mechHeight = (tons) => 1.15 + (tons / 100) * 1.0;
+
+function hexRing(radius, width) {
+  const s = new THREE.Shape(), h = new THREE.Path();
+  for (let i = 0; i <= 6; i++) {
+    const a = (Math.PI / 3) * i;
+    const fn = i === 0 ? 'moveTo' : 'lineTo';
+    s[fn](Math.cos(a) * radius, Math.sin(a) * radius);
+    h[fn](Math.cos(a) * (radius - width), Math.sin(a) * (radius - width));
+  }
+  s.holes.push(h);
+  return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
+}
+
+export class UnitView {
+  constructor(units, u, colors) {
+    this.units = units;
+    this.id = u.id;
+    this.side = u.side;
+    this.tons = u.tons;
+    this.height = mechHeight(u.tons);
+    this.root = new THREE.Group();
+    this.body = new THREE.Group(); // tilts for falls
+    this.root.add(this.body);
+    this.mixer = null;
+    this.actions = {};
+    this.current = null;
+    this.busy = false;
+    const body = MECH_BODIES[u.chassis] || {};
+    const src = assets.models[body.model];
+    const tint = new THREE.Color(colors?.primary ?? (u.side ? 0x8c2e1c : 0x283a6c));
+    if (src) {
+      this.model = cloneModel(src);
+      this.model.scale.multiplyScalar(this.height);
+      this.model.scale.x *= body.wide || 1;
+      this.model.scale.z *= body.wide || 1;
+      const tex = assets.textures[body.model];
+      this.model.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        const mats = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => {
+          const c = m.clone();
+          if (tex && ANIMATED.has(body.model)) { c.map = tex; c.color = new THREE.Color(0xffffff); }
+          c.color = c.color.clone().lerp(tint, 0.38);
+          c.emissive = new THREE.Color(TEAM_COLORS[u.side]).multiplyScalar(0.06);
+          return c;
+        });
+        o.material = mats.length === 1 ? mats[0] : mats;
+        o.frustumCulled = false;
+      });
+      const clips = src.userData.clips || [];
+      if (clips.length) {
+        this.mixer = new THREE.AnimationMixer(this.model);
+        for (const c of clips) this.actions[c.name] = this.mixer.clipAction(c);
+        this.play('Idle', 0);
+        if (this.actions.Idle) this.actions.Idle.time = Math.random() * 2;
+      }
+      this.body.add(this.model);
+      this.proc = null;
+    } else {
+      const pm = buildMech(u.chassis, { primary: tint.getHex(), secondary: 0x2a2c34, accent: TEAM_COLORS[u.side] });
+      pm.root.scale.setScalar(this.height / pm.dims.height);
+      pm.root.rotation.y = Math.PI; // procedural mechs face -z
+      this.body.add(pm.root);
+      this.proc = pm;
+      this.model = pm.root;
+    }
+    // team ring
+    this.ring = new THREE.Mesh(hexRing(0.86, 0.1).rotateY(Math.PI / 6), new THREE.MeshBasicMaterial({ color: TEAM_COLORS[u.side], transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.ring.position.y = 0.04;
+    this.ring.renderOrder = 3;
+    this.root.add(this.ring);
+    this.walkPhase = 0;
+    this.selected = false;
+    this.dead = false;
+    this.prone = false;
+  }
+  play(name, fade = 0.2, once = false) {
+    if (!this.mixer) return null;
+    const a = this.actions[name] || (name === 'Run' ? this.actions.Walk : null);
+    if (!a) return null;
+    if (this.current === a && !once) return a;
+    a.reset();
+    a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, once ? 1 : Infinity);
+    a.clampWhenFinished = once;
+    a.enabled = true;
+    a.play();
+    if (this.current && this.current !== a) this.current.crossFadeTo(a, fade, false);
+    this.current = a;
+    return a;
+  }
+  place(map, u) {
+    const w = hexWorld(map, u.q, u.r);
+    this.root.position.copy(w);
+    this.root.rotation.y = facingAngle(u.facing);
+    this.setProne(u.prone, true);
+  }
+  setProne(p, instant = false) {
+    if (this.dead) return;
+    this.prone = p;
+    const target = p ? -Math.PI / 2.2 : 0;
+    if (instant) { this.body.rotation.x = target; this.body.position.y = p ? 0.25 : 0; return Promise.resolve(); }
+    return this.units.tween(0.5, (k) => { this.body.rotation.x = target * k + this.body.rotation.x * (1 - k); this.body.position.y = (p ? 0.25 : 0) * k; });
+  }
+  update(dt, t) {
+    if (this.mixer) this.mixer.update(dt);
+    else if (this.proc) {
+      this.walkPhase += dt * (this.moving ? 9 : 0);
+      this.proc.animate(this.walkPhase, this.moving ? 1 : 0, dt);
+    }
+    const pulse = this.selected ? 0.75 + Math.sin(t * 6) * 0.25 : this.dimmed ? 0.25 : 0.6;
+    this.ring.material.opacity = this.dead ? 0.12 : pulse;
+    this.ring.scale.setScalar(this.selected ? 1 + Math.sin(t * 6) * 0.03 : 1);
+  }
+  twist(dir) {
+    const tw = dir * 0.45;
+    if (this.proc) return this.units.tween(0.3, (k) => { this.proc.torso.rotation.y = this.proc.torso.rotation.y * (1 - k) + -tw * k; });
+    return this.units.tween(0.3, (k) => { this.model.rotation.y = this.model.rotation.y * (1 - k) - tw * k; });
+  }
+  worldPoint(h = 0.6) { return this.root.position.clone().add(new THREE.Vector3(0, this.height * h * (this.prone ? 0.35 : 1), 0)); }
+  muzzle(loc) {
+    const side = loc === 'LA' || loc === 'LT' ? -1 : loc === 'RA' || loc === 'RT' ? 1 : 0;
+    const up = loc === 'HD' ? 0.92 : loc === 'LA' || loc === 'RA' ? 0.55 : loc === 'LL' || loc === 'RL' ? 0.25 : 0.72;
+    const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.root.rotation.y + (this.model.rotation.y || 0));
+    const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.root.rotation.y + (this.model.rotation.y || 0));
+    return this.root.position.clone().addScaledVector(fwd, 0.3).addScaledVector(right, side * -0.28 * this.height).add(new THREE.Vector3(0, this.height * up * (this.prone ? 0.3 : 1), 0));
+  }
+  hitPoint() { return this.worldPoint(0.25 + Math.random() * 0.55).add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.4)); }
+  destroy() {
+    this.dead = true;
+    if (this.actions.Death) {
+      const a = this.play('Death', 0.1, true);
+      a.timeScale = 1;
+    } else {
+      this.units.tween(0.8, (k) => { this.body.rotation.x = (-Math.PI / 2.1) * k; this.body.position.y = 0.2 * k; });
+    }
+    this.model.traverse((o) => {
+      if (!o.isMesh) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        m.color.multiplyScalar(0.35);
+        m.emissive?.setHex(0x110500);
+      }
+    });
+  }
+}
+
+export class Units {
+  constructor(view, board, fx) {
+    this.view = view;
+    this.board = board;
+    this.fx = fx;
+    this.group = new THREE.Group();
+    view.add(this.group);
+    this.views = new Map();
+    this.speed = 1;
+    this.t = 0;
+    this.tweens = [];
+    view.onUpdate((dt) => {
+      const d = dt * this.speed;
+      this.t += dt;
+      for (const v of this.views.values()) v.update(d, this.t);
+      for (let i = this.tweens.length - 1; i >= 0; i--) {
+        const tw = this.tweens[i];
+        tw.t += d;
+        const k = Math.min(1, tw.t / tw.dur);
+        tw.fn(tw.ease ? ease(k) : k);
+        if (k >= 1) { this.tweens.splice(i, 1); tw.res(); }
+      }
+    });
+  }
+  tween(dur, fn, easeOn = true) { return new Promise((res) => this.tweens.push({ dur: Math.max(0.001, dur), t: 0, fn, res, ease: easeOn })); }
+  clear() { for (const v of this.views.values()) this.group.remove(v.root); this.views.clear(); this.fx.smokers.clear(); }
+  build(state, colorsBySide) {
+    this.clear();
+    this.map = state.map;
+    for (const u of state.units) {
+      const v = new UnitView(this, u, colorsBySide[u.side]);
+      v.place(state.map, u);
+      if (u.exited) v.root.visible = false;
+      if (u.destroyed) v.destroy();
+      this.group.add(v.root);
+      this.views.set(u.id, v);
+    }
+  }
+  get(id) { return this.views.get(id); }
+  sync(state) {
+    for (const u of state.units) {
+      const v = this.views.get(u.id);
+      if (!v) continue;
+      if (u.exited) { v.root.visible = false; continue; }
+      if (!v.busy) {
+        const w = hexWorld(state.map, u.q, u.r);
+        v.root.position.copy(w);
+        v.root.rotation.y = facingAngle(u.facing);
+      }
+      if (u.destroyed && !v.dead) v.destroy();
+      if (!u.destroyed && v.prone !== u.prone) v.setProne(u.prone);
+      const hf = damageLevel(u);
+      this.fx.setSmoke(u.id, v.root, u.destroyed ? 2 : hf, v.height * 0.7);
+    }
+  }
+  setSelected(id) { for (const v of this.views.values()) v.selected = v.id === id; }
+  setDimmed(ids) { for (const v of this.views.values()) v.dimmed = ids.has(v.id); }
+
+  // Animate along a path of {q,r,f} steps.
+  async animateMove(id, path, mode, onStep) {
+    const v = this.views.get(id);
+    if (!v || path.length < 2) return;
+    v.busy = true;
+    const map = this.map;
+    if (mode === 'jump') {
+      const a = hexWorld(map, path[0].q, path[0].r), b = hexWorld(map, path[1].q, path[1].r);
+      const dist = Math.hypot(b.x - a.x, b.z - a.z);
+      const peak = 1.6 + dist * 0.18;
+      const toYaw = facingAngle(path[1].f), fromYaw = v.root.rotation.y;
+      v.play('Jump', 0.1, true);
+      onStep?.('jump', a);
+      const jets = setInterval(() => this.fx.puff(v.root.position.clone().add(new THREE.Vector3(0, 0.2, 0)), true, 0.5, 0.6), 50);
+      await this.tween(0.6 + dist * 0.06, (k) => {
+        v.root.position.lerpVectors(a, b, k);
+        v.root.position.y += Math.sin(k * Math.PI) * peak;
+        v.root.rotation.y = lerpAngle(fromYaw, toYaw, Math.min(1, k * 1.5));
+      });
+      clearInterval(jets);
+      onStep?.('land', b);
+      this.view.rig.shake(0.08 * (v.tons / 50));
+      v.play('Idle', 0.3);
+    } else {
+      const per = mode === 'run' ? 0.32 : 0.45;
+      for (let i = 1; i < path.length; i++) {
+        const p0 = path[i - 1], p1 = path[i];
+        if (p0.q === p1.q && p0.r === p1.r) {
+          const from = v.root.rotation.y, to = facingAngle(p1.f);
+          onStep?.('turn');
+          await this.tween(0.18, (k) => { v.root.rotation.y = lerpAngle(from, to, k); });
+        } else {
+          v.play(mode === 'run' ? 'Run' : 'Walk', 0.15);
+          v.moving = true;
+          const a = hexWorld(map, p0.q, p0.r), b = hexWorld(map, p1.q, p1.r);
+          await this.tween(per, (k) => {
+            v.root.position.lerpVectors(a, b, k);
+            if (b.y > a.y) v.root.position.y = a.y + (b.y - a.y) * Math.min(1, k * 1.6);
+          }, false);
+          onStep?.('step', b);
+        }
+      }
+      v.moving = false;
+      v.play('Idle', 0.3);
+    }
+    v.busy = false;
+  }
+  async animateFall(id, facing) {
+    const v = this.views.get(id);
+    if (!v) return;
+    const from = v.root.rotation.y, to = facingAngle(facing);
+    v.play('HitRecieve_1', 0.05, true);
+    this.tween(0.4, (k) => { v.root.rotation.y = lerpAngle(from, to, k); });
+    await v.setProne(true);
+    this.view.rig.shake(0.18);
+  }
+  flinch(id) {
+    const v = this.views.get(id);
+    if (!v || v.dead) return;
+    if (v.actions.HitRecieve_1 && !v.prone) {
+      const a = v.play('HitRecieve_1', 0.05, true);
+      setTimeout(() => { if (!v.dead && v.current === a) v.play('Idle', 0.25); }, 550 / this.speed);
+    }
+  }
+  shootPose(id) {
+    const v = this.views.get(id);
+    if (!v || v.dead || v.prone || !v.actions.Shoot) return;
+    const a = v.play('Shoot', 0.08, true);
+    setTimeout(() => { if (!v.dead && v.current === a) v.play('Idle', 0.3); }, 700 / this.speed);
+  }
+  meleePose(id, kind) {
+    const v = this.views.get(id);
+    if (!v || v.dead) return;
+    const a = v.play(kind === 'kick' ? 'Kick' : 'Punch', 0.08, true);
+    if (a) setTimeout(() => { if (!v.dead && v.current === a) v.play('Idle', 0.3); }, 800 / this.speed);
+  }
+}
+
+function damageLevel(u) {
+  const a = Object.values(u.armor).reduce((s, v) => s + v, 0), a0 = Object.values(u.armorStart).reduce((s, v) => s + v, 0);
+  const st = Object.values(u.struct).reduce((s, v) => s + v, 0), s0 = Object.values(u.structStart).reduce((s, v) => s + v, 0);
+  if (st < s0 * 0.6) return 2;
+  if (a < a0 * 0.4) return 1;
+  return 0;
+}
+function lerpAngle(a, b, k) {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return a + d * k;
+}
+const ease = (k) => (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+export { toPixel };

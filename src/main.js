@@ -1,0 +1,103 @@
+// Boot: renderer, asset loading, audio unlock, and screen routing.
+import './styles.css';
+import { View } from './render/scene.js';
+import { Board } from './render/board.js';
+import { Fx, setFxTextures } from './render/fx.js';
+import { Units } from './render/units.js';
+import { loadAssets, assets } from './render/assets.js';
+import { Hud } from './ui/hud.js';
+import { Screens } from './ui/screens.js';
+import { Battle } from './battle.js';
+import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, audioReady } from './audio.js';
+import { MANIFEST, SOUNDS, MUSIC_FILES } from './manifest.js';
+import { settings } from './settings.js';
+import { createBattle } from './engine/game.js';
+import { generateMap } from './engine/mapgen.js';
+
+const BASE = import.meta.env.BASE_URL;
+
+// Self-hosted fonts (SIL OFL)
+const fontCss = [['Orbitron', 400], ['Orbitron', 700], ['Orbitron', 900], ['Rajdhani', 500], ['Rajdhani', 600], ['Rajdhani', 700]]
+  .map(([f, w]) => `@font-face{font-family:'${f}';font-weight:${w};font-style:normal;font-display:swap;src:url('${BASE}assets/fonts/${f.toLowerCase()}-${w}.woff2') format('woff2');}`).join('');
+document.head.appendChild(Object.assign(document.createElement('style'), { textContent: fontCss }));
+
+const appEl = document.getElementById('app');
+const view = new View(document.getElementById('gl'));
+const board = new Board(view);
+const fx = new Fx(view);
+const units = new Units(view, board, fx);
+const hud = new Hud(appEl);
+const app = { view, board, fx, units, hud };
+app.battle = new Battle(app);
+app.screens = new Screens(app);
+
+let backdropOn = false;
+app.showBackdrop = (on) => {
+  if (!on) { backdropOn = false; view.rig.auto = null; return; }
+  if (backdropOn) return;
+  backdropOn = true;
+  const seed = 7 + Math.floor(Math.random() * 1000);
+  const biomes = ['temperate', 'arctic', 'desert', 'volcanic', 'city'];
+  const map = generateMap({ size: [11, 11], biome: biomes[seed % biomes.length], seed, hills: 0.7 });
+  const { state } = createBattle({
+    seed, map, objective: { type: 'destroy' },
+    sides: [
+      { name: 'A', colors: { primary: 0x283a6c }, units: [{ chassis: 'warden' }, { chassis: 'halberd' }, { chassis: 'skitter' }] },
+      { name: 'B', colors: { primary: 0x8c2e1c }, units: [{ chassis: 'juggernaut' }, { chassis: 'mantis' }, { chassis: 'vesper' }] },
+    ],
+    deploy: [[6, 5, 7], [3, 4, 2]],
+  });
+  board.build(map);
+  units.build(state, [{ primary: 0x283a6c }, { primary: 0x8c2e1c }]);
+  units.speed = 1;
+  const c = board.center;
+  view.rig.jump(c.x, c.z);
+  view.rig.distGoal = window.innerWidth < window.innerHeight ? 30 : 22;
+  view.rig.pitchGoal = 0.62;
+  view.rig.auto = { yawSpeed: 0.06 };
+};
+app.startBattle = (cfg, onEnd) => {
+  app.screens.clear();
+  app.showBackdrop(false);
+  app.battle.start(cfg, onEnd);
+};
+app.resume = (state) => {
+  app.screens.clear();
+  app.showBackdrop(false);
+  const onEnd = state.meta?.mode === 'campaign' ? (s) => app.screens.missionOver(s) : (s) => app.screens.results(s, () => app.screens.skirmishSetup());
+  app.battle.resume(state, onEnd);
+};
+app.applySettings = () => {
+  applyVolumes();
+  view.applySettings();
+  board.setGridVisible(settings.showGrid);
+  units.speed = settings.animSpeed; fx.speed = settings.animSpeed;
+};
+
+// Audio needs a user gesture before it can start
+const unlock = async () => {
+  if (audioReady()) return;
+  initAudio();
+  applyVolumes();
+  setMusicFiles(Object.fromEntries(Object.entries(MUSIC_FILES).map(([k, v]) => [k, BASE + v])));
+  playMusic(app.battle.running ? MUSIC.combat1 : MUSIC.title);
+  await loadSamples(Object.fromEntries(Object.entries(SOUNDS).map(([k, list]) => [k, list.map((u) => BASE + u)])));
+};
+window.addEventListener('pointerdown', unlock, { capture: true });
+window.addEventListener('keydown', unlock, { capture: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) app.battle.save(); });
+
+// Load assets, then show the title screen
+const bar = document.getElementById('ldbar');
+loadAssets(MANIFEST, (f) => { bar.style.width = Math.round(f * 100) + '%'; }).then(() => {
+  setFxTextures({ glow: assets.textures.glow, smoke: assets.textures.smoke });
+  // tone the bright Kenney props down to sit with the darker tile palettes
+  for (const k of ['tree', 'tree2', 'tree_dark', 'pine', 'tree_snow', 'tree_snow2', 'cactus', 'cactus2', 'tree_dead', 'log', 'rock', 'rock2', 'rock_tall']) {
+    assets.models[k]?.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.userData.toned) { m.color.multiplyScalar(0.72); m.userData.toned = true; } });
+  }
+  const ld = document.getElementById('loading');
+  ld.style.opacity = 0;
+  setTimeout(() => ld.remove(), 500);
+  app.screens.title();
+});
+window.__app = app;

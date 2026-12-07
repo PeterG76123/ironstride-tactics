@@ -29,7 +29,7 @@ export function createBattle(cfg) {
   };
   let id = 0;
   cfg.sides.forEach((s, si) => {
-    state.sides.push({ id: si, name: s.name, color: s.color, ai: !!s.ai, difficulty: s.difficulty || 'veteran', exited: 0 });
+    state.sides.push({ id: si, name: s.name, colors: s.colors || null, ai: !!s.ai, difficulty: s.difficulty || 'veteran', exited: 0 });
     for (const def of s.units) {
       const u = buildUnit(def.chassis, { id: id++, side: si, pilot: def.pilot });
       if (def.damage) applyCarriedDamage(u, def.damage);

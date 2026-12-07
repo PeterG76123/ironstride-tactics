@@ -1,0 +1,674 @@
+// Battle controller: owns the game state, routes taps/buttons into engine actions,
+// runs the AI, and plays engine events back as animation + sound.
+import * as THREE from 'three';
+import { createBattle, act, prompt, enemiesOf, PHASES } from './engine/game.js';
+import { aiDecide } from './engine/ai.js';
+import { reachable, jumpTargets, pathOf, weaponPreview, physicalOptions, tmmFor, getHex, MODE_MOD } from './engine/rules.js';
+import { key, distance, neighbor, dirToward, DIRS } from './engine/hex.js';
+import { walkMP, runMP, jumpMP, isOperational, dissipation, LOC_NAMES } from './engine/unit.js';
+import { prob2d6 } from './engine/rng.js';
+import { WEAPONS } from './data/weapons.js';
+import { TERRAIN } from './data/terrain.js';
+import { hexWorld } from './render/board.js';
+import { play, playMusic, MUSIC } from './audio.js';
+import { settings } from './settings.js';
+import { esc } from './ui/hud.js';
+
+const SAVE_KEY = 'ironstride-tactics-battle';
+const C = { walk: 0x2ef6ff, run: 0xffb42e, jump: 0xff3df2, target: 0xff3b5c, self: 0xffffff };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms / settings.animSpeed));
+
+export class Battle {
+  constructor(app) {
+    this.app = app; // { view, board, units, fx, hud, screens }
+    this.state = null;
+    this.busy = false;
+    this.ui = null;
+    const hud = app.hud;
+    hud.on('menu', () => app.screens.pause());
+    hud.on('log', () => hud.toggleLog());
+    hud.on('pick', (id) => this.tapUnit(+id));
+    hud.on('mode', (m) => this.setMode(m));
+    hud.on('confirm', () => this.confirm());
+    hud.on('still', () => this.doAction({ type: 'move', unit: this.ui.unit, mode: 'still' }));
+    hud.on('stand', () => this.doAction({ type: 'stand', unit: this.ui.unit }));
+    hud.on('weapon', (i) => this.toggleWeapon(+i));
+    hud.on('twist', (d) => this.setTwist(+d));
+    hud.on('fire', () => this.fire());
+    hud.on('hold', () => this.doAction({ type: 'attack', unit: this.ui.unit, target: null, weapons: [], twist: 0 }));
+    hud.on('phys', (k) => this.togglePhys(k));
+    hud.on('physgo', () => this.physGo());
+    hud.on('physskip', () => this.doAction({ type: 'physical', unit: this.ui.unit, target: null, kinds: [] }));
+    hud.on('next', () => this.cycleUnit());
+    hud.on('all', () => this.selectAllWeapons());
+    hud.on('center', () => this.centerOnSelected());
+    hud.on('auto', () => this.autoAct());
+    app.view.rig.onTap = (x, y) => this.onTap(x, y);
+    this.unhookTags = null;
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+  start(cfg, onEnd) {
+    const { state, events } = createBattle(cfg);
+    this.begin(state, events, onEnd);
+  }
+  resume(state, onEnd) { this.begin(state, [], onEnd); }
+  begin(state, events, onEnd) {
+    this.state = state;
+    this.onEnd = onEnd;
+    this.playerSide = 0;
+    const { board, units, view, hud } = this.app;
+    board.build(state.map);
+    board.setGridVisible(settings.showGrid);
+    units.build(state, state.sides.map((s) => s.colors || null));
+    units.speed = settings.animSpeed;
+    this.app.fx.speed = settings.animSpeed;
+    const mine = state.units.filter((u) => u.side === 0 && !u.destroyed);
+    const c = mine.length ? hexWorld(state.map, mine[0].q, mine[0].r) : board.center;
+    view.rig.auto = null;
+    view.rig.jump(c.x, c.z - 3);
+    view.rig.distGoal = window.innerWidth < window.innerHeight ? 15 : 20; view.rig.pitchGoal = 0.95; view.rig.yawGoal = 0;
+    hud.show(true);
+    hud.fillLog(state.log);
+    this.unhookTags?.();
+    this.unhookTags = view.onUpdate(() => { if (this.state) hud.updateTags(this.state, view, units, this.playerSide); });
+    playMusic([MUSIC.combat1, MUSIC.combat2, MUSIC.combat3][state.seed % 3]);
+    this.ui = null;
+    this.running = true;
+    this.playEvents(events).then(() => this.next());
+  }
+  stop() {
+    this.running = false;
+    this.unhookTags?.();
+    this.app.hud.show(false);
+    this.app.board.clearPath(); this.app.board.clearMarks?.(); this.app.board.setHighlights([]);
+  }
+  save() {
+    if (!this.state || !this.running) return;
+    if (this.state.phase === 'over') { localStorage.removeItem(SAVE_KEY); return; }
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.state)); } catch { /* quota */ }
+  }
+  static loadSave() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch { return null; } }
+  static clearSave() { localStorage.removeItem(SAVE_KEY); }
+
+  // ---------------------------------------------------------------- main loop
+  async next() {
+    if (!this.running) return;
+    const st = this.state;
+    this.save();
+    const p = prompt(st);
+    this.refreshTop(p);
+    if (!p) {
+      if (st.phase === 'over') this.finish();
+      return;
+    }
+    if (st.sides[p.side].ai) {
+      this.setUI(null);
+      this.app.hud.setBottom(`<div class="hint panel" style="padding:10px">${esc(st.sides[p.side].name)} is ${p.phase === 'movement' ? 'moving' : p.phase === 'weapons' ? 'targeting' : 'deciding'}…</div>`);
+      await wait(settings.aiSpeed > 1 ? 120 : 350);
+      if (!this.running) return;
+      const a = aiDecide(st);
+      if (!a) { console.warn('AI had no action', p); return; }
+      const res = act(st, a);
+      if (!res.ok) { console.warn('AI action rejected', res.error, a); return; }
+      await this.playEvents(res.events);
+      return this.next();
+    }
+    // player's turn
+    const keep = this.ui && p.units.includes(this.ui.unit) && this.ui.phase === p.phase;
+    const uid = keep ? this.ui.unit : this.pickDefault(p);
+    this.select(uid, p);
+  }
+  pickDefault(p) {
+    // closest-to-enemy first in weapons, slowest first in movement
+    const units = p.units.map((id) => this.state.units[id]);
+    if (p.phase === 'movement') units.sort((a, b) => walkMP(a) - walkMP(b));
+    return units[0].id;
+  }
+  refreshTop(p) {
+    const st = this.state;
+    const side = p ? p.side : 0;
+    const mine = side === this.playerSide;
+    this.app.hud.setTop(st.turn, st.phase === 'over' ? 'end' : st.phase, p ? (mine ? 'Your move' : st.sides[side].name) : '', mine);
+    const actable = new Set(p && mine ? p.units : []);
+    this.app.hud.roster(st, this.playerSide, this.ui?.unit, actable);
+  }
+  async doAction(a) {
+    if (this.busy) return;
+    this.busy = true;
+    const res = act(this.state, a);
+    if (!res.ok) { play('error'); this.app.hud.banner(res.error, 'en', 1200); this.busy = false; return; }
+    play('confirm');
+    this.setUI(null);
+    this.app.board.clearPath(); this.app.board.clearMarks(); this.app.board.setHighlights([]);
+    await this.playEvents(res.events);
+    this.busy = false;
+    this.next();
+  }
+  autoAct() {
+    const a = aiDecide(this.state);
+    if (a) this.doAction(a);
+  }
+  finish() {
+    this.running = false;
+    Battle.clearSave();
+    setTimeout(() => this.onEnd?.(this.state), 900);
+  }
+
+  // ---------------------------------------------------------------- selection & UI modes
+  setUI(ui) { this.ui = ui; }
+  select(id, p = prompt(this.state)) {
+    const st = this.state;
+    const u = st.units[id];
+    this.app.units.setSelected(id);
+    if (!p || !p.units.includes(id) || st.sides[p.side].ai) { this.inspect(id); return; }
+    play('select');
+    this.ui = { unit: id, phase: p.phase, mode: null, dest: null, target: null, weapons: new Set(), twist: 0, phys: new Set() };
+    if (settings.autoCamera) this.focus(u);
+    if (p.phase === 'movement') {
+      const m = u.prone ? null : u.turn.stood ? 'walk' : 'walk';
+      this.setMode(m);
+    } else if (p.phase === 'weapons') {
+      const enemies = enemiesOf(st, u).map((e) => ({ e, best: this.bestShot(u, e) })).filter((x) => x.best.count > 0).sort((a, b) => b.best.ev - a.best.ev);
+      if (enemies.length) this.setTarget(enemies[0].e.id, enemies[0].best.twist);
+      else this.renderWeapons();
+    } else if (p.phase === 'physical') {
+      const t = enemiesOf(st, u).find((e) => physicalOptions(st, u, e).some((o) => o.ok));
+      this.ui.target = t ? t.id : null;
+      this.renderPhysical();
+    }
+    this.refreshTop(p);
+  }
+  tapUnit(id) {
+    const p = prompt(this.state);
+    const u = this.state.units[id];
+    if (this.ui && p && this.ui.phase === 'weapons' && u.side !== this.playerSide && !u.destroyed) return this.setTarget(id);
+    if (this.ui && p && this.ui.phase === 'physical' && u.side !== this.playerSide) { this.ui.target = id; this.ui.phys.clear(); return this.renderPhysical(); }
+    if (p && p.units.includes(id) && !this.state.sides[p.side].ai) return this.select(id, p);
+    this.inspect(id);
+  }
+  cycleUnit() {
+    const p = prompt(this.state);
+    if (!p || !this.ui || p.locked) return;
+    const i = p.units.indexOf(this.ui.unit);
+    this.select(p.units[(i + 1) % p.units.length], p);
+  }
+  inspect(id) {
+    const u = this.state.units[id];
+    const back = this.ui ? `<button class="btn small" data-act="pick" data-arg="${this.ui.unit}">Back</button>` : '';
+    const w = `<div class="wlist">${u.weapons.map((w) => `<div class="wrow ${w.hit ? 'off' : ''}"><span class="ck"></span><span>${esc(WEAPONS[w.id].short)} <span class="loc">${w.loc}</span></span><span class="loc">${WEAPONS[w.id].dmg}${WEAPONS[w.id].count ? '×' + WEAPONS[w.id].count : ''}</span><span class="loc">${WEAPONS[w.id].s}/${WEAPONS[w.id].m}/${WEAPONS[w.id].l}</span><span class="pct">${w.hit ? 'X' : ''}</span></div>`).join('')}</div>`;
+    this.app.hud.setBottom(this.app.hud.unitCard(u, w + `<div class="actbar" style="margin-top:6px">${back}<button class="btn small" data-act="center">Center</button></div>`));
+    this.focus(u);
+  }
+  focus(u) {
+    const w = hexWorld(this.state.map, u.q, u.r);
+    const portrait = window.innerWidth < window.innerHeight;
+    this.app.view.rig.focus(w.x, w.z + (portrait ? 2.2 : 0.5));
+  }
+  centerOnSelected() { if (this.ui) this.focus(this.state.units[this.ui.unit]); }
+
+  // ---------------------------------------------------------------- movement
+  setMode(mode) {
+    if (!this.ui) return;
+    const u = this.state.units[this.ui.unit];
+    this.ui.mode = mode;
+    this.ui.dest = null;
+    play('toggle');
+    if (mode === 'jump') this.ui.reach = { jump: jumpTargets(this.state, u) };
+    else if (mode) this.ui.reach = reachable(this.state, u, mode);
+    else this.ui.reach = null;
+    this.drawMoveHighlights();
+    this.renderMove();
+  }
+  drawMoveHighlights() {
+    const b = this.app.board;
+    const u = this.state.units[this.ui.unit];
+    const list = [{ q: u.q, r: u.r, color: 0x6d7cff }];
+    if (this.ui.mode === 'jump') for (const t of this.ui.reach.jump.values()) list.push({ q: t.q, r: t.r, color: C.jump });
+    else if (this.ui.reach) for (const [k, nodes] of this.ui.reach.dests) { const n = nodes[0]; if (n.q === u.q && n.r === u.r) continue; list.push({ q: n.q, r: n.r, color: C[this.ui.mode] }); void k; }
+    if (this.ui.dest) list.push({ q: this.ui.dest.q, r: this.ui.dest.r, color: 0xc8fbff });
+    b.setHighlights(list);
+  }
+  destFacings(q, r) {
+    if (this.ui.mode === 'jump') return [0, 1, 2, 3, 4, 5];
+    const nodes = this.ui.reach.dests.get(key(q, r)) || [];
+    return [...new Set(nodes.map((n) => n.f))];
+  }
+  chooseDest(q, r) {
+    const u = this.state.units[this.ui.unit];
+    const fs = this.destFacings(q, r);
+    if (!fs.length) return false;
+    // default facing: toward nearest enemy if possible, else cheapest
+    const en = enemiesOf(this.state, u).sort((a, b) => distance({ q, r }, a) - distance({ q, r }, b))[0];
+    let f = fs[0];
+    if (en) {
+      const want = dirToward({ q, r }, en);
+      f = fs.slice().sort((a, b) => dirDelta(a, want) - dirDelta(b, want))[0];
+    } else if (this.ui.mode !== 'jump') {
+      const nodes = this.ui.reach.dests.get(key(q, r));
+      f = nodes.slice().sort((a, b) => a.cost - b.cost)[0].f;
+    }
+    this.ui.dest = { q, r, f };
+    play('select');
+    this.showDest();
+    return true;
+  }
+  showDest() {
+    const d = this.ui.dest;
+    const u = this.state.units[this.ui.unit];
+    let path;
+    if (this.ui.mode === 'jump') path = [{ q: u.q, r: u.r, f: u.facing }, { q: d.q, r: d.r, f: d.f }];
+    else path = pathOf(this.ui.reach.states.get(`${d.q},${d.r},${d.f}`));
+    this.app.board.showPath(path, C[this.ui.mode], this.destFacings(d.q, d.r), d.f);
+    this.drawMoveHighlights();
+    this.renderMove();
+  }
+  renderMove() {
+    const st = this.state;
+    const u = st.units[this.ui.unit];
+    const hud = this.app.hud;
+    const ws = walkMP(u), rs = runMP(u), js = jumpMP(u);
+    let info = '';
+    if (this.ui.dest) {
+      const d = this.ui.dest;
+      let hexes = 0, cost = 0;
+      if (this.ui.mode === 'jump') { hexes = distance(u, d); cost = hexes; }
+      else { const n = this.ui.reach.states.get(`${d.q},${d.r},${d.f}`); hexes = n.hexes; cost = n.cost; }
+      const tmm = tmmFor(hexes, this.ui.mode === 'jump');
+      const hx = getHex(st.map, d.q, d.r);
+      const heat = this.ui.mode === 'walk' ? 1 : this.ui.mode === 'run' ? 2 : Math.max(3, hexes);
+      info = `<div class="stats"><span><span class="k">COST</span> ${cost} MP</span><span><span class="k">DEFENSE</span> +${tmm}${TERRAIN[hx.t].woods ? ' +' + TERRAIN[hx.t].woods + ' woods' : ''}</span><span><span class="k">YOUR AIM</span> +${MODE_MOD[this.ui.mode]}</span><span><span class="k">HEAT</span> +${heat}${TERRAIN[hx.t].enterHeat ? ' (+magma)' : ''}</span><span class="k">${esc(TERRAIN[hx.t].name)}${hx.e ? ' · level ' + hx.e : ''}</span></div>
+        <div class="hint" style="margin-top:4px">Tap a neighbouring hex to change facing.</div>`;
+    } else if (u.prone) info = `<div class="hint" style="margin-top:6px">Your mech is down. Stand up (piloting roll) or stay prone.</div>`;
+    else info = `<div class="hint" style="margin-top:6px">Pick a mode, then tap a highlighted hex.</div>`;
+    const modeBtn = (m, label, mp) => `<button class="btn small ${this.ui.mode === m ? 'on' : ''}" data-act="mode" data-arg="${m}" ${mp > 0 && !u.prone ? '' : 'disabled'}>${label} ${mp}</button>`;
+    const p = prompt(st);
+    const extra = `${info}
+      <div class="actbar" style="margin-top:8px">
+        ${modeBtn('walk', 'Walk', ws - u.turn.mpUsed)}${modeBtn('run', 'Run', rs - u.turn.mpUsed)}${js && !u.turn.stood ? modeBtn('jump', 'Jump', js) : ''}
+      </div>
+      <div class="actbar" style="margin-top:8px">
+        ${u.prone && !u.turn.stood ? `<button class="btn small amber" data-act="stand" ${walkMP(u) >= 2 ? '' : 'disabled'}>Stand up</button>` : ''}
+        <button class="btn small" data-act="still">${u.turn.stood ? 'Stop here' : u.prone ? 'Stay down' : 'Hold position'}</button>
+        ${p && p.units.length > 1 && !p.locked ? '<button class="btn small" data-act="next">Next ▸</button>' : ''}
+        <button class="btn small primary" data-act="confirm" ${this.ui.dest ? '' : 'disabled'}>Move ✓</button>
+      </div>`;
+    hud.setBottom(hud.unitCard(u, extra));
+  }
+  confirm() {
+    if (!this.ui?.dest) return;
+    const d = this.ui.dest;
+    this.doAction({ type: 'move', unit: this.ui.unit, mode: this.ui.mode, q: d.q, r: d.r, facing: d.f });
+  }
+
+  // ---------------------------------------------------------------- weapons
+  bestShot(u, e) {
+    let best = { ev: 0, count: 0, twist: 0 };
+    for (const tw of [0, -1, 1]) {
+      const pv = weaponPreview(this.state, u, e, tw);
+      const ok = pv.results.filter((r) => r.ok);
+      const ev = ok.reduce((s, r) => s + prob2d6(r.need) * WEAPONS[u.weapons[r.i].id].dmg * (WEAPONS[u.weapons[r.i].id].count || 1), 0);
+      if (ev > best.ev + 0.01) best = { ev, count: ok.length, twist: tw };
+    }
+    return best;
+  }
+  setTarget(id, twist) {
+    const u = this.state.units[this.ui.unit];
+    const t = this.state.units[id];
+    if (!t || t.side === u.side || t.destroyed) return;
+    this.ui.target = id;
+    if (twist !== undefined) this.ui.twist = twist;
+    else this.ui.twist = this.bestShot(u, t).twist;
+    this.autoSelectWeapons();
+    play('lockOn');
+    this.renderWeapons();
+  }
+  autoSelectWeapons() {
+    const u = this.state.units[this.ui.unit];
+    const t = this.state.units[this.ui.target];
+    const pv = weaponPreview(this.state, u, t, this.ui.twist);
+    this.ui.preview = pv;
+    // pick weapons with a real chance, keeping projected heat in check
+    const budget = dissipation(u) + 4 - u.heat - Math.max(0, u.heatBuild);
+    const ok = pv.results.filter((r) => r.ok && prob2d6(r.need) >= 0.08).sort((a, b) => prob2d6(b.need) * WEAPONS[b.id].dmg - prob2d6(a.need) * WEAPONS[a.id].dmg);
+    let heat = 0;
+    this.ui.weapons = new Set();
+    for (const r of ok) {
+      const h = WEAPONS[r.id].heat;
+      if (h === 0 || heat + h <= Math.max(budget, 0) || this.ui.weapons.size === 0) { this.ui.weapons.add(r.i); heat += h; }
+    }
+  }
+  setTwist(d) {
+    if (!this.ui) return;
+    this.ui.twist = Math.max(-1, Math.min(1, this.ui.twist + d));
+    play('servo');
+    if (this.ui.target !== null) {
+      this.ui.preview = weaponPreview(this.state, this.state.units[this.ui.unit], this.state.units[this.ui.target], this.ui.twist);
+      for (const i of [...this.ui.weapons]) if (!this.ui.preview.results[i].ok) this.ui.weapons.delete(i);
+    }
+    this.renderWeapons();
+  }
+  toggleWeapon(i) {
+    if (!this.ui?.preview) return;
+    const r = this.ui.preview.results[i];
+    if (!r?.ok) return;
+    if (this.ui.weapons.has(i)) this.ui.weapons.delete(i); else this.ui.weapons.add(i);
+    play('tick');
+    this.renderWeapons();
+  }
+  selectAllWeapons() {
+    if (!this.ui?.preview) return;
+    const all = this.ui.preview.results.filter((r) => r.ok).map((r) => r.i);
+    const allOn = all.every((i) => this.ui.weapons.has(i));
+    this.ui.weapons = new Set(allOn ? [] : all);
+    this.renderWeapons();
+  }
+  renderWeapons() {
+    const st = this.state;
+    const u = st.units[this.ui.unit];
+    const t = this.ui.target !== null ? st.units[this.ui.target] : null;
+    const b = this.app.board;
+    b.clearMarks(); b.clearPath();
+    const hl = [{ q: u.q, r: u.r, color: C.self }];
+    for (const e of enemiesOf(st, u)) {
+      const best = this.bestShot(u, e);
+      hl.push({ q: e.q, r: e.r, color: best.count ? C.target : 0x444455 });
+    }
+    b.setHighlights(hl);
+    let extra;
+    if (t) {
+      b.showTargetLine(u, t, C.target);
+      b.markHex(t.q, t.r, 0xff3b5c, 1.2);
+      const pv = this.ui.preview || weaponPreview(st, u, t, this.ui.twist);
+      this.ui.preview = pv;
+      let heat = 0, ev = 0;
+      for (const i of this.ui.weapons) { const d = WEAPONS[u.weapons[i].id]; heat += d.heat; ev += prob2d6(pv.results[i].need) * d.dmg * (d.count ? d.count * 0.62 : 1); }
+      const proj = Math.max(0, u.heat + Math.max(0, u.heatBuild) + heat - dissipation(u));
+      const warn = proj >= 14 ? `<span style="color:var(--red)">SHUTDOWN RISK</span>` : proj >= 8 ? `<span style="color:var(--amber)">aim penalty</span>` : '';
+      extra = `<div class="row between" style="margin-top:6px"><span class="label">Target</span><b class="neon-m">${esc(t.name.toUpperCase())}</b><span class="mono">range ${pv.dist}</span>${!pv.los.ok ? '<span style="color:var(--red)">NO LOS</span>' : ''}</div>
+        ${this.app.hud.weaponList(u, pv, this.ui.weapons)}
+        <div class="stats"><span><span class="k">HEAT AFTER</span> ${proj} ${warn}</span><span><span class="k">EXP DMG</span> ${ev.toFixed(1)}</span></div>
+        <div class="actbar" style="margin-top:8px">
+          <button class="btn small" data-act="twist" data-arg="-1" ${this.ui.twist <= -1 ? 'disabled' : ''}>⟲ Twist</button>
+          <button class="btn small" data-act="twist" data-arg="1" ${this.ui.twist >= 1 ? 'disabled' : ''}>Twist ⟳</button>
+          <button class="btn small" data-act="all">All</button>
+        </div>
+        <div class="actbar" style="margin-top:8px">
+          <button class="btn small" data-act="hold">Hold fire</button>
+          ${this.navButtons()}
+          <button class="btn small danger" data-act="fire" ${this.ui.weapons.size ? '' : 'disabled'}>Fire ✦</button>
+        </div>`;
+    } else {
+      extra = `<div class="hint" style="margin-top:8px">No target selected. Tap an enemy mech (red hexes are in your sights).</div>
+        <div class="actbar" style="margin-top:8px">
+          <button class="btn small" data-act="twist" data-arg="-1">⟲ Twist</button><button class="btn small" data-act="twist" data-arg="1">Twist ⟳</button>
+          ${this.navButtons()}<button class="btn small" data-act="hold">Hold fire</button>
+        </div>`;
+    }
+    this.app.hud.setBottom(this.app.hud.unitCard(u, extra));
+    this.app.units.get(u.id)?.twist(this.ui.twist);
+  }
+  navButtons() {
+    const p = prompt(this.state);
+    return p && p.units.length > 1 ? '<button class="btn small" data-act="next">Next ▸</button>' : '';
+  }
+  fire() {
+    if (!this.ui || this.ui.target === null || !this.ui.weapons.size) return;
+    this.doAction({ type: 'attack', unit: this.ui.unit, target: this.ui.target, weapons: [...this.ui.weapons], twist: this.ui.twist });
+  }
+
+  // ---------------------------------------------------------------- physical
+  togglePhys(k) {
+    if (this.ui.phys.has(k)) this.ui.phys.delete(k);
+    else {
+      if (k === 'kick') this.ui.phys.clear();
+      else this.ui.phys.delete('kick');
+      this.ui.phys.add(k);
+    }
+    play('tick');
+    this.renderPhysical();
+  }
+  renderPhysical() {
+    const st = this.state;
+    const u = st.units[this.ui.unit];
+    const b = this.app.board;
+    b.clearMarks();
+    const targets = enemiesOf(st, u).filter((e) => physicalOptions(st, u, e).some((o) => o.ok));
+    b.setHighlights([{ q: u.q, r: u.r, color: C.self }, ...targets.map((e) => ({ q: e.q, r: e.r, color: e.id === this.ui.target ? 0xffffff : C.target }))]);
+    const t = this.ui.target !== null ? st.units[this.ui.target] : null;
+    let rows = '';
+    if (t) {
+      b.markHex(t.q, t.r);
+      const opts = physicalOptions(st, u, t);
+      rows = opts.map((o) => {
+        const p = Math.round(prob2d6(o.need) * 100);
+        const on = this.ui.phys.has(o.kind);
+        return `<div class="wrow ${on ? 'on' : ''} ${o.ok ? '' : 'off'}" data-act="phys" data-arg="${o.kind}"><span class="ck">${on ? '✓' : ''}</span><span>${esc(o.name)}</span><span class="loc">${o.dmg}dmg</span><span class="loc">${o.need}+</span><span class="pct ${p >= 58 ? 'hi' : p >= 28 ? 'md' : 'lo'}">${p}%</span>${o.kind === 'kick' ? '<span class="why">Hit: target must make a piloting roll. Miss: you must.</span>' : ''}</div>`;
+      }).join('');
+    }
+    const extra = `<div class="row between" style="margin-top:6px"><span class="label">Melee</span><b class="neon-m">${t ? esc(t.name.toUpperCase()) : 'No target'}</b></div>
+      <div class="wlist">${rows}</div>
+      <div class="actbar" style="margin-top:8px"><button class="btn small" data-act="physskip">Skip</button>${this.navButtons()}<button class="btn small danger" data-act="physgo" ${this.ui.phys.size ? '' : 'disabled'}>Strike ✊</button></div>`;
+    this.app.hud.setBottom(this.app.hud.unitCard(u, extra));
+  }
+  physGo() {
+    if (!this.ui.phys.size) return;
+    this.doAction({ type: 'physical', unit: this.ui.unit, target: this.ui.target, kinds: [...this.ui.phys] });
+  }
+
+  // ---------------------------------------------------------------- taps on the board
+  onTap(x, y) {
+    if (!this.state || this.busy) return;
+    const hx = this.app.board.pick(x, y);
+    if (!hx) return;
+    const st = this.state;
+    const occupant = st.units.find((u) => !u.exited && u.q === hx.q && u.r === hx.r && !u.destroyed) || st.units.find((u) => !u.exited && u.q === hx.q && u.r === hx.r);
+    const p = prompt(st);
+    const myTurn = p && !st.sides[p.side].ai && this.ui;
+    if (myTurn && this.ui.phase === 'movement' && this.ui.mode) {
+      const d = this.ui.dest;
+      // tap neighbour of chosen destination -> face it
+      if (d && distance(d, hx) === 1) {
+        const f = dirToward(d, hx);
+        if (this.destFacings(d.q, d.r).includes(f) && !(occupant && occupant.side === this.playerSide && this.isReachable(hx) === false)) {
+          if (!this.isReachable(hx) || f !== d.f) { this.ui.dest.f = f; play('servo'); this.showDest(); return; }
+        }
+      }
+      if (d && d.q === hx.q && d.r === hx.r) { this.confirm(); return; }
+      if (!occupant || occupant.id === this.ui.unit) {
+        if (this.isReachable(hx)) { this.chooseDest(hx.q, hx.r); return; }
+      }
+    }
+    if (occupant) { this.tapUnit(occupant.id); return; }
+    this.app.hud.floater(this.app.view, hexWorld(st.map, hx.q, hx.r), terrainLabel(st, hx), 'miss');
+  }
+  isReachable(hx) {
+    if (!this.ui?.reach) return false;
+    const u = this.state.units[this.ui.unit];
+    if (hx.q === u.q && hx.r === u.r && this.ui.mode !== 'jump') return (this.ui.reach.dests.get(key(hx.q, hx.r)) || []).some((n) => n.f !== u.facing);
+    if (this.ui.mode === 'jump') return this.ui.reach.jump.has(key(hx.q, hx.r));
+    return this.ui.reach.dests.has(key(hx.q, hx.r));
+  }
+
+  // ---------------------------------------------------------------- event playback
+  async playEvents(events) {
+    const { units, fx, hud, view } = this.app;
+    const st = this.state;
+    const speed = settings.animSpeed;
+    units.speed = speed; fx.speed = speed;
+    const V = (id) => units.get(id);
+    for (const e of events) {
+      if (!this.running) return;
+      switch (e.t) {
+        case 'log': hud.addLog(e); break;
+        case 'turn': hud.banner(`TURN ${e.turn}`, 'pl', 1200); play('phase'); await wait(500); break;
+        case 'initiative': {
+          const w = e.winner === this.playerSide;
+          hud.showDice(e.rolls[this.playerSide], e.rolls[1 - this.playerSide].total + 1, 'Initiative', w);
+          await wait(700);
+          hud.banner(w ? 'INITIATIVE WON' : 'INITIATIVE LOST', w ? 'pl' : 'en', 1100);
+          await wait(600);
+          break;
+        }
+        case 'phase':
+          if (e.phase !== 'movement') { hud.banner(PHASES[e.phase], 'pl', 1000); play('phase'); await wait(e.phase === 'heat' ? 300 : 450); }
+          hud.setTop(st.turn, e.phase, '', true);
+          break;
+        case 'move': {
+          const u = st.units[e.unit];
+          if (e.mode === 'still') break;
+          if (settings.autoCamera && u.side !== this.playerSide) { const w = hexWorld(st.map, e.path[0].q, e.path[0].r); view.rig.focus(w.x, w.z + 1.5); }
+          let steps = 0;
+          await units.animateMove(e.unit, e.path, e.mode, (kind, pos) => {
+            if (kind === 'step') { play(u.tons >= 70 ? 'stepHeavy' : 'step', { vol: 0.5 + u.tons / 200, rate: 1.2 - u.tons / 250 }); if (settings.autoCamera && u.side !== this.playerSide && ++steps % 2 === 0) view.rig.focus(pos.x, pos.z + 1.5); }
+            else if (kind === 'turn') play('servo', { vol: 0.4 });
+            else if (kind === 'jump') play('jumpStart');
+            else if (kind === 'land') play('stepHeavy', { vol: 1 });
+          });
+          break;
+        }
+        case 'stand': V(e.unit)?.setProne(false); play('servo'); await wait(400); break;
+        case 'exit': {
+          const v = V(e.unit);
+          fx.explosion(v.worldPoint(0.3), 0.4);
+          v.root.visible = false;
+          break;
+        }
+        case 'declare': {
+          const u = st.units[e.unit];
+          if (u.side !== this.playerSide) {
+            const t = st.units[e.target];
+            this.app.board.clearMarks();
+            this.app.board.showTargetLine(u, t, 0xff3b5c);
+            V(e.unit)?.twist(e.twist);
+            await wait(350);
+            this.app.board.clearMarks();
+          }
+          break;
+        }
+        case 'hold': break;
+        case 'resolveStart': hud.banner(e.kind === 'weapons' ? 'WEAPONS FREE' : 'MELEE', 'en', 900); await wait(500); break;
+        case 'volley': {
+          const a = st.units[e.unit], t = st.units[e.target];
+          const pa = hexWorld(st.map, a.q, a.r), pt = hexWorld(st.map, t.q, t.r);
+          view.rig.focus((pa.x + pt.x) / 2, (pa.z + pt.z) / 2 + 1.5);
+          V(e.unit)?.twist(e.twist);
+          units.shootPose(e.unit);
+          await wait(250);
+          break;
+        }
+        case 'shot': await this.animShot(e); break;
+        case 'dmg': {
+          const v = V(e.unit);
+          if (!v) break;
+          const p = v.hitPoint();
+          fx.sparks(p, e.struct ? 0xff7a3c : 0xffd27a, e.struct ? 14 : 8);
+          if (e.struct) fx.puff(p, true, 0.6, 0.8);
+          hud.floater(view, p, `-${e.armor + e.struct} ${e.loc}${e.rear ? '(R)' : ''}`, 'dmg');
+          units.flinch(e.unit);
+          play('hitArmor', { vol: 0.5 });
+          await wait(90);
+          break;
+        }
+        case 'cover': hud.floater(view, V(e.unit).worldPoint(0.2), 'COVER', 'miss'); break;
+        case 'pd': { const v = V(e.unit); fx.sparks(v.worldPoint(0.9), 0xffff60, 16); hud.floater(view, v.worldPoint(1), 'POINT DEFENSE', 'heat'); play('mg'); break; }
+        case 'crit': hud.floater(view, V(e.unit).worldPoint(0.8), `CRIT ${e.item}`, 'crit'); play('crit'); await wait(250); break;
+        case 'locDestroyed': { const v = V(e.unit); fx.explosion(v.worldPoint(0.6), 0.5); play('expS'); hud.floater(view, v.worldPoint(0.9), `${LOC_NAMES[e.loc]} DESTROYED`, 'crit'); view.rig.shake(0.1); await wait(300); break; }
+        case 'explosion': { const v = V(e.unit); fx.explosion(v.worldPoint(0.5), 1.2); play('ammoBoom'); view.rig.shake(0.35); await wait(500); break; }
+        case 'destroyed': {
+          const v = V(e.unit);
+          fx.explosion(v.worldPoint(0.5), 1.6);
+          setTimeout(() => fx.explosion(v.worldPoint(0.7), 1), 250 / speed);
+          play('expL');
+          view.rig.shake(0.45);
+          v.destroy();
+          hud.banner(`${st.units[e.unit].name.toUpperCase()} DESTROYED`, st.units[e.unit].side === this.playerSide ? 'en' : 'pl', 1400);
+          await wait(1100);
+          break;
+        }
+        case 'pilot': hud.floater(view, V(e.unit).worldPoint(1.1), `PILOT HIT ${e.hits}/6`, 'crit'); play('alarm'); await wait(200); break;
+        case 'unconscious': hud.floater(view, V(e.unit).worldPoint(1.2), 'PILOT UNCONSCIOUS', 'crit'); break;
+        case 'conscious': hud.floater(view, V(e.unit).worldPoint(1.2), 'PILOT AWAKE', 'heat'); break;
+        case 'psr': hud.showDice(e.roll, e.need, `Piloting (${e.reason})`, e.ok); await wait(650); break;
+        case 'fall': await units.animateFall(e.unit, e.facing); play('fall'); await wait(300); break;
+        case 'heat': {
+          const u = st.units[e.unit];
+          if (e.to >= 8 || e.to - e.from >= 6) hud.floater(view, V(e.unit).worldPoint(1.15), `HEAT ${e.to}`, 'heat');
+          void u;
+          break;
+        }
+        case 'heatroll': hud.showDice(e.roll, e.need, 'Shutdown avoid', e.ok); await wait(600); break;
+        case 'shutdown': hud.floater(view, V(e.unit).worldPoint(1.1), 'SHUTDOWN', 'crit'); play('shutdown'); await wait(400); break;
+        case 'startup': hud.floater(view, V(e.unit).worldPoint(1.1), 'RESTART', 'heat'); play('startup'); break;
+        case 'declarePhys': break;
+        case 'phys': {
+          units.meleePose(e.unit, e.kind);
+          await wait(350);
+          hud.showDice(e.roll, e.need, e.kind === 'kick' ? 'Kick' : 'Punch', e.hit);
+          if (e.hit) { play('hit'); fx.sparks(V(e.target).worldPoint(e.kind === 'kick' ? 0.2 : 0.7), 0xffffff, 18); view.rig.shake(0.15); }
+          else hud.floater(view, V(e.target).worldPoint(0.9), 'MISS', 'miss');
+          await wait(400);
+          break;
+        }
+        case 'endTurn': break;
+        case 'gameOver': {
+          const win = e.winner === this.playerSide;
+          playMusic(win ? MUSIC.victory : MUSIC.defeat);
+          hud.banner(win ? 'VICTORY' : e.winner === -1 ? 'DRAW' : 'DEFEAT', win ? 'pl' : 'en', 2500);
+          await wait(1500);
+          break;
+        }
+        default: break;
+      }
+    }
+    units.sync(st);
+    this.refreshTop(prompt(st));
+  }
+
+  async animShot(e) {
+    const { units, fx, hud, view } = this.app;
+    const st = this.state;
+    const a = units.get(e.unit), t = units.get(e.target);
+    const u = st.units[e.unit];
+    const w = u.weapons[e.w];
+    const def = WEAPONS[e.wid];
+    const from = a.muzzle(w.loc);
+    let to = t.hitPoint();
+    if (!e.hit) to = to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2.5, (Math.random() - 0.2) * 1.2, (Math.random() - 0.5) * 2.5));
+    play(def.snd, { vol: 0.8 });
+    const flash = fx.sprite(def.color, 0.7);
+    flash.position.copy(from);
+    fx.add(flash, 0.15, (k) => { flash.material.opacity = 1 - k; });
+    switch (def.fx) {
+      case 'laser': await fx.beam(from, to, def.color, def.dmg >= 8 ? 0.07 : 0.045, 0.35); break;
+      case 'pulse': await fx.beam(from, to, def.color, 0.045, 0.16, 3); break;
+      case 'ion': await fx.bolt(from, to, def.color, 0.35, 30); fx.sparks(to, 0x9fe8ff, 18); break;
+      case 'flame': await fx.flame(from, to); break;
+      case 'rail': await fx.rail(from, to, def.color); break;
+      case 'mg': { const ps = []; for (let i = 0; i < 6; i++) ps.push(new Promise((r) => setTimeout(r, i * 50 / settings.animSpeed)).then(() => fx.bolt(from, to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, 0, (Math.random() - 0.5) * 0.3)), def.color, 0.08, 45, false))); await Promise.all(ps); break; }
+      case 'shell': await fx.bolt(from, to, def.color, 0.1 + def.dmg * 0.012, 34); break;
+      case 'rocket': case 'seeker': {
+        const n = e.hit ? Math.min(10, Math.max(1, e.missiles)) : Math.min(6, def.count);
+        const ps = [];
+        for (let i = 0; i < n; i++) ps.push(fx.missile(from, e.hit ? t.hitPoint() : to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2)), i * 0.06, def.fx === 'seeker' ? 3.5 : 1.2));
+        await Promise.all(ps);
+        break;
+      }
+      default: await fx.beam(from, to, def.color);
+    }
+    if (e.hit) {
+      fx.explosion(to, def.dmg >= 10 || def.count ? 0.5 : 0.3);
+      play(def.dmg >= 10 ? 'expS' : 'hit', { vol: 0.7 });
+    } else hud.floater(view, to, 'MISS', 'miss');
+    hud.showDice(e.roll, e.need, def.short, e.hit);
+    await wait(def.count ? 120 : 220);
+  }
+}
+
+function dirDelta(a, b) { const d = Math.abs(a - b) % 6; return Math.min(d, 6 - d); }
+function terrainLabel(st, hx) {
+  const h = getHex(st.map, hx.q, hx.r);
+  if (!h) return '';
+  return `${TERRAIN[h.t].name}${h.e ? ' · L' + h.e : ''}`;
+}
+export { DIRS, neighbor, isOperational };

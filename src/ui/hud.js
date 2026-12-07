@@ -1,0 +1,204 @@
+// Battle HUD: top bar, roster, unit record card, action panels, tags, floaters, dice, log.
+import { WEAPONS } from '../data/weapons.js';
+import { LOC_NAMES } from '../engine/unit.js';
+import { walkMP, runMP, jumpMP, dissipation, healthFrac, isLocDestroyed } from '../engine/unit.js';
+import { PHASES } from '../engine/game.js';
+import { prob2d6 } from '../engine/rng.js';
+import { settings } from '../settings.js';
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+export class Hud {
+  constructor(app) {
+    this.app = app;
+    this.el = h(`<div id="hud" class="hidden">
+      <div class="topbar">
+        <button class="btn icon" data-act="menu" aria-label="Menu">☰</button>
+        <div class="phasepill panel"><span class="turn"></span><span class="ph neon"></span><span class="who"></span></div>
+        <button class="btn icon" data-act="log" aria-label="Combat log">≡</button>
+      </div>
+      <div class="roster"></div>
+      <div class="log panel hidden"></div>
+      <div class="bottom"></div>
+    </div>`);
+    app.appendChild(this.el);
+    this.tags = h('<div id="tags"></div>'); app.appendChild(this.tags);
+    this.floaters = h('<div id="floaters"></div>'); app.appendChild(this.floaters);
+    this.dice = h('<div id="dice"></div>'); app.appendChild(this.dice);
+    this.bannerEl = h('<div class="banner hidden"><span></span></div>'); app.appendChild(this.bannerEl);
+    this.handlers = {};
+    this.el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b || b.disabled) return;
+      const f = this.handlers[b.dataset.act];
+      if (f) f(b.dataset.arg, b, e);
+    });
+    this.tagEls = new Map();
+    this.logOpen = false;
+  }
+  on(act, fn) { this.handlers[act] = fn; }
+  show(v) {
+    this.el.classList.toggle('hidden', !v);
+    this.tags.classList.toggle('hidden', !v);
+    if (!v) { this.tags.innerHTML = ''; this.tagEls.clear(); this.floaters.innerHTML = ''; this.dice.innerHTML = ''; }
+  }
+  setTop(turn, phase, who, mine) {
+    $('.turn', this.el).textContent = window.innerWidth < 420 ? `T${turn}` : `TURN ${turn}`;
+    $('.ph', this.el).textContent = PHASES[phase] || phase.toUpperCase();
+    const w = $('.who', this.el);
+    w.textContent = who;
+    w.className = 'who ' + (mine ? 'pl' : 'en');
+  }
+  banner(text, cls = 'pl', ms = 1500) {
+    const b = this.bannerEl;
+    b.className = 'banner ' + cls;
+    const s = b.firstElementChild;
+    s.textContent = text;
+    s.style.animation = 'none'; void s.offsetWidth; s.style.animation = '';
+    s.style.animationDuration = ms / 1000 + 's';
+    clearTimeout(this._bt);
+    this._bt = setTimeout(() => b.classList.add('hidden'), ms);
+  }
+  toggleLog(force) {
+    this.logOpen = force ?? !this.logOpen;
+    $('.log', this.el).classList.toggle('hidden', !this.logOpen);
+    if (this.logOpen) { const l = $('.log', this.el); l.scrollTop = l.scrollHeight; }
+  }
+  fillLog(entries) {
+    const l = $('.log', this.el);
+    l.innerHTML = entries.slice(-120).map((e) => `<div class="${e.cls}">${esc(e.text)}</div>`).join('');
+    l.scrollTop = l.scrollHeight;
+  }
+  addLog(e) {
+    const l = $('.log', this.el);
+    l.appendChild(h(`<div class="${e.cls}">${esc(e.text)}</div>`));
+    while (l.childElementCount > 150) l.firstElementChild.remove();
+    l.scrollTop = l.scrollHeight;
+  }
+
+  // ---------------------------------------------------------------- roster
+  roster(state, side, selId, actable) {
+    const el = $('.roster', this.el);
+    el.innerHTML = state.units.filter((u) => u.side === side).map((u) => {
+      const hp = Math.max(0, Math.round(healthFrac(u) * 100));
+      const cls = ['rost', u.id === selId ? 'sel' : '', u.destroyed || u.exited ? 'dead' : '', !actable.has(u.id) && !u.destroyed ? 'done' : ''].join(' ');
+      return `<div class="${cls}" data-act="pick" data-arg="${u.id}"><div class="n"><span>${esc(u.name.toUpperCase())}</span><span>${u.exited ? 'EXIT' : u.destroyed ? 'KIA' : hp + '%'}</span></div>
+        <div class="bar"><i style="width:${hp}%;background:${hpColor(hp / 100)}"></i></div>
+        <div class="bar heat"><i style="width:${Math.min(100, u.heat / 30 * 100)}%"></i></div></div>`;
+    }).join('');
+  }
+
+  // ---------------------------------------------------------------- unit card
+  unitCard(u, extra = '') {
+    const w = walkMP(u), r = runMP(u), j = jumpMP(u);
+    const status = [u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'PILOT OUT' : '', u.destroyed ? 'DESTROYED' : ''].filter(Boolean).join(' · ');
+    const heatPct = Math.min(100, (u.heat / 30) * 100);
+    const buildPct = Math.min(100 - heatPct, (Math.max(0, u.heatBuild) / 30) * 100);
+    return `<div class="ucard panel">
+      ${dollSVG(u)}
+      <div>
+        <div class="title"><b class="${u.side ? 'neon-m' : 'neon'}">${esc(u.name.toUpperCase())}</b><span>${esc(u.code)} · ${u.tons}t · ${esc(u.pilot.name)} (G${u.pilot.gunnery}/P${u.pilot.piloting})</span></div>
+        ${status ? `<div class="label" style="color:var(--red)">${status}</div>` : ''}
+        <div class="stats"><span><span class="k">MP</span> ${w}/${r}${j ? '/' + j : ''}</span><span><span class="k">HEAT</span> ${u.heat}${u.heatBuild > 0 ? '+' + u.heatBuild : ''}</span><span><span class="k">SINKS</span> ${dissipation(u)}</span><span><span class="k">WOUNDS</span> ${u.pilot.hits}/6</span></div>
+        <div class="heatbar"><i style="width:${heatPct}%"></i><s style="left:${heatPct}%;width:${buildPct}%"></s>${[5, 8, 14, 19, 24].map((x) => `<em style="left:${(x / 30) * 100}%"></em>`).join('')}</div>
+        ${extra}
+      </div></div>`;
+  }
+  weaponList(u, preview, selected) {
+    return `<div class="wlist">${u.weapons.map((w, i) => {
+      const def = WEAPONS[w.id];
+      if (def.passive) return '';
+      const r = preview ? preview.results[i] : null;
+      const ok = r ? r.ok : !w.hit && !isLocDestroyed(u, w.loc);
+      const on = ok && selected.has(i);
+      const p = r && r.ok ? Math.round(prob2d6(r.need) * 100) : null;
+      const pc = p === null ? '' : p >= 58 ? 'hi' : p >= 28 ? 'md' : 'lo';
+      const ammo = def.ammo ? u.ammo.filter((a) => a.id === w.id).reduce((s, a) => s + a.shots, 0) : null;
+      const dmg = def.count ? `${def.dmg}×${def.count}` : def.dmg;
+      return `<div class="wrow ${on ? 'on' : ''} ${ok ? '' : 'off'}" data-act="weapon" data-arg="${i}">
+        <span class="ck">${on ? '✓' : ''}</span>
+        <span>${esc(def.short)}${w.rear ? ' (R)' : ''} <span class="loc">${w.loc}${ammo !== null ? ' · ' + ammo : ''}</span></span>
+        <span class="loc">${dmg}dmg</span><span class="loc">+${def.heat}H</span>
+        <span class="pct ${pc}">${p !== null ? p + '%' : r && r.reason ? '—' : ''}</span>
+        ${r && !r.ok && r.reason ? `<span class="why">${esc(r.reason)}</span>` : r && r.ok && on ? `<span class="why">${esc(r.band)} · need ${r.need}+ · ${esc(r.mods.filter((m) => m.v && m.label !== 'Gunnery').map((m) => `${m.label} ${m.v > 0 ? '+' : ''}${m.v}`).join(', '))}</span>` : ''}
+      </div>`;
+    }).join('')}</div>`;
+  }
+  setBottom(html) {
+    const b = $('.bottom', this.el);
+    b.innerHTML = html;
+  }
+
+  // ---------------------------------------------------------------- tags & floaters
+  updateTags(state, view, units, playerSide) {
+    for (const u of state.units) {
+      let el = this.tagEls.get(u.id);
+      const v = units.get(u.id);
+      if (!v || u.exited || !v.root.visible) { if (el) el.style.display = 'none'; continue; }
+      if (!el) {
+        el = h(`<div class="utag ${u.side === playerSide ? 'pl' : 'en'}"><div class="nm"></div><div class="bar"><i></i></div><div class="st"></div></div>`);
+        this.tags.appendChild(el);
+        this.tagEls.set(u.id, el);
+      }
+      const p = view.toScreen(v.worldPoint(1.12));
+      if (!p) { el.style.display = 'none'; continue; }
+      el.style.display = '';
+      el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
+      const hp = Math.max(0, healthFrac(u));
+      const key = `${u.name}|${hp.toFixed(2)}|${u.prone}|${u.shutdown}|${u.destroyed}|${u.pilot.conscious}`;
+      if (el.dataset.k !== key) {
+        el.dataset.k = key;
+        el.children[0].textContent = u.name.toUpperCase();
+        el.children[1].firstElementChild.style.width = hp * 100 + '%';
+        el.children[1].firstElementChild.style.background = hpColor(hp);
+        el.children[2].textContent = u.destroyed ? 'WRECK' : [u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
+        el.style.opacity = u.destroyed ? 0.45 : 1;
+      }
+    }
+  }
+  floater(view, worldPos, text, cls = 'dmg') {
+    const p = view.toScreen(worldPos);
+    if (!p) return;
+    const el = h(`<div class="floater ${cls}">${esc(text)}</div>`);
+    el.style.left = p.x + (Math.random() - 0.5) * 30 + 'px';
+    el.style.top = p.y + 'px';
+    el.style.animationDuration = 1.4 / Math.sqrt(settings.animSpeed) + 's';
+    this.floaters.appendChild(el);
+    setTimeout(() => el.remove(), 1500);
+  }
+  showDice(roll, need, label, ok) {
+    if (!settings.showDice) return;
+    const box = h(`<div class="dicebox panel"><span class="label">${esc(label)}</span><span class="die roll">${roll.a}</span><span class="die roll">${roll.b}</span><span class="res ${ok ? 'ok' : 'no'}">${roll.total} vs ${need}+ ${ok ? 'HIT' : 'MISS'}</span></div>`);
+    this.dice.innerHTML = '';
+    this.dice.appendChild(box);
+    clearTimeout(this._dt);
+    this._dt = setTimeout(() => box.remove(), 900 / settings.animSpeed);
+  }
+}
+
+export function hpColor(f) { return f > 0.66 ? '#39ff8f' : f > 0.33 ? '#ffd23e' : f > 0 ? '#ff3b5c' : '#555'; }
+function locColor(u, loc) {
+  if (!(loc in u.struct) || (u.structStart[loc] ?? 0) === 0) return 'rgba(255,255,255,0.05)';
+  if (u.struct[loc] <= 0) return '#20222a';
+  const a = (u.armor[loc] || 0) + (u.armor[loc + 'R'] || 0), a0 = (u.armorStart[loc] || 0) + (u.armorStart[loc + 'R'] || 0);
+  const s = u.struct[loc], s0 = u.structStart[loc];
+  if (a > 0) return hpColor(0.34 + 0.66 * (a / Math.max(1, a0)));
+  return s / s0 > 0.5 ? '#ff8a3c' : '#ff3b5c';
+}
+// Simple paper-doll of the 8 locations
+export function dollSVG(u) {
+  const c = (l) => locColor(u, l);
+  const t = (l) => `<title>${LOC_NAMES[l]}: armor ${u.armor[l] ?? 0}${u.armor[l + 'R'] !== undefined ? ' / rear ' + u.armor[l + 'R'] : ''}, structure ${u.struct[l] ?? 0}</title>`;
+  return `<svg class="doll" viewBox="0 0 74 92">
+    <rect x="29" y="2" width="16" height="12" rx="3" fill="${c('HD')}">${t('HD')}</rect>
+    <rect x="25" y="16" width="24" height="30" rx="3" fill="${c('CT')}">${t('CT')}</rect>
+    <rect x="11" y="18" width="13" height="26" rx="3" fill="${c('LT')}">${t('LT')}</rect>
+    <rect x="50" y="18" width="13" height="26" rx="3" fill="${c('RT')}">${t('RT')}</rect>
+    <rect x="1" y="20" width="9" height="34" rx="3" fill="${c('LA')}">${t('LA')}</rect>
+    <rect x="64" y="20" width="9" height="34" rx="3" fill="${c('RA')}">${t('RA')}</rect>
+    <rect x="21" y="48" width="14" height="42" rx="3" fill="${c('LL')}">${t('LL')}</rect>
+    <rect x="39" y="48" width="14" height="42" rx="3" fill="${c('RL')}">${t('RL')}</rect>
+  </svg>`;
+}
