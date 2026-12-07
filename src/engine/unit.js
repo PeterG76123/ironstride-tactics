@@ -1,6 +1,7 @@
 // Mech construction (tonnage, armor, critical slots) and derived stats.
 import { MECHS } from '../data/mechs.js';
 import { WEAPONS } from '../data/weapons.js';
+import { prob2d6 } from './rng.js';
 
 export const LOCS = ['HD', 'CT', 'LT', 'RT', 'LA', 'RA', 'LL', 'RL'];
 export const LOC_NAMES = { HD: 'Head', CT: 'Center Torso', LT: 'Left Torso', RT: 'Right Torso', LA: 'Left Arm', RA: 'Right Arm', LL: 'Left Leg', RL: 'Right Leg' };
@@ -134,6 +135,18 @@ export function heatMovePenalty(h) { return h >= 25 ? 5 : h >= 20 ? 4 : h >= 15 
 export function heatToHit(h) { return h >= 24 ? 4 : h >= 17 ? 3 : h >= 13 ? 2 : h >= 8 ? 1 : 0; }
 export function shutdownNeed(h) { return h >= 30 ? 99 : h >= 26 ? 10 : h >= 22 ? 8 : h >= 18 ? 6 : h >= 14 ? 4 : 0; }
 export function ammoBlowNeed(h) { return h >= 28 ? 8 : h >= 23 ? 6 : h >= 19 ? 4 : 0; }
+
+// What a given heat level does to a mech next turn (human-readable)
+export function heatEffects(h) {
+  const out = [];
+  const mp = heatMovePenalty(h), aim = heatToHit(h), sd = shutdownNeed(h), ab = ammoBlowNeed(h);
+  if (mp) out.push(`−${mp} MP`);
+  if (aim) out.push(`+${aim} to-hit`);
+  if (sd >= 99) out.push('AUTOMATIC SHUTDOWN');
+  else if (sd) out.push(`${Math.round((1 - prob2d6(sd)) * 100)}% shutdown`);
+  if (ab) out.push(`${Math.round((1 - prob2d6(ab)) * 100)}% ammo explosion`);
+  return out;
+}
 
 export function legsLost(u) { return (locGone(u, 'LL') ? 1 : 0) + (locGone(u, 'RL') ? 1 : 0); }
 

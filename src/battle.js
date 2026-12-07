@@ -5,7 +5,7 @@ import { createBattle, act, prompt, enemiesOf, PHASES } from './engine/game.js';
 import { aiDecide } from './engine/ai.js';
 import { reachable, jumpTargets, pathOf, weaponPreview, physicalOptions, tmmFor, getHex, MODE_MOD, terrainCooling } from './engine/rules.js';
 import { key, distance, neighbor, dirToward, DIRS } from './engine/hex.js';
-import { walkMP, runMP, jumpMP, isOperational, dissipation, LOC_NAMES, heatMovePenalty, heatToHit, shutdownNeed, ammoBlowNeed, healthFrac } from './engine/unit.js';
+import { walkMP, runMP, jumpMP, isOperational, dissipation, LOC_NAMES, shutdownNeed, healthFrac, heatEffects } from './engine/unit.js';
 import { prob2d6 } from './engine/rng.js';
 import { WEAPONS } from './data/weapons.js';
 import { TERRAIN } from './data/terrain.js';
@@ -30,17 +30,7 @@ const C = { walk: 0x2ef6ff, run: 0xffb42e, jump: 0xff3df2, target: 0xff3b5c, sel
 const PACE = 1.5;
 const wait = (ms) => new Promise((r) => setTimeout(r, (ms * PACE) / settings.animSpeed));
 
-// What a given heat level does to a mech next turn
-export function heatEffects(h) {
-  const out = [];
-  const mp = heatMovePenalty(h), aim = heatToHit(h), sd = shutdownNeed(h), ab = ammoBlowNeed(h);
-  if (mp) out.push(`−${mp} MP`);
-  if (aim) out.push(`+${aim} to-hit`);
-  if (sd >= 99) out.push('AUTOMATIC SHUTDOWN');
-  else if (sd) out.push(`${Math.round((1 - prob2d6(sd)) * 100)}% shutdown`);
-  if (ab) out.push(`${Math.round((1 - prob2d6(ab)) * 100)}% ammo explosion`);
-  return out;
-}
+export { heatEffects };
 
 export class Battle {
   constructor(app) {
@@ -68,6 +58,7 @@ export class Battle {
     hud.on('center', () => this.centerOnSelected());
     hud.on('auto', () => this.autoAct());
     hud.on('heatinfo', () => app.screens.heatGuide());
+    hud.on('details', (id) => { const u = this.state?.units[+id]; if (u) app.screens.mechInfo(u.chassis, u); });
     app.view.rig.onTap = (x, y) => this.onTap(x, y);
     this.unhookTags = null;
   }

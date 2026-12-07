@@ -219,7 +219,7 @@ export class Multiplayer {
       <div class="panel" style="padding:10px"><span class="label">Opponent</span>
         <div class="row between"><b class="neon-m">${esc(opp?.name || 'Connecting…')}</b><span class="mono">${opp ? `${opp.lance.length} mechs · ${oppTons}t` : ''}</span><span class="${opp?.ready ? 'res ok' : 'hint'}">${opp?.ready ? 'READY' : 'choosing…'}</span></div>
         <div class="lance" style="margin-top:6px">${(opp?.lance || []).map((id) => `<span class="chip"><b>${esc(MECHS[id].name.toUpperCase())}</b> ${MECHS[id].tons}t</span>`).join('')}</div></div>
-      <h3>Your lance (${me.lance.length}/4 · ${tons} tons)</h3>
+      <div class="row between"><h3>Your lance (${me.lance.length}/4 · ${tons} tons)</h3><button class="btn small" data-go="compare">Compare all</button></div>
       <div class="lance">${me.lance.map((id, i) => `<span class="chip"><b>${esc(MECHS[id].name.toUpperCase())}</b> ${MECHS[id].tons}t ${me.ready ? '' : `<span class="x" data-go="rm" data-arg="${i}">✕</span>`}</span>`).join('')}</div>
       ${me.ready ? '' : `<div class="cards">${MECH_ORDER.map((id) => { const n = me.lance.filter((x) => x === id).length; return mechCard(id, n ? `<span class="badge">×${n}</span>` : '', n > 0, 'add'); }).join('')}</div>`}
       <h3>Battlefield ${host ? '' : '(host chooses)'}</h3>

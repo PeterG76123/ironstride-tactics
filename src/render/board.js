@@ -192,10 +192,12 @@ export class Board {
     // overlays
     this.overlay = new THREE.InstancedMesh(new THREE.ShapeGeometry(hexShape(0.88)).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false }), tops.length);
     // bright outline ring per highlighted hex
-    this.overlayRing = new THREE.InstancedMesh(hexRingGeo(0.9, 0.07), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false, depthTest: false, toneMapped: false }), tops.length);
+    // Opaque pass, no depth test, drawn after terrain/trees (order 1) but before mechs (order 2):
+    // visible through forest canopies, hidden behind mechs.
+    this.overlayRing = new THREE.InstancedMesh(hexRingGeo(0.9, 0.07), new THREE.MeshBasicMaterial({ depthWrite: false, depthTest: false, toneMapped: false }), tops.length);
     this.overlayRing.count = 0;
     this.overlayRing.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(tops.length * 3), 3);
-    this.overlayRing.renderOrder = 10;
+    this.overlayRing.renderOrder = 1;
     this.overlay.frustumCulled = false;
     this.overlayRing.frustumCulled = false;
     this.root.add(this.overlayRing);

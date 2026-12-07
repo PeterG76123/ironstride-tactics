@@ -10,6 +10,7 @@ import { Hud } from './ui/hud.js';
 import { Screens } from './ui/screens.js';
 import { Battle } from './battle.js';
 import { Multiplayer } from './ui/mp.js';
+import { prerenderThumbs } from './ui/mechinfo.js';
 import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, audioReady } from './audio.js';
 import { MANIFEST, SOUNDS, MUSIC_FILES, VOICES } from './manifest.js';
 import { settings } from './settings.js';
@@ -110,6 +111,7 @@ loadAssets(MANIFEST, (f) => { bar.style.width = Math.round(f * 100) + '%'; }).th
   for (const k of ['tree', 'tree2', 'tree_dark', 'pine', 'tree_snow', 'tree_snow2', 'cactus', 'cactus2', 'tree_dead', 'log', 'rock', 'rock2', 'rock_tall']) {
     assets.models[k]?.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.userData.toned) { m.color.lerp(new THREE.Color(0x8a7a4e), 0.4).multiplyScalar(0.8); m.userData.toned = true; } });
   }
+  prerenderThumbs();
   const ld = document.getElementById('loading');
   ld.style.opacity = 0;
   setTimeout(() => ld.remove(), 500);

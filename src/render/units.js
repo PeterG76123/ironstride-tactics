@@ -11,7 +11,7 @@ export const TEAM_COLORS = [0x2ef6ff, 0xff3b5c];
 
 // Fresnel rim glow in the team colour, injected into the mech's own material so
 // silhouettes read clearly against the sand (works without shadows or bloom).
-export function addRimGlow(mat, color, strength = 0.9, power = 2.6) {
+export function addRimGlow(mat, color, strength = 0.5, power = 3.4) {
   mat.userData.rim = { value: new THREE.Color(color).multiplyScalar(strength) };
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.rimColor = mat.userData.rim;
@@ -80,6 +80,8 @@ export class UnitView {
         const mats = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => {
           const c = m.clone();
           if (tex && ANIMATED.has(body.model)) { c.map = tex; c.color = new THREE.Color(0xffffff); }
+          // fully solid: some source models ship semi-transparent glass parts
+          c.transparent = false; c.opacity = 1; c.depthWrite = true; c.alphaTest = 0;
           c.color = c.color.clone().lerp(tint, 0.25).multiplyScalar(1.12);
           c.emissive = new THREE.Color(TEAM_COLORS[u.side]).multiplyScalar(0.05);
           addRimGlow(c, TEAM_COLORS[u.side]);
@@ -87,6 +89,7 @@ export class UnitView {
         });
         o.material = mats.length === 1 ? mats[0] : mats;
         o.frustumCulled = false;
+        o.renderOrder = 2; // after the hex highlight rings, so rings never show through mechs
       });
       const clips = src.userData.clips || [];
       if (clips.length) {

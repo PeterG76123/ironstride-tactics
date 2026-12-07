@@ -100,7 +100,7 @@ export class Hud {
     return `<div class="ucard panel">
       ${dollSVG(u)}
       <div>
-        <div class="title"><b class="${u.side ? 'neon-m' : 'neon'}">${esc(u.name.toUpperCase())}</b><span>${esc(u.code)} · ${u.tons}t · ${esc(u.pilot.name)} (G${u.pilot.gunnery}/P${u.pilot.piloting})</span></div>
+        <div class="title"><b class="${u.side ? 'neon-m' : 'neon'}">${esc(u.name.toUpperCase())}</b><span>${esc(u.code)} · ${u.tons}t · ${esc(u.pilot.name)} (G${u.pilot.gunnery}/P${u.pilot.piloting})</span><button class="btn small infobtn" data-act="details" data-arg="${u.id}">ⓘ Details</button></div>
         ${status ? `<div class="label" style="color:var(--red)">${status}</div>` : ''}
         <div class="stats"><span><span class="k">MP</span> ${w}/${r}${j ? '/' + j : ''}</span><span><span class="k">HEAT</span> ${u.heat}${u.heatBuild > 0 ? '+' + u.heatBuild : ''}</span><span><span class="k">SINKS</span> ${dissipation(u)}</span><span><span class="k">WOUNDS</span> ${u.pilot.hits}/6</span></div>
         <div class="heatbar"><i style="width:${heatPct}%"></i><s style="left:${heatPct}%;width:${buildPct}%"></s>${[5, 8, 14, 19, 24].map((x) => `<em style="left:${(x / 30) * 100}%"></em>`).join('')}</div>

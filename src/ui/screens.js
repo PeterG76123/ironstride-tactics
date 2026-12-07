@@ -11,6 +11,7 @@ import { play, playMusic, MUSIC, applyVolumes, updateMusicVolume } from '../audi
 import { CREDITS } from '../manifest.js';
 import { Battle } from '../battle.js';
 import { trainingConfig } from '../tutorial.js';
+import { dossierHTML, compareHTML, mechThumb } from './mechinfo.js';
 import { esc } from './hud.js';
 
 const CAMP_KEY = 'ironstride-tactics-campaign';
@@ -27,8 +28,10 @@ export class Screens {
     this.el = document.getElementById('screens');
     this.el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-go]');
-      if (!b || b.disabled) return;
+      if (!b || b.disabled || b.closest('.olayer')) return;
       play(b.dataset.go === 'back' ? 'uiBack' : 'ui');
+      if (b.dataset.go === 'info') { e.stopPropagation(); this.mechInfo(b.dataset.arg); return; }
+      if (b.dataset.go === 'compare') { this.compare(); return; }
       const f = this.actions[b.dataset.go];
       if (f) f(b.dataset.arg, b);
     });
@@ -41,6 +44,21 @@ export class Screens {
     if (html) this.el.appendChild(h(html));
   }
   clear() { this.set(''); }
+
+  // Overlay layer stacked on top of the current screen (or the battle HUD)
+  overlay(title, html) {
+    const layer = h(`<div class="screen scroll olayer"><div class="sheet panel"><div class="row between"><h2 class="neon">${esc(title)}</h2><button class="btn small" data-o="close">Close</button></div>${html}<div class="actions"><button class="btn primary" data-o="close">Close</button></div></div></div>`);
+    layer.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-o], [data-go="info"]');
+      if (!b) return;
+      if (b.dataset.o === 'close') { play('uiBack'); layer.remove(); return; }
+      if (b.dataset.go === 'info') { play('ui'); this.mechInfo(b.dataset.arg); }
+    });
+    this.el.appendChild(layer);
+    return layer;
+  }
+  mechInfo(id, unit = null) { this.overlay(unit ? 'Mech status' : 'Mech dossier', dossierHTML(id, unit)); }
+  compare() { this.overlay('Compare mechs', compareHTML()); }
 
   // ---------------------------------------------------------------- title
   title() {
@@ -97,7 +115,7 @@ export class Screens {
     const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="btn small ${S[key] === v ? 'on' : ''}" data-go="set" data-arg="${key}:${v}">${l}</button>`).join('')}</div>`;
     this.set(`<div class="screen scroll"><div class="sheet panel">
       <div class="row between"><h2 class="neon">Skirmish</h2><button class="btn small" data-go="back">Back</button></div>
-      <h3>Your lance (${S.lance.length}/4 · ${tons} tons)</h3>
+      <div class="row between"><h3>Your lance (${S.lance.length}/4 · ${tons} tons)</h3><button class="btn small" data-go="compare">Compare all</button></div>
       <div class="lance">${S.lance.map((id, i) => `<span class="chip"><b>${esc(MECHS[id].name.toUpperCase())}</b> ${MECHS[id].tons}t <span class="x" data-go="rmmech" data-arg="${i}">✕</span></span>`).join('') || '<span class="hint">Tap mechs below to add them.</span>'}</div>
       <div class="cards">${cards}</div>
       <h3>Opposition</h3>
@@ -186,7 +204,7 @@ export class Screens {
       <div class="brief typed"></div>
       <div class="panel" style="padding:10px"><span class="label">Objective</span><div class="neon-m" style="font-family:var(--display);letter-spacing:.1em;margin-top:4px">${esc(obj)}</div>
       <div class="label" style="margin-top:8px">Hostiles</div><div class="lance" style="margin-top:4px">${m.enemies.map((e) => `<span class="chip"><b>${esc(MECHS[e.chassis].name.toUpperCase())}</b> ${MECHS[e.chassis].tons}t${e.name ? ' · ' + esc(e.name) : ''}</span>`).join('')}</div></div>
-      <h3>Deploy up to 4 (${camp.deploy.length} selected)</h3>
+      <div class="row between"><h3>Deploy up to 4 (${camp.deploy.length} selected)</h3><button class="btn small" data-go="compare">Compare all</button></div>
       <div class="cards">${hangar}</div>
       <h3>Pilots</h3>
       <div class="lance">${camp.pilots.map((p) => `<span class="chip"><b>${esc(p.name)}</b> G${p.gunnery}/P${p.piloting} · ${p.kills} kills</span>`).join('')}</div>
@@ -393,7 +411,10 @@ export function mechCard(id, extra = '', sel = false, go = '', arg = id) {
   const m = MECHS[id];
   const st = designStats(id);
   const wpn = [...new Set(m.weapons.map((w) => WEAPONS[w[0]].short))].slice(0, 4).join(' · ');
+  const img = mechThumb(id);
   return `<div class="card ${sel ? 'sel' : ''}" data-go="${go}" data-arg="${arg}">
+    <button class="infob" data-go="info" data-arg="${id}" aria-label="Mech details">i</button>
+    ${img ? `<img class="thumb" src="${img}" alt="">` : ''}
     <div class="nm">${esc(m.name.toUpperCase())}</div><div class="cl">${m.code} · ${weightClass(m.tons)} ${m.tons}t · ${esc(m.role)}</div>
     <div class="st"><span>MP ${m.walk}/${Math.ceil(m.walk * 1.5)}${m.jump ? '/' + m.jump : ''}</span><span>ARM ${st.armor}</span><span>HS ${m.sinks}</span></div>
     <div class="cl" style="margin-top:4px;letter-spacing:.05em">${esc(wpn)}</div>${extra}</div>`;
