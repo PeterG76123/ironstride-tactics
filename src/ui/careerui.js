@@ -128,7 +128,7 @@ export class CareerUI {
     return `<div class="clist">${st && !st.locked ? job(st) : ''}${c.contracts.map(job).join('')}
       <button class="btn small" data-go="newboard">↻ Look for other work</button>
       ${st && st.locked ? `<div class="hint">★ Next story contract (${esc(st.mission.title)}) unlocks when you own ${st.needs} mechs.</div>` : ''}
-      <div class="actions" style="justify-content:space-between"><button class="btn small" data-go="train">Tutorial${c.trainingPaid ? '' : ` (+${cr(K.TRAINING_PAY)})`}</button><button class="btn small danger" data-go="retire">Retire career</button></div></div>`;
+      <div class="actions flow" style="justify-content:space-between"><button class="btn small" data-go="train">Tutorial${c.trainingPaid ? '' : ` (+${cr(K.TRAINING_PAY)})`}</button><button class="btn small danger" data-go="retire">Retire career</button></div></div>`;
   }
   hangarHTML(c) {
     const total = c.mechs.reduce((s, m) => s + K.repairCost(m), 0);

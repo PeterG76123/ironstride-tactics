@@ -547,3 +547,5 @@ details summary { cursor: pointer; margin: 6px 0; }
 .rost.down { border-color: rgba(255, 59, 92, 0.85) !important; box-shadow: 0 0 10px rgba(255, 59, 92, 0.45); animation: rostDown 1.2s ease-in-out infinite; }
 @keyframes rostDown { 50% { box-shadow: 0 0 2px rgba(255, 59, 92, 0.2); } }
 .rost .rst { letter-spacing: 0.02em; gap: 2px 4px; font-size: 9px; } .rost .rst span { font-family: var(--mono); font-size: 10px; }
+/* secondary button rows scroll with the page (main actions stay pinned to the bottom) */
+.actions.flow { position: static; background: none; padding-top: 10px; }
