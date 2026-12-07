@@ -457,3 +457,8 @@ details summary { cursor: pointer; margin: 6px 0; }
 .utag .bar.heat { height: 3px; margin-top: 2px; background: rgba(255, 255, 255, 0.12); }
 .utag .bar.heat > i { background: linear-gradient(90deg, #ffd23e, #ff3b5c); }
 .utag .bar.heat.hot { box-shadow: 0 0 6px rgba(255, 90, 60, 0.8); }
+/* tucked-away tabs: twice as tall, easy to grab */
+.peeking > .grip { height: 56px; gap: 6px; }
+.peeking > .grip span { width: 64px; height: 6px; }
+.peeking > .grip em { font-size: 12px; letter-spacing: 0.18em; font-weight: 700; }
+.bottom.peeking > .grip { width: 200px; border-radius: 16px 16px 0 0; }

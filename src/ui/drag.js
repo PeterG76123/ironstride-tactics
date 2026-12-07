@@ -16,7 +16,8 @@ function maxOffset(el) {
     const stop = bar ? bar.getBoundingClientRect().bottom + 4 : 8;
     return Math.min(0, stop - top);
   }
-  return Math.max(0, window.innerHeight - safeB - g.height - 4 - top);
+  // keep the tab well clear of the bottom edge (phones use it for the home / app-switch gesture)
+  return Math.max(0, window.innerHeight - safeB - g.height - 22 - top);
 }
 function setOffset(el, px, animate) {
   el.style.transition = animate ? 'transform 0.28s ease' : 'none';
