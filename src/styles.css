@@ -358,3 +358,19 @@ details summary { cursor: pointer; margin: 6px 0; }
   .mini { width: 44px; }
 }
 .olayer .sheet { background: rgba(8, 10, 22, 0.97); }
+
+.utag.dead { border-color: rgba(255, 59, 92, 0.7); color: #c9c9c9; opacity: 0.9; }
+.utag.dead .nm { text-decoration: line-through; }
+.utag.dead .st { color: var(--red); font-weight: 700; }
+.utag.dead .bar { display: none; }
+
+/* targeting */
+.tchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.tchip { font-family: var(--ui); font-size: 12px; padding: 5px 9px; border-radius: 999px; cursor: pointer; border: 1px solid; background: rgba(0, 0, 0, 0.3); color: var(--text); }
+.tchip b { font-family: var(--display); font-size: 10px; letter-spacing: 0.08em; }
+.tchip.ok { border-color: rgba(57, 255, 143, 0.7); } .tchip.ok span { color: var(--green); }
+.tchip.no { border-color: rgba(255, 255, 255, 0.15); opacity: 0.75; } .tchip.no span { color: #ff8aa0; }
+.tchip.sel { background: rgba(255, 61, 242, 0.2); border-color: var(--magenta); }
+.rost .why { font-size: 10px; margin-top: 2px; letter-spacing: 0.04em; }
+.rost .why.ok { color: var(--green); } .rost .why.no { color: #ff8aa0; }
+.report .rl b { font-family: var(--display); font-size: 11px; letter-spacing: 0.08em; }

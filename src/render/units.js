@@ -158,7 +158,7 @@ export class UnitView {
       this.proc.animate(this.walkPhase, this.moving ? 1 : 0, dt);
     }
     const pulse = this.selected ? 0.75 + Math.sin(t * 6) * 0.25 : this.dimmed ? 0.3 : 0.85;
-    this.ring.material.opacity = this.dead ? 0.12 : pulse;
+    this.ring.material.opacity = this.dead ? 0.45 : pulse;
     this.ring.scale.setScalar(this.selected ? 1 + Math.sin(t * 6) * 0.03 : 1);
   }
   twist(dir) {
@@ -191,6 +191,17 @@ export class UnitView {
         m.userData.rim?.value.setRGB(0.12, 0.04, 0.0);
       }
     });
+    // grey ring + scorch mark on the ground
+    this.ring.material.color.set(0x5a5a5a);
+    if (!this.scorch) {
+      const tex = assets.textures.scorch;
+      this.scorch = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: tex || null, color: 0x000000, transparent: true, opacity: tex ? 0.85 : 0.45, depthWrite: false }));
+      this.scorch.rotation.y = Math.random() * Math.PI * 2;
+      this.scorch.position.y = 0.035;
+      this.scorch.renderOrder = 1;
+      this.root.add(this.scorch);
+    }
+    this.units.fx?.setSmoke(this.id, this.root, 'wreck', 0.35);
   }
 }
 
@@ -246,7 +257,7 @@ export class Units {
       if (u.destroyed && !v.dead) v.destroy();
       if (!u.destroyed && v.prone !== u.prone) v.setProne(u.prone);
       const hf = damageLevel(u);
-      this.fx.setSmoke(u.id, v.root, u.destroyed ? 2 : hf, v.height * 0.7);
+      this.fx.setSmoke(u.id, v.root, u.destroyed ? 'wreck' : hf >= 2 ? 'damaged' : null, u.destroyed ? 0.35 : v.height * 0.75);
     }
   }
   setSelected(id) { for (const v of this.views.values()) v.selected = v.id === id; }

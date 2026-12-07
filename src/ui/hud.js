@@ -80,14 +80,14 @@ export class Hud {
   }
 
   // ---------------------------------------------------------------- roster
-  roster(state, side, selId, actable) {
+  roster(state, side, selId, actable, notes = null) {
     const el = $('.roster', this.el);
     el.innerHTML = state.units.filter((u) => u.side === side).map((u) => {
       const hp = Math.max(0, Math.round(healthFrac(u) * 100));
       const cls = ['rost', u.id === selId ? 'sel' : '', u.destroyed || u.exited ? 'dead' : '', !actable.has(u.id) && !u.destroyed ? 'done' : ''].join(' ');
       return `<div class="${cls}" data-act="pick" data-arg="${u.id}"><div class="n"><span>${esc(u.name.toUpperCase())}</span><span>${u.exited ? 'EXIT' : u.destroyed ? 'KIA' : hp + '%'}</span></div>
         <div class="bar"><i style="width:${hp}%;background:${hpColor(hp / 100)}"></i></div>
-        <div class="bar heat"><i style="width:${Math.min(100, u.heat / 30 * 100)}%"></i></div></div>`;
+        <div class="bar heat"><i style="width:${Math.min(100, u.heat / 30 * 100)}%"></i></div>${notes && notes[u.id] ? `<div class="why ${notes[u.id].ok ? 'ok' : 'no'}">${notes[u.id].ok ? '🎯' : '✖'} ${esc(notes[u.id].text)}</div>` : ''}</div>`;
     }).join('');
   }
 
@@ -168,8 +168,8 @@ export class Hud {
         el.children[0].textContent = u.name.toUpperCase();
         el.children[1].firstElementChild.style.width = hp * 100 + '%';
         el.children[1].firstElementChild.style.background = hpColor(hp);
-        el.children[2].textContent = u.destroyed ? 'WRECK' : [u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
-        el.style.opacity = u.destroyed ? 0.45 : 1;
+        el.children[2].textContent = u.destroyed ? '✖ DESTROYED' : [u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
+        el.classList.toggle('dead', u.destroyed);
       }
     }
   }

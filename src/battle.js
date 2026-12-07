@@ -14,6 +14,7 @@ import { play, playMusic, MUSIC, radio } from './audio.js';
 import { settings } from './settings.js';
 import { esc } from './ui/hud.js';
 import { Tutorial } from './tutorial.js';
+import { shotReport, fireSummary } from './engine/targeting.js';
 import { saveMp } from './ui/mp.js';
 
 // Cheap checksum of the game state, used to detect multiplayer desyncs
@@ -58,6 +59,13 @@ export class Battle {
     hud.on('center', () => this.centerOnSelected());
     hud.on('auto', () => this.autoAct());
     hud.on('heatinfo', () => app.screens.heatGuide());
+    hud.on('target', (id) => {
+      if (!this.ui || this.ui.phase !== 'weapons') return;
+      const u = this.state.units[this.ui.unit], e = this.state.units[+id];
+      const r = shotReport(this.state, u, e);
+      if (r.ok) this.setTarget(+id, r.twist);
+      else { play('error'); this.app.hud.report(`✖ ${esc(e.name.toUpperCase())}: NO SHOT`, [esc(r.reason[0].toUpperCase() + r.reason.slice(1)) + '.'], 'en', 3200); }
+    });
     hud.on('details', (id) => { const u = this.state?.units[+id]; if (u) app.screens.mechInfo(u.chassis, u); });
     app.view.rig.onTap = (x, y) => this.onTap(x, y);
     this.unhookTags = null;
@@ -157,10 +165,22 @@ export class Battle {
       return this.next();
     }
     // player's turn
+    if (p.phase === 'weapons' && this.briefedTurn !== st.turn) { this.briefedTurn = st.turn; this.targetingBriefing(); }
     const keep = this.ui && p.units.includes(this.ui.unit) && this.ui.phase === p.phase;
     const uid = keep ? this.ui.unit : this.pickDefault(p);
     this.select(uid, p);
     this.tutorial?.check({ trigger: 'prompt', p, state: st });
+  }
+  // At the start of your weapon phase: which of your mechs can shoot, and why not
+  targetingBriefing() {
+    const st = this.state;
+    const mine = st.units.filter((u) => u.side === this.playerSide && !u.destroyed && !u.exited);
+    if (!mine.length) return;
+    const lines = mine.map((u) => {
+      const f = fireSummary(st, u, enemiesOf(st, u));
+      return `${f.ok ? '<span class="good">✓</span>' : '<span class="bad">✖</span>'} <b>${esc(u.name.toUpperCase())}</b>: ${esc(f.text)}`;
+    });
+    this.app.hud.report('🎯 TARGETING', lines, 'pl', 6500);
   }
   pickDefault(p) {
     // closest-to-enemy first in weapons, slowest first in movement
@@ -174,7 +194,15 @@ export class Battle {
     const mine = side === this.playerSide;
     this.app.hud.setTop(st.turn, st.phase === 'over' ? 'end' : st.phase, p ? (mine ? 'Your move' : st.sides[side].name) : '', mine);
     const actable = new Set(p && mine ? p.units : []);
-    this.app.hud.roster(st, this.playerSide, this.ui?.unit, actable);
+    let notes = null;
+    if (st.phase === 'weapons') {
+      notes = {};
+      for (const u of st.units) if (u.side === this.playerSide && !u.destroyed && !u.exited) {
+        const f = u.turn.attacked && !actable.has(u.id) && u.turn.fired.length ? { ok: true, text: 'fired' } : fireSummary(st, u, enemiesOf(st, u));
+        notes[u.id] = f.ok ? { ok: true, text: f.text === 'fired' ? 'fired' : `${f.targets} target${f.targets > 1 ? 's' : ''}` } : { ok: false, text: 'no shot' };
+      }
+    }
+    this.app.hud.roster(st, this.playerSide, this.ui?.unit, actable, notes);
   }
   async doAction(a) {
     if (this.busy || this.playing) return;
@@ -495,6 +523,9 @@ export class Battle {
       hl.push({ q: e.q, r: e.r, color: best.count ? C.target : 0x444455 });
     }
     b.setHighlights(hl);
+    // every enemy, with how many weapons can reach it or why not
+    const reps = enemiesOf(st, u).map((e) => ({ e, ...shotReport(st, u, e) })).sort((a, b) => (b.ok - a.ok) || a.dist - b.dist);
+    const chips = `<div class="tchips">${reps.map((r) => `<button class="tchip ${r.ok ? 'ok' : 'no'} ${t && r.e.id === t.id ? 'sel' : ''}" data-act="target" data-arg="${r.e.id}"><b>${esc(r.e.name.toUpperCase())}</b> <span>${r.dist}h · ${esc(r.short)}</span></button>`).join('')}</div>`;
     let extra;
     if (t) {
       b.showTargetLine(u, t, C.target);
@@ -509,7 +540,7 @@ export class Battle {
       const lvl = shutdownNeed(proj) ? 'danger' : eff.length ? 'hot' : '';
       const heatcast = `<div class="heatcast ${lvl}"><div class="hc1"><span>🔥 Heat after this turn: <b>${proj}</b>/30 <span class="k">(+${heat} weapons, +${Math.max(0, u.heatBuild)} moving, −${cool} sinks)</span></span><button class="btn small q" data-act="heatinfo">?</button></div>
         <div>${eff.length ? `Next turn: <span style="color:${lvl === 'danger' ? 'var(--red)' : 'var(--amber)'}">${eff.join(' · ')}</span>` : '<span style="color:var(--green)">No heat penalties ✓</span>'}</div></div>`;
-      extra = `<div class="row between" style="margin-top:6px"><span class="label">Target</span><b class="neon-m">${esc(t.name.toUpperCase())}</b><span class="mono">range ${pv.dist}</span>${!pv.los.ok ? '<span style="color:var(--red)">NO LOS</span>' : ''}</div>
+      extra = `${chips}<div class="row between" style="margin-top:6px"><span class="label">Target</span><b class="neon-m">${esc(t.name.toUpperCase())}</b><span class="mono">range ${pv.dist}</span>${!pv.los.ok ? '<span style="color:var(--red)">NO LOS</span>' : ''}</div>
         ${this.app.hud.weaponList(u, pv, this.ui.weapons)}
         <div class="stats"><span><span class="k">EXPECTED DAMAGE</span> ${ev.toFixed(1)}</span></div>
         ${heatcast}
@@ -524,7 +555,8 @@ export class Battle {
           <button class="btn small danger" data-act="fire" ${this.ui.weapons.size ? '' : 'disabled'}>Fire ✦</button>
         </div>`;
     } else {
-      extra = `<div class="hint" style="margin-top:8px">No target selected. Tap an enemy mech (red hexes are in your sights).</div>
+      const why = reps.find((r) => !r.ok);
+      extra = `${chips}<div class="hint" style="margin-top:8px">${reps.some((r) => r.ok) ? 'Tap a green target to aim at it.' : `This mech has no shot this turn${why ? `: the nearest enemy is ${esc(why.reason)}` : ''}. Try twisting the torso, or hold fire.`}</div>
         <div class="actbar" style="margin-top:8px">
           <button class="btn small" data-act="twist" data-arg="-1">⟲ Twist</button><button class="btn small" data-act="twist" data-arg="1">Twist ⟳</button>
           ${this.navButtons()}<button class="btn small" data-act="hold">Hold fire</button>

@@ -40,7 +40,18 @@ export class Fx {
     }
     for (const s of this.smokers.values()) {
       s.acc += dt;
-      if (s.acc > s.rate) { s.acc = 0; this.puff(s.obj.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, s.h, 0)), s.fire); }
+      s.emb = (s.emb || 0) + dt;
+      const base = () => s.obj.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3((Math.random() - 0.5) * 0.25, s.h, (Math.random() - 0.5) * 0.25));
+      if (s.acc > s.rate) {
+        s.acc = 0;
+        if (s.kind === 'wreck') this.wisp(base(), { color: 0x262220, opacity: 0.55, s0: 0.28, s1: 1.0, life: 2.6, rise: 0.95 });
+        else this.wisp(base(), { color: 0x9a9690, opacity: 0.28, s0: 0.2, s1: 0.6, life: 1.6, rise: 0.8 });
+      }
+      // a few glowing embers at the base of a wreck
+      if (s.kind === 'wreck' && s.emb > 0.35) {
+        s.emb = 0;
+        this.wisp(base(), { color: Math.random() < 0.5 ? 0xff7a1a : 0xffb040, opacity: 0.9, s0: 0.09, s1: 0.04, life: 0.9, rise: 0.45, additive: true, tex: getGlow() });
+      }
     }
   }
   add(obj, life, tick, ownMat = true) {
@@ -155,9 +166,22 @@ export class Fx {
     const drift = new THREE.Vector3((Math.random() - 0.5) * 0.4, 0.9 + Math.random() * 0.5, (Math.random() - 0.5) * 0.4);
     this.add(s, life, (k, dt) => { s.position.addScaledVector(drift, dt); s.scale.setScalar(size * (1 + k * 2)); m.opacity = (fire ? 0.8 : 0.5) * (1 - k); });
   }
-  // Persistent smoke from a damaged unit
-  setSmoke(id, obj, level, h = 1.2) {
-    if (level <= 0) { this.smokers.delete(id); return; }
-    this.smokers.set(id, { obj, acc: 0, rate: level >= 2 ? 0.12 : 0.3, fire: level >= 2, h });
+  // Small rising smoke particle: opts { color, opacity, s0, s1, life, rise, additive, tex }
+  wisp(p, o) {
+    const m = new THREE.SpriteMaterial({ map: o.tex || getSmoke(), color: o.color, transparent: true, opacity: o.opacity, depthWrite: false, blending: o.additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+    const s = new THREE.Sprite(m); s.position.copy(p); s.scale.setScalar(o.s0);
+    const v = new THREE.Vector3((Math.random() - 0.5) * 0.12 + 0.08, o.rise * (0.85 + Math.random() * 0.3), (Math.random() - 0.5) * 0.12);
+    this.add(s, o.life, (k, dt) => {
+      s.position.addScaledVector(v, dt);
+      s.scale.setScalar(o.s0 + (o.s1 - o.s0) * k);
+      m.opacity = o.opacity * (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85);
+    });
+  }
+  // Persistent smoke: kind 'wreck' (dark column + embers) or 'damaged' (pale wisps)
+  setSmoke(id, obj, kind, h = 0.4) {
+    if (!kind) { this.smokers.delete(id); return; }
+    const cur = this.smokers.get(id);
+    if (cur && cur.kind === kind) { cur.obj = obj; cur.h = h; return; }
+    this.smokers.set(id, { obj, acc: 0, emb: 0, rate: kind === 'wreck' ? 0.17 : 0.7, kind, h });
   }
 }
