@@ -30,6 +30,8 @@ export async function loadAssets(manifest, onProgress = () => {}) {
         const inner = new THREE.Group(); inner.add(root); inner.rotation.y = v.rotY || 0;
         wrap.add(inner);
         wrap.scale.setScalar(s);
+        // normalise clip names like "RobotArmature|Walk" -> "Walk"
+        for (const c of g.animations) c.name = c.name.split('|').pop();
         wrap.userData.clips = g.animations;
         assets.models[k] = wrap;
         assets.anims[k] = g.animations;

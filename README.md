@@ -32,10 +32,7 @@ Two phones on the same Wi-Fi, or one phone's hotspot. One taps **Local Multiplay
 | Asset | Author | License |
 |---|---|---|
 | Animated Mech Pack (4 animated mechs) | Quaternius | CC0 |
-| "Sentinel Mech" (poly.pizza/m/aGSpAN8ONud) | Tekano Bob | CC-BY 3.0 |
-| "Basic Mech" (poly.pizza/m/6DWG0Xex7td) | Mike Rezl | CC-BY 3.0 |
-| "Mech concept" (poly.pizza/m/51h2ELk0o6n) | Raul Yo | CC-BY 3.0 |
-| "Mech Assault Walker" (poly.pizza/m/6s3_n8xzzvo) | Alimayo Arango | CC-BY 3.0 |
+| Animated mechs from the Ultimate Space Kit (4 models) | Quaternius | CC0 |
 | Hexagon Kit, Nature Kit, Particle Pack, Crosshair Pack, Interface Sounds, Music Jingles, Casino Audio (dice) | Kenney | CC0 |
 | Kloppenheim 02 (Pure Sky) | Poly Haven | CC0 |
 | "kurt" space skybox | Calinou | CC0 |

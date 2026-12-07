@@ -95,6 +95,9 @@ export class UnitView {
       if (clips.length) {
         this.mixer = new THREE.AnimationMixer(this.model);
         for (const c of clips) this.actions[c.name] = this.mixer.clipAction(c);
+        // aliases for packs with different clip names
+        this.actions.Shoot ||= this.actions.Shoot_Big || this.actions.Shoot_Small;
+        this.actions.Punch ||= this.actions.Shoot_Small || this.actions.Kick;
         this.play('Idle', 0);
         if (this.actions.Idle) this.actions.Idle.time = Math.random() * 2;
       }

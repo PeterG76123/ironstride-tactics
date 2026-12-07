@@ -1,20 +1,20 @@
 // Third-party asset manifest. See CREDITS (in-game Credits screen) for licenses.
-// Mech bodies: Quaternius "Animated Mech Pack" (CC0) + Poly Pizza models (CC-BY 3.0).
+// Mech bodies: Quaternius "Animated Mech Pack" + "Ultimate Space Kit" mechs (all CC0, all animated).
 // Tiles/nature: Kenney Hexagon Kit + Nature Kit (CC0). FX: Kenney Particle Pack (CC0).
 export const MECH_BODIES = {
   // chassis: { model, tint (0..1 how much faction colour to blend), scaleX for bulk }
   skitter: { model: 'leela', wide: 0.9 },
-  needle: { model: 'basic', wide: 1.0 },
+  needle: { model: 'fox', wide: 1.0 },
   vesper: { model: 'george', wide: 0.95 },
   halberd: { model: 'mike', wide: 1.0 },
-  mantis: { model: 'concept', wide: 1.0 },
+  mantis: { model: 'flamingo', wide: 1.0 },
   bastion: { model: 'stan', wide: 1.05 },
-  warden: { model: 'sentinel', wide: 1.0 },
+  warden: { model: 'frog', wide: 1.1 },
   ravager: { model: 'mike', wide: 1.18 },
-  monolith: { model: 'walker', wide: 1.0 },
+  monolith: { model: 'bee', wide: 1.2 },
   juggernaut: { model: 'stan', wide: 1.25 },
 };
-export const ANIMATED = new Set(['leela', 'george', 'mike', 'stan']);
+export const ANIMATED = new Set(['leela', 'george', 'mike', 'stan']); // use separate texture files
 
 export const MANIFEST = {
   models: {
@@ -22,10 +22,10 @@ export const MANIFEST = {
     george: { url: 'mechs/george.glb', height: 1, tex: 'mechs/george.jpg' },
     mike: { url: 'mechs/mike.glb', height: 1, tex: 'mechs/mike.jpg' },
     stan: { url: 'mechs/stan.glb', height: 1, tex: 'mechs/stan.jpg' },
-    basic: { url: 'polymechs/basic.glb', height: 1 },
-    concept: { url: 'polymechs/concept.glb', height: 1 },
-    sentinel: { url: 'polymechs/sentinel.glb', height: 1 },
-    walker: { url: 'polymechs/walker.glb', height: 1 },
+    fox: { url: 'mechs2/fox.glb', height: 1 },
+    frog: { url: 'mechs2/frog.glb', height: 1 },
+    bee: { url: 'mechs2/bee.glb', height: 1 },
+    flamingo: { url: 'mechs2/flamingo.glb', height: 1 },
     // hex tiles (pointy-top, 1.0 across flats; rotated/scaled in board.js)
     't-grass': { url: 'tiles/grass.glb', raw: true },
     't-forest': { url: 'tiles/grass-forest.glb', raw: true },
@@ -107,10 +107,7 @@ export const MUSIC_FILES = { 0: 'assets/music/menu.ogg', 4: 'assets/music/menu.o
 
 export const CREDITS = [
   { what: 'Animated mech models (Leela, George, Mike, Stan)', who: 'Quaternius', lic: 'CC0', url: 'https://quaternius.com' },
-  { what: '"Sentinel Mech"', who: 'Tekano Bob', lic: 'CC-BY 3.0', url: 'https://poly.pizza/m/aGSpAN8ONud' },
-  { what: '"Basic Mech"', who: 'Mike Rezl', lic: 'CC-BY 3.0', url: 'https://poly.pizza/m/6DWG0Xex7td' },
-  { what: '"Mech concept"', who: 'Raul Yo', lic: 'CC-BY 3.0', url: 'https://poly.pizza/m/51h2ELk0o6n' },
-  { what: '"Mech Assault Walker"', who: 'Alimayo Arango', lic: 'CC-BY 3.0', url: 'https://poly.pizza/m/6s3_n8xzzvo' },
+  { what: 'Animated mechs from the Ultimate Space Kit', who: 'Quaternius', lic: 'CC0', url: 'https://poly.pizza/bundle/Ultimate-Space-Kit-YWh743lqGX' },
   { what: 'Hexagon Kit, Nature Kit, Particle Pack, Crosshair Pack, Interface Sounds, Music Jingles', who: 'Kenney (kenney.nl)', lic: 'CC0', url: 'https://kenney.nl' },
   { what: 'Night sky HDRI "Kloppenheim 02 (Pure Sky)"', who: 'Poly Haven', lic: 'CC0', url: 'https://polyhaven.com' },
   { what: 'Space skybox "kurt"', who: 'Calinou', lic: 'CC0', url: 'https://opengameart.org/content/kurt' },
