@@ -550,3 +550,7 @@ details summary { cursor: pointer; margin: 6px 0; }
 /* secondary button rows scroll with the page (main actions stay pinned to the bottom) */
 .actions.flow { position: static; background: none; padding-top: 10px; }
 .lcardpanel { text-align: left; max-width: 460px; } .lcardpanel .brief ul { padding-left: 18px; margin: 6px 0; } .lcardpanel .brief li { margin: 3px 0; }
+/* option rows: never squash labels; long rows become a 3-column grid */
+.seg .btn { min-width: min-content; letter-spacing: 0.05em; white-space: normal; line-height: 1.15; padding: 6px 6px; }
+.seg.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.seg.grid3 .btn { min-width: 0; }

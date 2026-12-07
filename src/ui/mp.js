@@ -223,7 +223,7 @@ export class Multiplayer {
     const tons = me.lance.reduce((t, id) => t + MECHS[id].tons, 0);
     const oppTons = opp ? opp.lance.reduce((t, id) => t + MECHS[id].tons, 0) : 0;
     const saved = host && loadMpSave();
-    const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="btn small ${this.map[key] === v ? 'on' : ''}" data-go="map" data-arg="${key}:${v}" ${host ? '' : 'disabled'}>${l}</button>`).join('')}</div>`;
+    const seg = (key, opts) => `<div class="seg${opts.length > 5 ? ' grid3' : ''}">${opts.map(([v, l]) => `<button class="btn small ${this.map[key] === v ? 'on' : ''}" data-go="map" data-arg="${key}:${v}" ${host ? '' : 'disabled'}>${l}</button>`).join('')}</div>`;
     const canStart = host && me.ready && opp?.ready && me.lance.length && opp.lance.length;
     const pool = this.hangar();
     if (pool) me.lance = me.lance.filter((id, i) => me.lance.slice(0, i + 1).filter((x) => x === id).length <= (pool[id] || 0)); // never more than you own

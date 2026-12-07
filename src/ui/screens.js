@@ -134,7 +134,7 @@ export class Screens {
       const n = S.lance.filter((x) => x === id).length;
       return mechCard(id, n ? `<span class="badge">×${n}</span>` : '', n > 0, 'addmech');
     }).join('');
-    const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="btn small ${S[key] === v ? 'on' : ''}" data-go="set" data-arg="${key}:${v}">${l}</button>`).join('')}</div>`;
+    const seg = (key, opts) => `<div class="seg${opts.length > 5 ? ' grid3' : ''}">${opts.map(([v, l]) => `<button class="btn small ${S[key] === v ? 'on' : ''}" data-go="set" data-arg="${key}:${v}">${l}</button>`).join('')}</div>`;
     this.set(`<div class="screen scroll"><div class="sheet panel">
       <div class="row between"><h2 class="neon">Free Battle</h2><button class="btn small" data-go="back">Back</button></div>
       <div class="row between"><h3>Your lance (${S.lance.length}/4 · ${tons} tons)</h3><button class="btn small" data-go="compare">Compare all</button></div>
