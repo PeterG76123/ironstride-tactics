@@ -196,6 +196,7 @@ export function totalArmor(u) { return Object.values(u.armor).reduce((s, v) => s
 export function totalStruct(u) { return Object.values(u.struct).reduce((s, v) => s + Math.max(0, v), 0); }
 // 0..1 health estimate used by AI and UI
 export function healthFrac(u) {
+  if (u.destroyed) return 0; // a kill is a kill, even with armor left on other limbs
   const a0 = Object.values(u.armorStart).reduce((s, v) => s + v, 0);
   const s0 = Object.values(u.structStart).reduce((s, v) => s + v, 0);
   return (totalArmor(u) + totalStruct(u) * 1.5) / (a0 + s0 * 1.5);
