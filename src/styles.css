@@ -554,3 +554,5 @@ details summary { cursor: pointer; margin: 6px 0; }
 .seg .btn { min-width: min-content; letter-spacing: 0.05em; white-space: normal; line-height: 1.15; padding: 6px 6px; }
 .seg.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .seg.grid3 .btn { min-width: 0; }
+
+.btn.dim { opacity: 0.45; filter: saturate(0.5); }

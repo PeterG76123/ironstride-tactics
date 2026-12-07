@@ -5,7 +5,7 @@ import { createBattle, act, prompt, enemiesOf, PHASES } from './engine/game.js';
 import { aiDecide } from './engine/ai.js';
 import { reachable, jumpTargets, pathOf, weaponPreview, physicalOptions, tmmFor, getHex, MODE_MOD, terrainCooling, arcOf, unitAt, blockerAt } from './engine/rules.js';
 import { key, distance, neighbor, dirToward, DIRS, DIR_NAMES, wrapDir } from './engine/hex.js';
-import { walkMP, runMP, jumpMP, isOperational, dissipation, LOC_NAMES, shutdownNeed, healthFrac, heatEffects, heatMovePenalty, legsLost, slotHit } from './engine/unit.js';
+import { walkMP, runMP, jumpMP, isOperational, dissipation, LOC_NAMES, shutdownNeed, healthFrac, heatEffects, heatMovePenalty, legsLost, slotHit, standBlock } from './engine/unit.js';
 import { prob2d6 } from './engine/rng.js';
 import { WEAPONS } from './data/weapons.js';
 import { TERRAIN } from './data/terrain.js';
@@ -48,6 +48,7 @@ export class Battle {
     hud.on('confirm', () => this.confirm());
     hud.on('still', () => this.doAction({ type: 'move', unit: this.ui.unit, mode: 'still' }));
     hud.on('stand', () => this.doAction({ type: 'stand', unit: this.ui.unit }));
+    hud.on('standwhy', () => { const sb = standBlock(this.state.units[this.ui.unit]); if (sb) this.explain(`Can't stand up: ${sb.short}`, [sb.text]); });
     hud.on('weapon', (i) => this.toggleWeapon(+i));
     hud.on('twist', (d) => this.setTwist(+d));
     hud.on('fire', () => this.fire());
@@ -549,7 +550,11 @@ export class Battle {
       info = `<div class="stats"><span><span class="k">COST</span> ${cost} MP${this.ui.mode !== 'jump' ? ` (${mpLeft} left)` : ''}</span><span><span class="k">DEFENSE</span> +${tmm}${TERRAIN[hx.t].woods ? ' +' + TERRAIN[hx.t].woods + ' woods' : ''}</span><span><span class="k">YOUR AIM</span> +${MODE_MOD[this.ui.mode]}</span><span><span class="k">HEAT</span> +${heat}${TERRAIN[hx.t].enterHeat ? ' (+magma)' : ''}</span><span class="k">${esc(TERRAIN[hx.t].name)}${hx.e ? ' · level ' + hx.e : ''}</span></div>
         <div class="facerow"><button class="btn small" data-act="face" data-arg="-1">◀ Turn</button><span class="facelbl"><b>Facing ${DIR_NAMES[d.f]}</b> ${relTxt}</span><button class="btn small" data-act="face" data-arg="1">Turn ▶</button><button class="btn small" data-act="faceenemy" ${en ? '' : 'disabled'}>Face enemy</button></div>
         <div class="hint">${this.ui.mode === 'jump' ? 'Jumping lets you land facing any direction for free.' : 'Turning costs 1 MP per hexside: the green lines show your new firing arc.'}</div>`;
-    } else if (u.prone) info = `<div class="hint" style="margin-top:6px">Your mech is down. Stand up (piloting roll) or stay prone.</div>`;
+    } else if (u.prone) {
+      const sb = standBlock(u);
+      info = sb && !u.turn.stood ? `<div class="hint" style="margin-top:6px;color:var(--amber)"><b>Can't stand up: ${esc(sb.short)}.</b> ${esc(sb.text)}</div>`
+        : `<div class="hint" style="margin-top:6px">Your mech is down. Stand up (2 MP and a piloting roll) or stay prone.</div>`;
+    }
     else {
       const lim = this.moveLimits(u);
       const en = enemiesOf(st, u).sort((a, b) => distance(u, a) - distance(u, b))[0];
@@ -563,7 +568,7 @@ export class Battle {
         ${modeBtn('walk', 'Walk', ws - u.turn.mpUsed)}${modeBtn('run', 'Run', rs - u.turn.mpUsed)}${js && !u.turn.stood ? modeBtn('jump', 'Jump', js) : ''}
       </div>
       <div class="actbar" style="margin-top:8px">
-        ${u.prone && !u.turn.stood ? `<button class="btn small amber" data-act="stand" ${walkMP(u) >= 2 ? '' : 'disabled'}>Stand up</button>` : ''}
+        ${u.prone && !u.turn.stood ? `<button class="btn small amber ${standBlock(u) ? 'dim' : ''}" data-act="${standBlock(u) ? 'standwhy' : 'stand'}">Stand up</button>` : ''}
         <button class="btn small" data-act="still">${u.turn.stood ? 'Stop here' : u.prone ? 'Stay down' : 'Don\'t move'}</button>
         ${p && p.units.length > 1 && !p.locked ? '<button class="btn small" data-act="next">Next ▸</button>' : ''}
         <button class="btn small primary" data-act="confirm" ${this.ui.dest ? '' : 'disabled'}>Move ✓</button>

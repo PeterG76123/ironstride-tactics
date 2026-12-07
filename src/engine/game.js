@@ -563,7 +563,7 @@ function applyCrit(state, u, loc, s, ev, src) {
       break;
     case 'gyro':
       u.gyroHits++;
-      if (u.gyroHits >= 2) { if (!u.prone) u.turn.mustFall = true; }
+      if (u.gyroHits >= 2) { if (!u.prone) u.turn.mustFall = true; log(state, ev, `${u.name}'s gyro is destroyed: it falls and can't stand up again.`, 'crit'); }
       else u.turn.psr.push({ reason: 'gyro hit', mod: 0 });
       break;
     case 'cockpit':

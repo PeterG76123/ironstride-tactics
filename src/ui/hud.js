@@ -236,12 +236,12 @@ export class Hud {
       if (!u || u.exited) return;
       const hv = this.healthView(u), hp = Math.round(hv.hp * 100);
       const heat = this.heatView(u).total;
-      const k = `${hp}|${hv.dead}|${heat}|${u.shutdown}|${u.prone}|${u.pilot.conscious}`;
+      const k = `${hp}|${hv.dead}|${heat}|${u.shutdown}|${u.prone}|${u.pilot.conscious}|${u.gyroHits}`;
       if (r.dataset.k === k) return;
       r.dataset.k = k;
       // status line: heat once it starts to bite, plus anything that stops the mech acting
       const st = r.querySelector('.rst');
-      const flags = hv.dead ? [] : [u.shutdown ? '<b class="bad">SHUTDOWN</b>' : '', !u.pilot.conscious ? '<b class="bad">PILOT KO</b>' : '', u.prone ? '<b class="warn">PRONE</b>' : ''].filter(Boolean);
+      const flags = hv.dead ? [] : [u.shutdown ? '<b class="bad">SHUTDOWN</b>' : '', !u.pilot.conscious ? '<b class="bad">PILOT KO</b>' : '', u.prone ? '<b class="warn">PRONE</b>' : '', u.gyroHits >= 2 ? '<b class="bad">NO GYRO</b>' : ''].filter(Boolean);
       const hot = !hv.dead && heat >= 5 ? `<span class="${heat >= 14 ? 'bad' : 'warn'}">🔥${heat}</span>` : '';
       st.innerHTML = [hot, ...flags].filter(Boolean).join(' ');
       st.style.display = st.innerHTML ? '' : 'none';

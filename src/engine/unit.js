@@ -163,6 +163,24 @@ export function walkMP(u) {
   if (lost === 1) w = Math.min(w, 1);
   return Math.max(0, w);
 }
+// Why a prone mech can't get up (null when it can try)
+export function standBlock(u) {
+  const lost = legsLost(u);
+  if (lost === 2) return { short: 'both legs destroyed', text: 'Both legs are destroyed, so this mech can never get up again. It can still turn its torso and fire from the ground (+2 to-hit while prone).' };
+  if (u.gyroHits >= 2) return { short: 'gyro destroyed', text: "Its gyro is destroyed, so it can't keep its balance. This mech stays down for the rest of the battle, but it can still fire from the ground (+2 to-hit while prone)." };
+  const w = walkMP(u);
+  if (w >= 2) return null;
+  const why = [];
+  if (lost === 1) why.push('a leg is destroyed');
+  for (const l of ['LL', 'RL']) {
+    if (locGone(u, l)) continue;
+    if (slotHit(u, l, 'hip')) why.push('hip damaged');
+    for (const k of ['uleg', 'lleg', 'foot']) if (slotHit(u, l, k)) why.push(SLOT_NAMES[k].toLowerCase() + ' hit');
+  }
+  const hp = heatMovePenalty(u.heat);
+  if (hp) why.push(`heat ${u.heat} costs ${hp} MP`);
+  return { short: `needs 2 MP, has ${w}`, text: `Standing up takes 2 MP and this mech only has ${w}${why.length ? ' (' + why.join(', ') + ')' : ''}.${hp ? ' Let it cool down and try again next turn.' : ''}` };
+}
 export function runMP(u) {
   if (legsLost(u) > 0) return walkMP(u);
   const hip = slotHit(u, 'LL', 'hip') || slotHit(u, 'RL', 'hip');
