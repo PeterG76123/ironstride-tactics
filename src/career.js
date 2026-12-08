@@ -8,6 +8,7 @@ import { makeRng } from './engine/rng.js';
 import { settings, saveSettings } from './settings.js';
 import { chassisPower, mechPower } from './engine/power.js';
 import { customValue, analyze, refitQuote, designOf } from './engine/design.js';
+import { weaponPrice, ammoPrice } from './data/weapons.js';
 import { OBJ_TYPES } from './engine/objectives.js';
 import { XP_LEVELS, MAX_LEVEL, applySkills, autoSpend, ARCHETYPES, recruitCost, learnBlock, respecCost, levelOf } from './engine/skills.js';
 
@@ -204,17 +205,54 @@ export function respec(c, pid) {
   return null;
 }
 // Mech Lab: apply a refit (validated, paid for) and custom names
-export function refit(c, uid, design) {
+export function refit(c, uid, design, store = null) {
   const m = c.mechs.find((x) => x.uid === uid);
   if (!m) return 'No such mech';
   if (m.wrecked || repairCost(m)) return 'Repair it first: the lab only refits mechs in full working order';
   const a = analyze(m.chassis, design);
   if (a.errors.length) return a.errors[0];
-  const q = refitQuote(m.chassis, designOf(m), design, price(m.chassis));
+  const cur = storageOf(c);
+  const next = store || cur;
+  if ([...Object.values(next.w), ...Object.values(next.a)].some((n) => n < 0)) return 'Storage would go below zero';
+  const q = refitQuote(m.chassis, designOf(m), design, price(m.chassis), cur, next);
   if (q.total > c.credits) return `Not enough credits (${q.total.toLocaleString()} cr needed)`;
   c.credits -= q.total;
+  c.storage = cleanStore(JSON.parse(JSON.stringify(next)));
   m.design = JSON.parse(JSON.stringify(design));
   m.armor = null; m.struct = null;
+  saveCareer(c);
+  return null;
+}
+// ---------------------------------------------------------------- parts storage
+// Weapons (by id, mods included) and ammo (tons, by weapon) that aren't fitted to a mech
+export function storageOf(c) { c.storage = c.storage || { w: {}, a: {} }; c.storage.w = c.storage.w || {}; c.storage.a = c.storage.a || {}; return c.storage; }
+function cleanStore(s) { for (const k of ['w', 'a']) for (const [id, n] of Object.entries(s[k] || {})) if (!n) delete s[k][id]; return s; }
+// better hardware reaches the market as your reputation grows
+const UNLOCK = [[0, ['SLAS', 'MLAS', 'SPL', 'FLAM', 'MG', 'RKT4', 'HRKT', 'AC2', 'PD']], [3, ['LLAS', 'MPL', 'RKT6', 'SK10', 'AC5']], [8, ['LPL', 'ION', 'SK15', 'AC10']], [15, ['HION', 'SK20', 'AC20']], [25, ['RAIL']]];
+export const RANK_AT = { 0: 'Recruit', 3: 'Mercenary', 8: 'Veteran', 15: 'Ace', 25: 'Legend' };
+export const weaponUnlockAt = (id) => UNLOCK.find(([, l]) => l.includes(id))?.[0] ?? 0;
+export function buyPart(c, kind, id) {
+  const st = storageOf(c);
+  if (kind === 'w') {
+    if (weaponUnlockAt(id) > (c.won || 0)) return `Unlocks at ${RANK_AT[weaponUnlockAt(id)]} rank`;
+    const p = weaponPrice(id);
+    if (c.credits < p) return 'Not enough credits';
+    c.credits -= p; st.w[id] = (st.w[id] || 0) + 1;
+  } else {
+    const p = ammoPrice(id);
+    if (c.credits < p) return 'Not enough credits';
+    c.credits -= p; st.a[id] = (st.a[id] || 0) + 1;
+  }
+  saveCareer(c);
+  return null;
+}
+export function sellPart(c, kind, id) {
+  const st = storageOf(c);
+  const bin = kind === 'w' ? st.w : st.a;
+  if (!(bin[id] > 0)) return 'Nothing to sell';
+  bin[id]--;
+  c.credits += Math.round((kind === 'w' ? weaponPrice(id) : ammoPrice(id)) * 0.5);
+  cleanStore(st);
   saveCareer(c);
   return null;
 }

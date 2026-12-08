@@ -15,6 +15,8 @@ import { openAcademy } from '../lesson-coach.js';
 import { OpsMap } from './opsmap.js';
 import { MechLab } from './mechlab.js';
 import { pilotsHTML, SkillTree } from './pilots.js';
+import { WEAPONS, WEAPON_GROUPS, weaponPrice, ammoPrice } from '../data/weapons.js';
+import { weaponIcon } from './icons.js';
 
 const cr = (n) => `${Math.round(n).toLocaleString()} cr`;
 const TYPE_LABEL = Object.fromEntries(Object.entries(K.OBJ_TYPES).map(([k, v]) => [k, v.label]));
@@ -106,6 +108,9 @@ export class CareerUI {
       back: () => this.s.title(),
       tab: (t) => this.hub(t),
       contract: (id) => this.contractScreen(id),
+      mtab: (g) => { this.mktTab = g; play('ui'); this.keepScroll(() => this.hub('market')); },
+      buypart: (arg) => { const [kind, id] = arg.split('|'); this.keepScroll(() => this.done(K.buyPart(this.c, kind, id), kind === 'w' ? `${WEAPONS[id].short} to storage` : `+1 t ${WEAPONS[id].short} ammo`)); },
+      sellpart: (arg) => { const [kind, id] = arg.split('|'); this.keepScroll(() => this.done(K.sellPart(this.c, kind, id), 'Sold')); },
       buy: (id) => {
         const was = K.freeUnlocked();
         const err = K.buy(this.c, id);
@@ -129,6 +134,8 @@ export class CareerUI {
     });
   }
   act(fn, ok) { this.done(fn(), ok); }
+  // re-render without jumping back to the top of a long list
+  keepScroll(fn) { const y = this.s.el.querySelector('.screen.scroll')?.scrollTop || 0; fn(); const sc = this.s.el.querySelector('.screen.scroll'); if (sc) { sc.classList.add('noanim'); sc.scrollTop = y; } }
   done(err, ok) {
     if (err) { play('error'); this.app.hud.banner(err.toUpperCase(), 'en', 1600); }
     else { play('confirm'); this.app.hud.banner(ok.toUpperCase(), 'pl', 1100); }
@@ -160,14 +167,37 @@ export class CareerUI {
       return this.mechCard(m.chassis, `<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED' : `Condition ${cond}%`}${m.loaner ? ' · LOANER' : ''}</div>
         ${m.design ? '<div class="cl" style="color:var(--amber)">🔧 Custom loadout</div>' : ''}
         <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">${rc ? `<button class="btn small" data-go="repair" data-arg="${m.uid}" ${c.credits >= rc ? '' : 'disabled'}>Repair ${cr(rc)}</button>` : ''}${m.loaner ? '' : `<button class="btn small" data-go="lab" data-arg="${m.uid}">🔧 Lab</button><button class="btn small" data-go="rename" data-arg="${m.uid}">✎</button><button class="btn small" data-go="sell" data-arg="${m.uid}">Sell ${cr(K.sellValue(m))}</button>`}</div>`, false, '', m.uid, K.mechName(m));
-    }).join('')}</div>${total ? `<div class="actions"><button class="btn primary" data-go="repairall" ${c.credits >= total ? '' : 'disabled'}>Repair all · ${cr(total)}</button></div>` : '<div class="hint">All mechs fully repaired.</div>'}`;
+    }).join('')}</div>${total ? `<div class="actions"><button class="btn primary" data-go="repairall" ${c.credits >= total ? '' : 'disabled'}>Repair all · ${cr(total)}</button></div>` : '<div class="hint">All mechs fully repaired.</div>'}${this.storageHTML(c)}`;
+  }
+  // Parts: buy weapons and ammo into storage, sell what's stored
+  partsHTML(c) {
+    const won = c.won || 0;
+    const tab = WEAPON_GROUPS.some((g) => g.id === this.mktTab) ? this.mktTab : WEAPON_GROUPS[0].id;
+    const G = WEAPON_GROUPS.find((g) => g.id === tab);
+    const st = K.storageOf(c);
+    return `<h3 style="margin-top:14px">Weapons & ammo</h3>
+      <div class="hint">Parts go into your storage. Fit them to a mech in the Mech Lab (Hangar → 🔧 Lab).</div>
+      <div class="ptabs">${WEAPON_GROUPS.map((g) => `<button class="ochip ${g.id === tab ? 'on' : ''}" data-go="mtab" data-arg="${g.id}">${esc(g.name)}</button>`).join('')}</div>
+      <div class="panel" style="padding:4px 10px">${G.ids.map((id) => {
+        const d = WEAPONS[id], lockAt = K.weaponUnlockAt(id), locked = lockAt > won, p = weaponPrice(id);
+        return `<div class="srow mk">${weaponIcon(id, 'wic c-' + d.cls)}<div style="flex:1"><b>${esc(d.name)}</b><div class="k">${d.count ? `${d.dmg}×${d.count}` : d.dmg} dmg · +${d.heat}H · ${d.l} hex · ${d.tons} t · ${d.slots} sl${st.w[id] ? ` · <span class="st">${st.w[id]} stored</span>` : ''}${d.ammo && st.a[id] ? ` · <span class="st">${st.a[id]} t ammo stored</span>` : ''}</div>${locked ? `<div class="k" style="color:var(--amber)">Unlocks at ${K.RANK_AT[lockAt]} rank (${lockAt} wins)</div>` : ''}</div>
+          <div class="mkb"><button class="btn small" data-go="buypart" data-arg="w|${id}" ${locked || c.credits < p ? 'disabled' : ''}>Buy ${cr(p)}</button>${d.ammo ? `<button class="btn small" data-go="buypart" data-arg="a|${id}" ${c.credits < ammoPrice(id) ? 'disabled' : ''}>+1 t ammo ${cr(ammoPrice(id))}</button>` : ''}</div></div>`;
+      }).join('')}</div>`;
+  }
+  storageHTML(c) {
+    const st = K.storageOf(c);
+    const ws = Object.entries(st.w).filter(([, n]) => n > 0), as = Object.entries(st.a).filter(([, n]) => n > 0);
+    if (!ws.length && !as.length) return '<h3 style="margin-top:14px">Storage</h3><div class="hint">Empty. Weapons you take off a mech in the Mech Lab, and parts you buy in the Market, wait here until you fit them.</div>';
+    return `<h3 style="margin-top:14px">Storage</h3><div class="hint">Unfitted parts. Fit them in the Mech Lab, or sell them for half price.</div>
+      <div class="panel storebox" style="padding:4px 10px">${ws.map(([id, n]) => `<div class="srow">${weaponIcon(id, 'wic c-' + WEAPONS[id].cls)}<div style="flex:1"><b>${esc(WEAPONS[id].name)}</b> <span class="k">×${n}</span></div><button class="btn small" data-go="sellpart" data-arg="w|${id}">Sell 1 +${cr(weaponPrice(id) / 2)}</button></div>`).join('')}
+      ${as.map(([id, n]) => `<div class="srow">${weaponIcon(id, 'wic c-' + WEAPONS[id].cls)}<div style="flex:1"><b>${esc(WEAPONS[id].short)} ammo</b> <span class="k">${n} t · ${WEAPONS[id].ammo} shots/t</span></div><button class="btn small" data-go="sellpart" data-arg="a|${id}">Sell 1 t +${cr(ammoPrice(id) / 2)}</button></div>`).join('')}</div>`;
   }
   marketHTML(c) {
     return `<div class="row between"><span class="hint">Prices scale with tonnage. Selling pays up to 45% of value in good condition, and at least 25% even if damaged or wrecked.</span><button class="btn small" data-go="compare">Compare all</button></div>
       <div class="cards">${MECH_ORDER.map((id) => {
         const p = K.price(id), own = c.mechs.filter((m) => m.chassis === id && !m.loaner).length;
         return this.mechCard(id, `<div class="price">${cr(p)}</div>${own ? `<div class="cl">Owned: ${own}</div>` : ''}<button class="btn small" style="margin-top:6px;width:100%" data-go="buy" data-arg="${id}" ${c.credits >= p ? '' : 'disabled'}>Buy</button>`, false, '', id);
-      }).join('')}</div>`;
+      }).join('')}</div>${this.partsHTML(c)}`;
   }
   pilotsHTML(c) { return pilotsHTML(c); }
 

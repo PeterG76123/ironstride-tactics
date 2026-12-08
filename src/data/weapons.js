@@ -60,3 +60,14 @@ export function weaponPrice(id) {
   return d.wmod ? b + Math.max(2000, Math.round((b * WEAPON_MODS[d.wmod].cost) / 500) * 500) : b;
 }
 export const ammoPrice = (id) => (WEAPONS[baseId(id)].cls === 'missile' ? 2000 : 1500); // per ton
+// families for the Mech Lab picker and the parts market
+export const WEAPON_GROUPS = [
+  { id: 'laser', name: 'Lasers', ids: ['SLAS', 'MLAS', 'LLAS'] },
+  { id: 'pulse', name: 'Pulse lasers', ids: ['SPL', 'MPL', 'LPL'] },
+  { id: 'ion', name: 'Ion cannons', ids: ['ION', 'HION'] },
+  { id: 'ac', name: 'Autocannons', ids: ['AC2', 'AC5', 'AC10', 'AC20'] },
+  { id: 'gun', name: 'Rail & guns', ids: ['RAIL', 'MG'] },
+  { id: 'rocket', name: 'Rockets', ids: ['RKT4', 'RKT6', 'HRKT'] },
+  { id: 'seeker', name: 'Seekers', ids: ['SK10', 'SK15', 'SK20'] },
+  { id: 'support', name: 'Flamers & defence', ids: ['FLAM', 'PD'] },
+];

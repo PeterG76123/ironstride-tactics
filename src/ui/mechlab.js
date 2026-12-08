@@ -2,7 +2,7 @@
 // armor, heat sinks, jump jets, ammo and mech-wide upgrades, all limited by
 // tonnage and critical slots. Changes are drafted, priced, then applied.
 import { MECHS, weightClass } from '../data/mechs.js';
-import { WEAPONS, WEAPON_MODS, BASE_WEAPONS, modAllowed, weaponPrice, ammoPrice, baseId } from '../data/weapons.js';
+import { WEAPONS, WEAPON_MODS, WEAPON_GROUPS, modAllowed, weaponPrice, ammoPrice, baseId } from '../data/weapons.js';
 import { LOCS, LOC_NAMES, buildUnit, walkMP, runMP } from '../engine/unit.js';
 import { UPGRADES, analyze, refitQuote, designOf, defaultDesign, upgradeTons, upgradeSlots, ARMOR_PRICE, SINK_PRICE, JET_PRICE } from '../engine/design.js';
 import { mechPower } from '../engine/power.js';
@@ -14,10 +14,8 @@ import * as K from '../career.js';
 
 const cr = (n) => `${Math.round(n).toLocaleString()} cr`;
 const t = (n) => `${Math.round(n * 2) / 2} t`;
-// better hardware reaches the market as your reputation grows
-const UNLOCK = [[0, ['SLAS', 'MLAS', 'SPL', 'FLAM', 'MG', 'RKT4', 'HRKT', 'AC2', 'PD']], [3, ['LLAS', 'MPL', 'RKT6', 'SK10', 'AC5']], [8, ['LPL', 'ION', 'SK15', 'AC10']], [15, ['HION', 'SK20', 'AC20']], [25, ['RAIL']]];
-const RANK_AT = { 0: 'Recruit', 3: 'Mercenary', 8: 'Veteran', 15: 'Ace', 25: 'Legend' };
-const unlockAt = (id) => UNLOCK.find(([, l]) => l.includes(id))?.[0] ?? 0;
+const unlockAt = (id) => K.weaponUnlockAt(id);
+const RANK_AT = K.RANK_AT;
 
 export class MechLab {
   constructor(app, ui) { this.app = app; this.ui = ui; }
@@ -30,7 +28,8 @@ export class MechLab {
     if (!m) return back();
     this.uid = uid; this.back = back;
     this.draft = JSON.parse(JSON.stringify(designOf(m)));
-    this.sel = null; this.picker = null;
+    this.store = JSON.parse(JSON.stringify(K.storageOf(c)));
+    this.sel = null; this.picker = null; this.pickTab = null;
     this.loc = this.draft.weapons[0]?.[1] || 'CT';
     this.fresh = true;
     this.render(false);
@@ -43,7 +42,8 @@ export class MechLab {
     const D = this.draft;
     const A = analyze(m.chassis, D);
     const cur = designOf(m);
-    const q = refitQuote(m.chassis, cur, D, K.price(m.chassis));
+    const ST = this.store;
+    const q = refitQuote(m.chassis, cur, D, K.price(m.chassis), K.storageOf(c), ST);
     const blocked = m.wrecked ? 'This mech is wrecked. Rebuild it in the Hangar first.' : K.repairCost(m) ? `Repair it first (${cr(K.repairCost(m))} in the Hangar): the lab only refits mechs in full working order.` : null;
     const pilot = c.pilots[0];
     const powNow = Math.round(mechPower(m, pilot)), powNew = Math.round(mechPower({ chassis: m.chassis, design: D }, pilot));
@@ -88,7 +88,7 @@ export class MechLab {
       <h3>Heat sinks, jump jets, ammo</h3>
       ${stepper('Heat sinks', D.sinks, 'sinks', `10 in the engine, extras ${t(1)} each · ${cr(SINK_PRICE)}${D.upgrades.includes('cryo') ? ' · cryo: 2 heat, 3 slots' : ''}`, !blocked && D.sinks > 10, !blocked)}
       ${stepper('Jump jets', D.jump, 'jets', `${t(MECHS[m.chassis].tons <= 55 ? 0.5 : MECHS[m.chassis].tons <= 85 ? 1 : 2)} each, up to ${M.walk} · ${cr(JET_PRICE)}`, !blocked && D.jump > 0, !blocked && D.jump < M.walk)}
-      ${ammoIds.map((id) => stepper(`${esc(WEAPONS[id].short)} ammo`, t(D.ammo[id] || 0), 'ammo|' + id, `${WEAPONS[id].ammo} shots per ton · ${cr(ammoPrice(id))}/t`, !blocked && (D.ammo[id] || 0) > 0, !blocked)).join('')}
+      ${ammoIds.map((id) => stepper(`${esc(WEAPONS[id].short)} ammo`, t(D.ammo[id] || 0), 'ammo|' + id, `${WEAPONS[id].ammo} shots per ton · ${ST.a[id] ? `<span class="st">${ST.a[id]} t in storage</span>` : `${cr(ammoPrice(id))}/t`}`, !blocked && (D.ammo[id] || 0) > 0, !blocked)).join('')}
       <h3>Upgrades</h3>
       <div class="lups">${Object.entries(UPGRADES).map(([k, U]) => {
         const on = D.upgrades.includes(k);
@@ -107,18 +107,21 @@ export class MechLab {
       selw: (i) => { i = +i; this.sel = this.sel === i ? null : i; this.picker = null; play('ui'); this.render(); },
       loc: (l) => { if (this.loc !== l) { this.loc = l; this.sel = null; this.picker = null; } play('ui'); this.render(); },
       add: (l) => { this.picker = this.picker === l ? null : l; this.sel = null; play('ui'); this.render(); },
-      pick: (id) => { D.weapons.push([id, this.picker, false]); const d = WEAPONS[id]; if (d.ammo && !D.ammo[id]) D.ammo[id] = 1; this.picker = null; play('select'); this.render(); },
+      pick: (id) => { D.weapons.push([id, this.picker, false]); this.autoAmmo(id); this.picker = null; play('select'); this.render(); },
+      pickst: (id) => { if (!(ST.w[id] > 0)) return; ST.w[id]--; D.weapons.push([id, this.picker, false]); this.autoAmmo(id); this.picker = null; play('select'); this.render(); },
+      ptab: (k) => { this.pickTab = k; play('ui'); this.render(); },
       move: (arg) => { const [i, l] = arg.split('|'); D.weapons[+i][1] = l; this.loc = l; play('select'); this.render(); },
       mod: (arg) => { const [i, k] = arg.split('|'); const w = D.weapons[+i]; w[0] = k ? `${baseId(w[0])}~${k}` : baseId(w[0]); play('select'); this.render(); },
-      sellw: (i) => { const id = baseId(D.weapons[+i][0]); D.weapons.splice(+i, 1); if (!D.weapons.some(([x]) => baseId(x) === id)) delete D.ammo[id]; this.sel = null; play('uiBack'); this.render(); },
+      sellw: (i) => { this.removeWeapon(+i, false); play('uiBack'); this.render(); },
+      stow: (i) => { this.removeWeapon(+i, true); play('select'); this.render(); },
       winfo: (id) => this.s.weaponInfo(id, {}),
       sinks: (d) => { D.sinks = Math.max(10, D.sinks + +d); play('ui'); this.render(); },
       jets: (d) => { D.jump = Math.max(0, Math.min(M.walk, D.jump + +d)); play('ui'); this.render(); },
       up: (k) => { D.upgrades = D.upgrades.includes(k) ? D.upgrades.filter((x) => x !== k) : [...D.upgrades, k]; play('select'); this.render(); },
-      reset: () => { this.draft = JSON.parse(JSON.stringify(designOf(m))); this.sel = null; play('uiBack'); this.render(); },
+      reset: () => { this.draft = JSON.parse(JSON.stringify(designOf(m))); this.store = JSON.parse(JSON.stringify(K.storageOf(this.c))); this.sel = null; play('uiBack'); this.render(); },
       stock: () => { this.draft = defaultDesign(m.chassis); this.sel = null; play('ui'); this.render(); },
       apply: () => {
-        const err = K.refit(this.c, m.uid, D);
+        const err = K.refit(this.c, m.uid, D, ST);
         if (err) { play('error'); this.app.hud.banner(err.toUpperCase().slice(0, 60), 'en', 2200); return; }
         play('confirm'); this.app.hud.banner('REFIT COMPLETE', 'pl', 1400);
         this.open(m.uid, this.back);
@@ -126,7 +129,16 @@ export class MechLab {
     });
     // steppers whose action carries an id after a '|'
     for (const b of this.s.el.querySelectorAll('[data-go^="ammo|"]')) {
-      b.onclick = (e) => { e.stopPropagation(); const id = b.dataset.go.split('|')[1]; D.ammo[id] = Math.max(0, (D.ammo[id] || 0) + +b.dataset.arg); if (!D.ammo[id]) delete D.ammo[id]; play('ui'); this.render(); };
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const id = b.dataset.go.split('|')[1], d = +b.dataset.arg;
+        // adding ammo uses stored tons first; removing it puts it in storage
+        if (d > 0 && ST.a[id] > 0) ST.a[id]--;
+        else if (d < 0 && (D.ammo[id] || 0) > 0) ST.a[id] = (ST.a[id] || 0) + 1;
+        D.ammo[id] = Math.max(0, (D.ammo[id] || 0) + d);
+        if (!D.ammo[id]) delete D.ammo[id];
+        play('ui'); this.render();
+      };
     }
     const rng = this.s.el.querySelector('[data-armor]');
     if (rng) {
@@ -186,23 +198,53 @@ export class MechLab {
     const moves = locs.filter((l) => l !== w[1] && A.free[l] - A.wslots[l] >= d.slots && (M.arms || (l !== 'LA' && l !== 'RA')));
     const mods = Object.entries(WEAPON_MODS).filter(([k]) => modAllowed(b, k));
     return `<div class="lwp">
-      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn small" data-go="winfo" data-arg="${id}">ⓘ Info</button><button class="btn small danger" data-go="sellw" data-arg="${i}">Sell +${cr(weaponPrice(id) / 2)}</button></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn small" data-go="winfo" data-arg="${id}">ⓘ Info</button><button class="btn small stbtn" data-go="stow" data-arg="${i}">⬇ To storage</button><button class="btn small danger" data-go="sellw" data-arg="${i}">Sell +${cr(weaponPrice(id) / 2)}</button></div>
       <div class="label" style="margin-top:6px">Mod (one per weapon)</div>
       <div class="seg grid2"><button class="btn small ${!d.wmod ? 'on' : ''}" data-go="mod" data-arg="${i}|">None</button>${mods.map(([k, Mo]) => `<button class="btn small ${d.wmod === k ? 'on' : ''}" data-go="mod" data-arg="${i}|${k}">${esc(d.cls === 'energy' && Mo.energyLabel ? Mo.energyLabel : Mo.label)}<span class="k"> ${esc(Mo.desc)} · +${t(Mo.tons)} · ${cr(weaponPrice(b + '~' + k) - weaponPrice(b))}</span></button>`).join('')}</div>
       <div class="label" style="margin-top:6px">Move to</div>
       <div class="seg">${moves.map((l) => `<button class="btn small" data-go="move" data-arg="${i}|${l}">${LOC_NAMES[l]}</button>`).join('') || `<span class="k">No other section has ${d.slots} free slot${d.slots > 1 ? 's' : ''}.</span>`}</div></div>`;
   }
+  // a newly fitted weapon gets a ton of ammo: from storage if there is some
+  autoAmmo(id) {
+    const D = this.draft, ST = this.store, b = baseId(id);
+    if (!WEAPONS[b].ammo || D.ammo[b]) return;
+    if (ST.a[b] > 0) ST.a[b]--;
+    D.ammo[b] = 1;
+  }
+  // take a weapon off; its ammo goes to storage once nothing else uses it
+  removeWeapon(i, toStore) {
+    const D = this.draft, ST = this.store;
+    const id = D.weapons[i][0], b = baseId(id);
+    D.weapons.splice(i, 1);
+    if (toStore) ST.w[id] = (ST.w[id] || 0) + 1;
+    if (!D.weapons.some(([x]) => baseId(x) === b) && D.ammo[b]) { ST.a[b] = (ST.a[b] || 0) + D.ammo[b]; delete D.ammo[b]; }
+    this.sel = null;
+  }
   pickerHTML(l, freeL, A, c) {
-    const won = c.won || 0;
-    const rows = BASE_WEAPONS.slice().sort((a, b) => WEAPONS[a].cls.localeCompare(WEAPONS[b].cls) || WEAPONS[a].tons - WEAPONS[b].tons).map((id) => {
+    const won = c.won || 0, ST = this.store;
+    const status = (id, owned = false) => {
       const d = WEAPONS[id];
-      const lock = unlockAt(id) > won ? `Unlocks at ${RANK_AT[unlockAt(id)]} rank (${unlockAt(id)} wins)` : null;
+      const lock = !owned && !d.base && unlockAt(id) > won ? `Unlocks at ${RANK_AT[unlockAt(id)]} rank (${unlockAt(id)} wins)` : null;
       const noRoom = d.slots > freeL ? `Needs ${d.slots} slots; ${LOC_NAMES[l]} has ${freeL} free` : null;
       const over = A.used + d.tons > A.max + 1e-6 ? `+${t(A.used + d.tons - A.max)} over: shed armor to fit` : null;
-      const why = lock || noRoom;
-      return `<div class="lpick ${why ? 'off' : ''}" ${why ? '' : `data-go="pick" data-arg="${id}"`}>${weaponIcon(id, 'wic c-' + d.cls)}<div style="flex:1"><b>${esc(d.name)}</b><div class="k">${d.count ? `${d.dmg}×${d.count}` : d.dmg} dmg · +${d.heat}H · ${d.l} hex · ${t(d.tons)} · ${d.slots} sl</div>${why ? `<div class="k" style="color:var(--amber)">${esc(why)}</div>` : over ? `<div class="k" style="color:var(--amber)">${esc(over)}</div>` : ''}</div><b class="pay">${cr(weaponPrice(id))}</b></div>`;
-    }).join('');
-    return `<div class="lpicker"><div class="label">Add to ${LOC_NAMES[l]} · ${freeL} free slot${freeL === 1 ? '' : 's'}</div>${rows}</div>`;
+      return { why: lock || noRoom, over };
+    };
+    const row = (id, go, price, extra = '') => {
+      const d = WEAPONS[id], { why, over } = status(id, go === 'pickst');
+      return `<div class="lpick ${why ? 'off' : ''} ${go === 'pickst' ? 'stored' : ''}" ${why ? '' : `data-go="${go}" data-arg="${id}"`}>${weaponIcon(id, 'wic c-' + d.cls)}<div style="flex:1"><b>${esc(d.name)}</b>${extra}<div class="k">${d.count ? `${d.dmg}×${d.count}` : d.dmg} dmg · +${d.heat}H · ${d.l} hex · ${t(d.tons)} · ${d.slots} sl</div>${why ? `<div class="k" style="color:var(--amber)">${esc(why)}</div>` : over ? `<div class="k" style="color:var(--amber)">${esc(over)}</div>` : ''}</div><b class="pay">${price}</b></div>`;
+    };
+    // tabs: storage (if anything is stored) and only the weapon families with something you can fit
+    const stored = Object.keys(ST.w).filter((id) => ST.w[id] > 0);
+    const groups = WEAPON_GROUPS.filter((g) => g.ids.some((id) => !status(id).why));
+    const tabs = [...(stored.length ? [{ id: 'store', name: `Storage (${stored.reduce((n, id) => n + ST.w[id], 0)})` }] : []), ...groups];
+    if (!tabs.length) return `<div class="lpicker"><div class="k" style="color:var(--amber)">Nothing fits: ${LOC_NAMES[l]} has ${freeL} free slot${freeL === 1 ? '' : 's'} and no unlocked weapon is that small.</div></div>`;
+    const tab = tabs.some((x) => x.id === this.pickTab) ? this.pickTab : (stored.some((id) => !status(id, true).why) ? 'store' : tabs.find((x) => x.id !== 'store')?.id || tabs[0].id);
+    const list = tab === 'store'
+      ? stored.map((id) => row(id, 'pickst', 'free', ` <span class="tag sttag">×${ST.w[id]} stored</span>`)).join('')
+      : WEAPON_GROUPS.find((g) => g.id === tab).ids.slice().sort((a, b) => (status(a).why ? 1 : 0) - (status(b).why ? 1 : 0)).map((id) => row(id, 'pick', cr(weaponPrice(id)))).join('');
+    return `<div class="lpicker"><div class="label">Add to ${LOC_NAMES[l]} · ${freeL} free slot${freeL === 1 ? '' : 's'}</div>
+      <div class="ptabs">${tabs.map((x) => `<button class="ochip ${x.id === 'store' ? 'stchip' : ''} ${x.id === tab ? 'on' : ''}" data-go="ptab" data-arg="${x.id}">${esc(x.name)}</button>`).join('')}</div>
+      <div class="plist2 ${tab === 'store' ? 'stlist' : ''}">${list}</div></div>`;
   }
   renameDialog(m, done = () => this.render(false)) {
     play('ui');

@@ -99,21 +99,48 @@ function unitPrice(chassis, k, chassisPrice) {
   if (k.startsWith('u:')) return Math.round((chassisPrice * UPGRADES[k.slice(2)].cost) / 1000) * 1000;
   return { sink: SINK_PRICE, jet: JET_PRICE, armor: ARMOR_PRICE }[k] || 0;
 }
-// Refit cost: new parts at full price, removed parts refunded at 50%, plus labour
-export function refitQuote(chassis, from, to, chassisPrice) {
-  const A = partsList(chassis, from), B = partsList(chassis, to);
+// add stored weapons/ammo to a parts list: what you own in total
+function withStore(list, store) {
+  if (!store) return list;
+  for (const [id, n] of Object.entries(store.w || {})) if (n) list.set('w:' + id, (list.get('w:' + id) || 0) + n);
+  for (const [id, t] of Object.entries(store.a || {})) if (t) list.set('a:' + id, (list.get('a:' + id) || 0) + t);
+  return list;
+}
+// Refit cost. Everything you own (fitted plus storage) is compared before and
+// after: new parts at full price, sold parts refunded at 50%, a mod costs the
+// difference in price, moving parts in or out of storage is free. Labour is
+// charged when the mech itself changes.
+export function refitQuote(chassis, from, to, chassisPrice, storeFrom = null, storeTo = null) {
+  const A = withStore(partsList(chassis, from), storeFrom), B = withStore(partsList(chassis, to), storeTo);
   let buy = 0, refund = 0;
   const lines = [];
-  for (const k of new Set([...A.keys(), ...B.keys()])) {
-    const d = (B.get(k) || 0) - (A.get(k) || 0);
+  const diff = new Map();
+  for (const k of new Set([...A.keys(), ...B.keys()])) { const d = (B.get(k) || 0) - (A.get(k) || 0); if (d) diff.set(k, d); }
+  // pair a removed weapon with an added variant of the same weapon: that's a mod change
+  for (const [k, d] of diff) {
+    if (!k.startsWith('w:') || d <= 0) continue;
+    for (const [k2, d2] of diff) {
+      if (!k2.startsWith('w:') || d2 >= 0 || baseId(k2.slice(2)) !== baseId(k.slice(2))) continue;
+      const n = Math.min(diff.get(k), -diff.get(k2));
+      if (n <= 0) continue;
+      const delta = weaponPrice(k.slice(2)) - weaponPrice(k2.slice(2));
+      if (delta > 0) buy += n * delta; else refund += -n * delta * 0.5;
+      lines.push({ k: 'mod:' + k2.slice(2) + '>' + k.slice(2), d: n, p: delta });
+      diff.set(k, diff.get(k) - n); diff.set(k2, diff.get(k2) + n);
+    }
+  }
+  for (const [k, d] of diff) {
     if (!d) continue;
     const p = unitPrice(chassis, k, chassisPrice);
     if (d > 0) buy += d * p; else refund += -d * p * 0.5;
     lines.push({ k, d, p });
   }
-  const moved = JSON.stringify(from.weapons.map((w) => w.slice(0, 2)).sort()) !== JSON.stringify(to.weapons.map((w) => w.slice(0, 2)).sort());
-  const changed = lines.length > 0 || moved;
-  const labour = changed ? Math.round((chassisPrice * LABOUR) / 500) * 500 : 0;
+  const designChanged = JSON.stringify(from) !== JSON.stringify(to);
+  const noAmmo = (d) => JSON.stringify({ ...d, ammo: null });
+  const refitWork = noAmmo(from) !== noAmmo(to); // loading ammo is free; refitting costs labour
+  const storeChanged = JSON.stringify(storeFrom || {}) !== JSON.stringify(storeTo || {});
+  const changed = designChanged || storeChanged;
+  const labour = refitWork ? Math.round((chassisPrice * LABOUR) / 500) * 500 : 0;
   return { buy: Math.round(buy), refund: Math.round(refund), labour, total: Math.round(buy - refund + labour), changed, lines };
 }
 // Extra resale value of parts beyond stock

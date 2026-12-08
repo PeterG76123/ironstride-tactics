@@ -695,3 +695,18 @@ details summary { cursor: pointer; margin: 6px 0; }
 .llegend { display: flex; justify-content: center; gap: 12px; font-size: 11px; color: var(--dim); margin-bottom: 6px; }
 .llegend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
 .lloc.sel { border-color: rgba(46, 246, 255, 0.6); background: rgba(46, 246, 255, 0.06); }
+
+/* ---- parts storage ---- */
+.ptabs { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+.ochip.stchip { border-color: rgba(255, 180, 46, 0.6); color: #ffd28a; }
+.ochip.stchip.on { background: rgba(255, 180, 46, 0.25); border-color: #ffb42e; color: #fff; }
+.plist2.stlist { border-left: 3px solid #ffb42e; padding-left: 6px; background: rgba(255, 180, 46, 0.05); border-radius: 6px; }
+.lpick.stored .pay { color: #ffb42e; }
+.sttag { border-color: rgba(255, 180, 46, 0.6) !important; color: #ffd28a !important; }
+.st { color: #ffb42e; }
+.btn.stbtn { border-color: rgba(255, 180, 46, 0.7); color: #ffd28a; }
+.storebox { border-color: rgba(255, 180, 46, 0.45) !important; background: rgba(255, 180, 46, 0.05); }
+.srow { display: flex; align-items: center; gap: 8px; padding: 6px 2px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.srow .wic { width: 22px; height: 22px; }
+.lstep > .row { flex: none; flex-wrap: nowrap; }
+.srow.mk { flex-wrap: wrap; } .srow.mk > div:nth-child(2) { min-width: 0; flex: 1 1 calc(100% - 40px); } .mkb { display: flex; gap: 6px; justify-content: flex-end; width: 100%; padding-left: 30px; }
