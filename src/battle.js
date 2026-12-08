@@ -401,6 +401,23 @@ export class Battle {
     if (phase === 'physical') return 'It is not next to an enemy it can punch or kick.';
     return 'It cannot act right now.';
   }
+  // When the chosen mode can't reach a single hex, say why and what still works
+  stuckReason(u) {
+    const ui = this.ui, st = this.state;
+    if (!ui?.mode || !ui.reach) return null;
+    if (ui.mode === 'jump') return ui.reach.jump?.size ? null : `No hex to land on within ${jumpMP(u)} hexes (too high, occupied or off the map).`;
+    if ([...ui.reach.dests.values()].some((ns) => ns[0].q !== u.q || ns[0].r !== u.r)) return null;
+    const have = ui.reach.mp;
+    let need = Infinity;
+    for (const n of reachable(st, u, ui.mode, 40).states.values()) if (n.q !== u.q || n.r !== u.r) need = Math.min(need, n.cost);
+    const ok = (m) => m !== ui.mode && [...reachable(st, u, m).dests.values()].some((ns) => ns[0].q !== u.q || ns[0].r !== u.r);
+    const alts = [];
+    if (ok('walk')) alts.push('WALK'); if (ok('run')) alts.push('RUN');
+    if (jumpMP(u) && !u.turn.stood && jumpTargets(st, u).size) alts.push('JUMP');
+    const turn = ui.mode === 'walk' && have >= 1 ? ' You can still turn on the spot: tap your own hex.' : '';
+    const cost = isFinite(need) ? `the cheapest step costs ${need} MP (rough ground and woods cost 2–3, each level up or down +1, turning +1 per hexside${ui.mode === 'run' ? ', and running only goes forward' : ''}) and you have ${have}` : 'cliffs or enemy mechs block every way out';
+    return `Nowhere to ${ui.mode} to: ${cost}.${turn} ${alts.length ? `Try ${alts.join(' or ')}, or` : 'You can'} choose Don't move.`;
+  }
   // Why a mech has no (or reduced) movement
   moveLimits(u) {
     const out = [];
@@ -580,7 +597,7 @@ export class Battle {
       const lim = this.moveLimits(u);
       const en = enemiesOf(st, u).sort((a, b) => distance(u, a) - distance(u, b))[0];
       const rel = en ? arcOf(u.facing, u, en) : null;
-      info = `<div class="hint" style="margin-top:6px">Facing <b>${DIR_NAMES[u.facing]}</b>${en ? ` · ${esc(en.name)} is ${rel === 'front' ? 'ahead' : rel === 'rear' ? 'behind you' : 'to your ' + rel}` : ''}. Pick a mode, then tap a highlighted hex${this.ui.mode === 'walk' ? ', or tap your own hex to turn in place' : ''}.</div>${lim.length ? `<div class="hint" style="color:var(--amber)">Movement limited: ${esc(lim.join(', '))}.</div>` : ''}`;
+      info = `<div class="hint" style="margin-top:6px">Facing <b>${DIR_NAMES[u.facing]}</b>${en ? ` · ${esc(en.name)} is ${rel === 'front' ? 'ahead' : rel === 'rear' ? 'behind you' : 'to your ' + rel}` : ''}. Pick a mode, then tap a highlighted hex${this.ui.mode === 'walk' ? ', or tap your own hex to turn in place' : ''}.</div>${lim.length ? `<div class="hint" style="color:var(--amber)">Movement limited: ${esc(lim.join(', '))}.</div>` : ''}${(() => { const why = this.stuckReason(u); return why ? `<div class="hint stuck">✖ ${esc(why)}</div>` : ''; })()}`;
     }
     const modeBtn = (m, label, mp) => `<button class="btn small ${this.ui.mode === m ? 'on' : ''}" data-act="mode" data-arg="${m}" ${mp > 0 && !u.prone ? '' : 'disabled'}>${label} ${mp}</button>`;
     const p = prompt(st);

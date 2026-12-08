@@ -723,3 +723,4 @@ details summary { cursor: pointer; margin: 6px 0; }
 .armlive { font-size: 13px; font-weight: 700; text-align: center; padding: 4px; border-radius: 6px; margin-bottom: 4px; }
 .armlive.good { color: var(--green); background: rgba(57, 255, 143, 0.08); }
 .armlive.bad { color: #ff6b84; background: rgba(255, 59, 92, 0.12); }
+.hint.stuck { color: #ff8a9a; background: rgba(255, 59, 92, 0.1); border-radius: 6px; padding: 4px 6px; margin-top: 4px; }

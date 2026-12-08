@@ -36,7 +36,13 @@ export const sellValue = (m) => {
 };
 function fullUnit(m) { return typeof m === 'string' ? buildUnit(m) : buildUnit(m.chassis, { design: m.design }); }
 // a custom name is a variant of the model: "Mantis (Spider)"
-export const mechName = (m) => (m.name ? `${MECHS[m.chassis].name} (${m.name})` : MECHS[m.chassis].name);
+export const mechName = (m) => (m.name ? `${MECHS[m.chassis].name} (${variantName(m)})` : MECHS[m.chassis].name);
+// a variant called "Juggernaut Heavy" on a Juggernaut shows as "Juggernaut (Heavy)"
+export function variantName(m) {
+  const base = MECHS[m.chassis].name, n = (m.name || '').trim();
+  const cut = n.toLowerCase().startsWith(base.toLowerCase() + ' ') ? n.slice(base.length).trim() : n;
+  return cut || n;
+}
 export function conditionFrac(m) {
   if (m.wrecked) return 0;
   const u = fullUnit(m);
