@@ -105,7 +105,7 @@ export function mechThumb(id) {
     const tex = assets.textures[body.model];
     model.traverse((o) => {
       if (!o.isMesh) return;
-      o.material = [].concat(o.material).map((m) => { const c = m.clone(); c.transparent = false; c.opacity = 1; if (tex && ANIMATED.has(body.model)) { c.map = tex; c.color = new THREE.Color(0xffffff); } return c; });
+      o.material = [].concat(o.material).map((m) => { if (m.userData?.fx || m.userData?.glow) return m; const c = m.clone(); c.transparent = false; c.opacity = 1; if (tex && ANIMATED.has(body.model)) { c.map = tex; c.color = new THREE.Color(0xffffff); } return c; });
       if (o.material.length === 1) o.material = o.material[0];
     });
     const clips = src.userData.clips || [];

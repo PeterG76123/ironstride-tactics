@@ -27,6 +27,12 @@ export const MECHS = {
     weapons: [['LLAS', 'LA'], ['MPL', 'RA'], ['RKT4', 'LT'], ['MLAS', 'RT']], ammo: { RKT4: 1 },
     model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'hand', shoulders: 'L', head: 'top', bulk: 1.0 },
   },
+  bounder: {
+    name: 'Bounder', code: 'BND-5J', tons: 50, walk: 5, jump: 5, sinks: 12, arms: true,
+    role: 'Jump Brawler', desc: 'Big jump legs, five jets and a kick that dents armor. It lands in the middle of a fight, hits hard, and leaps clear before the return fire arrives.',
+    weapons: [['MLAS', 'LA'], ['MLAS', 'RA'], ['RKT6', 'CT'], ['SLAS', 'HD']], ammo: { RKT6: 1 },
+    model: { legs: 'bird', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'none', head: 'top', bulk: 1.0 },
+  },
   mantis: {
     name: 'Mantis', code: 'MNT-7', tons: 55, walk: 5, jump: 0, sinks: 12, arms: true,
     role: 'Sniper', desc: 'Long-legged and long-ranged. An ion cannon on the right arm and a seeker rack on the back.',
@@ -64,5 +70,5 @@ export const MECHS = {
     model: { legs: 'human', torso: 'box', armL: 'hand', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.45 },
   },
 };
-export const MECH_ORDER = ['skitter', 'needle', 'vesper', 'halberd', 'mantis', 'bastion', 'warden', 'ravager', 'monolith', 'juggernaut'];
+export const MECH_ORDER = ['skitter', 'needle', 'vesper', 'halberd', 'bounder', 'mantis', 'bastion', 'warden', 'ravager', 'monolith', 'juggernaut'];
 export function weightClass(tons) { return tons < 40 ? 'LIGHT' : tons < 60 ? 'MEDIUM' : tons < 80 ? 'HEAVY' : 'ASSAULT'; }

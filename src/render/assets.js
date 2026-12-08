@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { buildBounder } from './bounder.js';
+const BUILT = { bounder: buildBounder };
 
 export const assets = { models: {}, anims: {}, textures: {}, loaded: false };
 const BASE = import.meta.env.BASE_URL + 'assets/';
@@ -48,6 +50,15 @@ export async function loadAssets(manifest, onProgress = () => {}) {
     }
     onProgress(++done / Math.max(1, entries.length));
   }));
+  // mechs built in code rather than downloaded, normalised the same way (1 unit tall, centred on the ground)
+  for (const [key, build] of Object.entries(BUILT)) {
+    const root = build();
+    const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3());
+    root.position.set(-(box.min.x + size.x / 2), -box.min.y, -(box.min.z + size.z / 2));
+    const wrap = new THREE.Group(); wrap.add(root); wrap.scale.setScalar(1 / size.y);
+    wrap.userData.clips = root.userData.clips;
+    assets.models[key] = wrap; assets.anims[key] = root.userData.clips;
+  }
   assets.loaded = true;
 }
 

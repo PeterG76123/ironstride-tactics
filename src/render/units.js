@@ -78,6 +78,8 @@ export class UnitView {
         if (!o.isMesh) return;
         o.castShadow = true;
         const mats = (Array.isArray(o.material) ? o.material : [o.material]).map((m) => {
+          if (m.userData?.fx) return m; // jet flames etc: transparent effects, left untouched
+          if (m.userData?.glow) { const g = m.clone(); g.emissiveIntensity *= 1.1; return g; } // visors, lenses, vents keep their glow
           const c = m.clone();
           if (tex && ANIMATED.has(body.model)) { c.map = tex; c.color = new THREE.Color(0xffffff); }
           // fully solid: some source models ship semi-transparent glass parts
