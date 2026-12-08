@@ -661,3 +661,32 @@ details summary { cursor: pointer; margin: 6px 0; }
 .lfoot .why { font-size: 12px; }
 .screen.noanim { animation: none; }
 .seg.grid2 .btn { display: block; height: auto; min-height: 44px; }
+
+/* ---- pilots: levels, skill trees, hiring board ---- */
+.plvl { font-family: var(--display); color: var(--amber); letter-spacing: 0.08em; }
+.pperks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.pperk { display: inline-flex; align-items: center; gap: 2px; padding: 2px 7px 2px 4px; border-radius: 999px; border: 1px solid; font-size: 11px; background: rgba(5, 10, 20, 0.6); }
+.pcard.recruit { border-color: rgba(255, 210, 62, 0.35); }
+.tpoints { text-align: center; padding: 6px; border-radius: 8px; font-family: var(--display); letter-spacing: 0.08em; font-size: 12px; color: var(--dim); border: 1px dashed rgba(255, 255, 255, 0.2); }
+.tpoints.on { color: #ffd23e; border: 1px solid rgba(255, 210, 62, 0.7); background: rgba(255, 210, 62, 0.08); animation: oflagPulse 1.6s ease-in-out infinite; }
+.tbr .btn .k { font-size: 10px; opacity: 0.8; }
+.tgrid { display: flex; flex-direction: column; gap: 14px; padding: 8px 0; }
+.trow { position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 6px; }
+.trow.link::before { content: ''; position: absolute; top: -14px; left: 50%; width: 2px; height: 14px; background: var(--bc); opacity: 0.45; }
+.ttier { position: absolute; left: 0; top: 18px; font-family: var(--display); font-size: 10px; color: var(--dim); }
+.tor { align-self: center; font-size: 11px; color: var(--dim); margin-top: -14px; }
+.tnode { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 84px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.thex { display: grid; place-items: center; width: 56px; height: 62px; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); background: #1a2233; color: #59647a; padding: 14px; box-sizing: border-box; }
+.thex svg { width: 100%; height: 100%; }
+.tname { font-size: 11px; line-height: 1.15; text-align: center; color: var(--dim); }
+.tnode.own .thex { background: var(--bc); color: #05060d; box-shadow: 0 0 12px var(--bc); }
+.tnode.own .tname { color: #fff; }
+.tnode.avail .thex { background: #24314a; color: var(--bc); animation: oflagPulse 1.4s ease-in-out infinite; outline: 2px solid var(--bc); }
+.tnode.next .thex { background: #202a3e; color: #9aa6c0; }
+.tnode.lock { opacity: 0.55; }
+.tnode.sel .tname { color: var(--bc); font-weight: 700; }
+.tnode.sel .thex { transform: scale(1.08); }
+.tinfo { padding: 10px 12px; }
+.crew { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 6px; }
+.crewrow { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; font-size: 13px; padding: 4px 8px; border-radius: 6px; background: rgba(46, 246, 255, 0.06); }
+.pcard .mini, .tree .mini { width: 100%; display: block; }

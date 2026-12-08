@@ -22,7 +22,7 @@ for (let run = 0; run < N; run++) {
     // repair everything we can afford, keep a buffer
     for (const m of c.mechs) if (K.repairCost(m) && K.repairCost(m) <= c.credits) K.repair(c, m.uid);
     c = K.loadCareer();
-    if (c.pilots.length < Math.min(4, c.mechs.length) && c.credits > 60000) K.hire(c, 'rookie');
+    if (c.pilots.length < Math.min(4, c.mechs.length) && c.recruits?.length) { const r = c.recruits.slice().sort((a, b) => a.cost - b.cost)[0]; if (c.credits > r.cost + 30000) K.hire(c, r.id); }
     c = K.loadCareer();
     const cheapest = MECH_ORDER.filter((id) => K.price(id) + 40000 <= c.credits).sort((a, b) => K.price(b) - K.price(a))[0];
     if (cheapest && c.mechs.length < 4) K.buy(c, cheapest);

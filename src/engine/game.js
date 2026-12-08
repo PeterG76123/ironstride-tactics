@@ -133,7 +133,9 @@ function startTurn(state, ev) {
   for (const u of state.units) { u.turn = freshTurn(); }
   // initiative
   let rolls;
-  do { rolls = state.sides.map(() => roll2d6(state)); } while (rolls[0].total === rolls[1].total);
+  // Tactician: +1 for a side with an operational pilot who has it
+  const tac = state.sides.map((s) => (state.units.some((u) => u.side === s.id && isOperational(u) && u.pilot.skills?.includes('c4')) ? 1 : 0));
+  do { rolls = state.sides.map((s, i) => { const r = roll2d6(state); return tac[i] ? { ...r, total: r.total + 1, bonus: 1 } : r; }); } while (rolls[0].total === rolls[1].total);
   const winner = rolls[0].total > rolls[1].total ? 0 : 1;
   state.initiative = { rolls, winner, loser: 1 - winner };
   ev.push({ t: 'turn', turn: state.turn });
@@ -603,7 +605,7 @@ function pilotHit(state, u, n, ev, why, src) {
   ev.push({ t: 'pilot', unit: u.id, hits: u.pilot.hits, why });
   log(state, ev, `${u.pilot.name} is injured (${why}), ${u.pilot.hits}/6 wounds.`, 'crit');
   if (u.pilot.hits >= 6) return kill(state, u, ev, 'pilot killed', src);
-  if (u.pilot.conscious) {
+  if (u.pilot.conscious && !(u.pilot.hits === 1 && u.pilot.skills?.includes('c1'))) {
     const r = roll2d6(state).total;
     if (r < CONSCIOUS_NEED[u.pilot.hits]) {
       u.pilot.conscious = false;
@@ -615,6 +617,10 @@ function pilotHit(state, u, n, ev, why, src) {
 
 // Piloting skill roll. Returns true on success.
 function psr(state, u, ev, reason, mod) {
+  if (u.pilot.skills?.includes('p4') && u.gyroHits < 2) {
+    log(state, ev, `${u.name} keeps its balance (${reason}): Iron Balance.`, '');
+    return true;
+  }
   const mods = pilotingMods(u);
   const need = Math.max(2, u.pilot.piloting + mods.reduce((s, m) => s + m.v, 0) + mod);
   const roll = roll2d6(state);
@@ -676,8 +682,10 @@ function heatPhase(state, ev) {
     }
     ev.push({ t: 'heat', unit: u.id, from, to: u.heat, gen, diss });
     if (u.heat !== from) log(state, ev, `${u.name} heat ${from} → ${u.heat} (+${gen} / -${diss}).`, u.heat >= 14 ? 'warn' : '');
+    const cool = u.pilot.skills?.includes('c2a') ? 2 : 0; // Cool Head
+    const sneed = (h) => { const n = shutdownNeed(h); return n >= 99 || !n ? n : Math.max(0, n - cool); };
     if (u.stranded) { /* powered down until a lancemate reaches it */ } else if (u.shutdown) {
-      const need = shutdownNeed(u.heat);
+      const need = sneed(u.heat);
       if (need === 0) restart(state, u, ev);
       else if (need < 99) {
         const r = roll2d6(state).total;
@@ -685,7 +693,7 @@ function heatPhase(state, ev) {
         else log(state, ev, `${u.name} fails to restart (rolled ${r}, needed ${need}).`, 'warn');
       }
     } else {
-      const need = shutdownNeed(u.heat);
+      const need = sneed(u.heat);
       if (need >= 99) shutdown(state, u, ev, 'automatic');
       else if (need > 0) {
         const r = roll2d6(state);
@@ -694,7 +702,7 @@ function heatPhase(state, ev) {
         else log(state, ev, `${u.name} overrides shutdown (rolled ${r.total}, needed ${need}).`, 'warn');
       }
     }
-    const an = ammoBlowNeed(u.heat);
+    const an = ammoBlowNeed(u.heat) ? Math.max(0, ammoBlowNeed(u.heat) - cool) : 0;
     if (an && !u.destroyed) {
       const r = roll2d6(state).total;
       if (r < an) {

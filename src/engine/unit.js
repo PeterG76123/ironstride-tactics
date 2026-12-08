@@ -212,11 +212,13 @@ export function jumpMP(u) {
 export function dissipation(u) {
   let lost = 0;
   for (const l of LOCS) for (const s of u.slots[l]) if (s.k === 'sink' && s.hit) lost += s.v || 1;
+  if (u.pilot?.skills?.includes('c2b')) lost -= 1; // Heat Discipline
   return u.sinks - lost;
 }
 export function pilotingMods(u) {
   const mods = [];
   if (u.gyroHits) mods.push({ label: 'Gyro damage', v: 3 * u.gyroHits });
+  if (u.pilot?.bond) mods.push({ label: 'Mech Bond', v: -1 });
   if (u.upgrades?.gyro && !LOCS.some((l) => u.slots[l].some((s) => s.k === 'stab' && s.hit))) mods.push({ label: 'Gyro stabiliser', v: -1 });
   for (const l of ['LL', 'RL']) {
     if (locGone(u, l)) { mods.push({ label: 'Leg destroyed', v: 5 }); continue; }

@@ -30,7 +30,8 @@ export function unitPower(u, pilot = u.pilot) {
 // G4/P5 = 1.0; each gunnery step is worth about 15%, piloting about 5%
 export function pilotMult(p) {
   const g = p?.gunnery ?? 4, pi = p?.piloting ?? 5;
-  return Math.max(0.5, 1 + (4 - g) * 0.15 + (5 - pi) * 0.05);
+  const perks = (p?.skills || []).filter((id) => !['g1', 'g3', 'p1', 'p3'].includes(id)).length;
+  return Math.max(0.5, 1 + (4 - g) * 0.15 + (5 - pi) * 0.05 + perks * 0.03);
 }
 // an owned career mech, with its Mech Lab loadout
 export function mechPower(m, pilot) {

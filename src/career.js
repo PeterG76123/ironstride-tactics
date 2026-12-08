@@ -9,14 +9,15 @@ import { settings, saveSettings } from './settings.js';
 import { chassisPower, mechPower } from './engine/power.js';
 import { customValue, analyze, refitQuote, designOf } from './engine/design.js';
 import { OBJ_TYPES } from './engine/objectives.js';
+import { XP_LEVELS, MAX_LEVEL, applySkills, autoSpend, ARCHETYPES, recruitCost, learnBlock, respecCost, levelOf } from './engine/skills.js';
 
 const KEY = 'ironstride-tactics-career';
 export const START_CREDITS = 210000;
 export const STARTERS = ['skitter', 'needle', 'vesper'];
 export const FREE_UNLOCK_MECHS = 4;
 export const TRAINING_PAY = 25000;
-export const HIRE = { rookie: { cost: 25000, gunnery: 5, piloting: 6, label: 'Rookie' }, veteran: { cost: 70000, gunnery: 4, piloting: 5, label: 'Veteran' } };
-export const MAX_PILOTS = 4;
+export const MAX_PILOTS = 6; // barracks; a lance still deploys at most 4
+export const RECRUITS = 4;
 const STORY_NEEDS = [3, 4, 4, 4, 4]; // mechs owned before each story contract appears
 const RANKS = [[0, 'Recruit'], [3, 'Mercenary'], [8, 'Veteran'], [15, 'Ace'], [25, 'Legend']];
 
@@ -48,12 +49,37 @@ export function repairCost(m) {
   let c = 0;
   for (const k of Object.keys(u.armor)) c += Math.max(0, u.armor[k] - Math.max(0, m.armor?.[k] ?? u.armor[k])) * 60;
   for (const k of Object.keys(u.struct)) c += Math.max(0, u.struct[k] - Math.max(0, m.struct?.[k] ?? u.struct[k])) * 300;
+  c *= m.repairMult || 1; // Quartermaster
   if (m.wrecked) c += price(m.chassis) * (m.wreckRate ?? 0.3);
   return Math.round(c / 500) * 500;
 }
 
 // ---------------------------------------------------------------- save / load
-export function loadCareer() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } }
+export function loadCareer() { try { return migrate(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch { return null; } }
+// v2: pilots carry XP totals and skill trees instead of the old 4-XP steps
+function migrate(c) {
+  if (!c) return c;
+  let dirty = false;
+  for (const p of c.pilots) {
+    if (p.skills) continue;
+    const skills = [];
+    if (p.gunnery <= 4) skills.push('g1');
+    if (p.gunnery <= 3) skills.push('g3');
+    if (p.piloting <= 5) skills.push('p1');
+    if (p.piloting <= 4) skills.push('p3');
+    p.baseG = p.gunnery + skills.filter((x) => x[0] === 'g').length;
+    p.baseP = p.piloting + skills.filter((x) => x[0] === 'p').length;
+    if (p.baseG === 5) delete p.baseG;
+    if (p.baseP === 6) delete p.baseP;
+    p.skills = skills;
+    p.xp = XP_LEVELS[Math.min(MAX_LEVEL, skills.length)] + Math.round((p.xp || 0) * 40);
+    applySkills(p);
+    dirty = true;
+  }
+  if (!c.recruits) { c.recruits = genRecruits(c); dirty = true; }
+  if (dirty) saveCareer(c);
+  return c;
+}
 export function saveCareer(c) { localStorage.setItem(KEY, JSON.stringify(c)); }
 export function deleteCareer() { localStorage.removeItem(KEY); }
 export function freeUnlocked() { return !!settings.freeUnlocked; }
@@ -68,11 +94,12 @@ export function newCareer({ callsign, faction, starter }) {
   const seed = (Date.now() % 1e9) | 0;
   const c = {
     v: 1, seed, callsign, faction, credits: START_CREDITS - price(starter), nextId: 1,
-    mechs: [], pilots: [{ id: 0, name: callsign, gunnery: 4, piloting: 5, xp: 0, kills: 0, missions: 0, commander: true }],
+    mechs: [], pilots: [applySkills({ id: 0, name: callsign, xp: XP_LEVELS[2], skills: ['g1', 'p1'], kills: 0, missions: 0, commander: true })],
     contracts: [], story: 0, won: 0, lost: 0, earned: 0, trainingPaid: false, pending: null, log: [],
   };
   addMech(c, starter);
   c.contracts = genBoard(c);
+  c.recruits = genRecruits(c);
   saveCareer(c);
   return c;
 }
@@ -117,17 +144,62 @@ export function repair(c, uid) {
   const cost = repairCost(m);
   if (c.credits < cost) return 'Not enough credits';
   c.credits -= cost;
-  m.armor = null; m.struct = null; m.wrecked = false; delete m.wreckRate;
+  m.armor = null; m.struct = null; m.wrecked = false; delete m.wreckRate; delete m.repairMult;
   saveCareer(c);
   return null;
 }
-export function hire(c, kind) {
-  const h = HIRE[kind];
-  if (c.pilots.length >= MAX_PILOTS) return 'Your barracks are full (4 pilots)';
-  if (c.credits < h.cost) return 'Not enough credits';
-  c.credits -= h.cost;
-  const rng = makeRng(c.seed + c.nextId * 31);
-  c.pilots.push({ id: c.nextId++, name: pilotName(rng), gunnery: h.gunnery, piloting: h.piloting, xp: 0, kills: 0, missions: 0 });
+export function hire(c, rid) {
+  const r = (c.recruits || []).find((x) => x.id === rid);
+  if (!r) return 'That pilot has already found other work';
+  if (c.pilots.length >= MAX_PILOTS) return `Your barracks are full (${MAX_PILOTS} pilots)`;
+  if (c.credits < r.cost) return 'Not enough credits';
+  c.credits -= r.cost;
+  const p = { id: c.nextId++, name: r.name, xp: r.xp, skills: [...r.skills], archetype: r.archetype, kills: 0, missions: 0 };
+  c.pilots.push(applySkills(p));
+  c.recruits = c.recruits.filter((x) => x !== r);
+  saveCareer(c);
+  return null;
+}
+// The hiring board: candidates arrive with XP already spent in their own trees
+export function genRecruits(c) {
+  c.recruitRolls = c.recruitRolls || 0;
+  const rng = makeRng((c.seed | 0) + ((c.won || 0) + (c.lost || 0)) * 271 + c.recruitRolls * 977 + 13);
+  const won = c.won || 0;
+  const [lo, hi] = won >= 25 ? [3, 7] : won >= 15 ? [2, 6] : won >= 8 ? [1, 5] : won >= 3 ? [0, 4] : [0, 3];
+  const lv = () => lo + Math.floor(rng() * (hi - lo + 1));
+  const a = lv();
+  const levels = [a, a, lv(), lv()]; // two at the same level, to compare builds
+  const types = ARCHETYPES.slice().sort(() => rng() - 0.5);
+  const used = new Set(c.pilots.map((p) => p.name));
+  return levels.map((L, i) => {
+    let name;
+    for (let k = 0; k < 20; k++) { name = pilotName(rng); if (!used.has(name)) break; }
+    used.add(name);
+    const xp = XP_LEVELS[L] + (L < MAX_LEVEL ? Math.floor(rng() * 0.6 * (XP_LEVELS[L + 1] - XP_LEVELS[L])) : 0);
+    const p = autoSpend({ skills: [], xp }, types[i].order, L);
+    return { id: `r${c.recruitRolls}-${(c.won || 0) + (c.lost || 0)}-${i}`, name, xp, level: L, skills: p.skills, gunnery: p.gunnery, piloting: p.piloting, archetype: types[i].name, cost: recruitCost(xp) };
+  });
+}
+export function newRecruits(c) { c.recruitRolls = (c.recruitRolls || 0) + 1; c.recruits = genRecruits(c); saveCareer(c); }
+export function learn(c, pid, id) {
+  const p = c.pilots.find((x) => x.id === pid);
+  if (!p) return 'No such pilot';
+  const why = learnBlock(p, id);
+  if (why) return why;
+  p.skills.push(id);
+  applySkills(p);
+  saveCareer(c);
+  return null;
+}
+export function respec(c, pid) {
+  const p = c.pilots.find((x) => x.id === pid);
+  if (!p) return 'No such pilot';
+  if (!p.skills.length) return 'Nothing to retrain';
+  const cost = respecCost(p);
+  if (c.credits < cost) return `Retraining costs ${cost.toLocaleString()} cr`;
+  c.credits -= cost;
+  p.skills = [];
+  applySkills(p);
   saveCareer(c);
   return null;
 }
@@ -392,7 +464,7 @@ export function contractConfig(c, k, uids, mapgen, opts = {}) {
     sides: [
       { name: c.callsign + "'s Lance", colors: F.colors, units: deploy.map(({ uid, pid }) => {
         const m = c.mechs.find((x) => x.uid === uid), p = c.pilots.find((x) => x.id === pid);
-        return { chassis: m.chassis, design: m.design || undefined, name: m.name || undefined, pilot: { name: p.name, gunnery: p.gunnery, piloting: p.piloting }, damage: m.armor || m.struct ? { armor: m.armor || {}, struct: m.struct || {} } : null };
+        return { chassis: m.chassis, design: m.design || undefined, name: m.name || undefined, pilot: { name: p.name, gunnery: p.gunnery, piloting: p.piloting, skills: [...(p.skills || [])], bond: (p.skills || []).includes('c2c') && (p.bond?.[m.chassis] || 0) >= 3 }, damage: m.armor || m.struct ? { armor: m.armor || {}, struct: m.struct || {} } : null };
       }) },
       { name: E.short, ai: true, difficulty: k.tier === 'hard' ? 'elite' : k.tier === 'easy' ? 'recruit' : 'veteran', colors: E.colors,
         units: (named || k.enemies.map((ch) => ({ chassis: ch }))).map((e, i) => ({ chassis: e.chassis, pilot: { name: e.name || names[i % names.length], gunnery: e.gunnery ?? k.gunnery, piloting: e.piloting ?? k.piloting } })) },
@@ -433,13 +505,13 @@ export function settle(c, state) {
       if (killed && p.commander) { c.credits -= 15000; lines.push(`You were pulled from the wreck alive. Medical bill: 15,000 cr.`); }
       p.missions++;
       p.kills += u.pilot.kills;
-      p.xp += (won ? 2 : 1) + u.pilot.kills;
-      while (p.xp >= 4) {
-        p.xp -= 4;
-        if (p.gunnery > 2 && p.gunnery >= p.piloting) { p.gunnery--; lines.push(`${p.name} improves Gunnery to ${p.gunnery}.`); }
-        else if (p.piloting > 2) { p.piloting--; lines.push(`${p.name} improves Piloting to ${p.piloting}.`); }
-        else break;
-      }
+      const before = levelOf(p.xp || 0);
+      const gain = (won ? 100 : 50) + 50 * u.pilot.kills;
+      p.xp = (p.xp || 0) + gain;
+      const after = levelOf(p.xp);
+      lines.push(`${p.name} +${gain} XP${after > before ? `: reached level ${after}! ${after - before} skill point${after - before > 1 ? 's' : ''} to spend in the Pilots tab.` : '.'}`);
+      if (m) { p.bond = p.bond || {}; p.bond[m.chassis] = (p.bond[m.chassis] || 0) + 1; }
+      if (m && !u.destroyed && (p.skills || []).includes('c3')) m.repairMult = 0.85;
     }
   });
   let salvage = [];
@@ -462,6 +534,7 @@ export function settle(c, state) {
   }
   c.pending = null;
   c.contracts = genBoard(c);
+  c.recruits = genRecruits(c);
   const unlocked = checkUnlock(c);
   ensureLoaner(c);
   saveCareer(c);

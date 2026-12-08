@@ -14,6 +14,7 @@ import { trainingConfig } from '../tutorial.js';
 import { openAcademy } from '../lesson-coach.js';
 import { OpsMap } from './opsmap.js';
 import { MechLab } from './mechlab.js';
+import { pilotsHTML, SkillTree } from './pilots.js';
 
 const cr = (n) => `${Math.round(n).toLocaleString()} cr`;
 const TYPE_LABEL = Object.fromEntries(Object.entries(K.OBJ_TYPES).map(([k, v]) => [k, v.label]));
@@ -30,6 +31,7 @@ export class CareerUI {
   constructor(app) { this.app = app; this.tab = 'contracts'; }
   get ops() { return this._ops || (this._ops = new OpsMap(this.app, this)); }
   get lab() { return this._lab || (this._lab = new MechLab(this.app, this)); }
+  get tree() { return this._tree || (this._tree = new SkillTree(this.app, this)); }
   odds(a, b) { return oddsHTML(a, b); }
   get s() { return this.app.screens; }
   get c() { return K.loadCareer(); }
@@ -115,7 +117,10 @@ export class CareerUI {
       lab: (uid) => this.lab.open(+uid, () => this.hub('hangar')),
       rename: (uid) => this.lab.renameDialog(this.c.mechs.find((x) => x.uid === +uid), () => this.hub('hangar')),
       sell: (uid) => { const m = this.c.mechs.find((x) => x.uid === +uid); this.s.confirm(`Sell ${K.mechName(m)}?`, `You will receive ${cr(K.sellValue(m))}.`, () => this.act(() => K.sell(this.c, +uid), 'Sold'), () => this.hub()); },
-      hire: (kind) => this.act(() => K.hire(this.c, kind), 'Pilot hired'),
+      hire: (rid) => this.act(() => K.hire(this.c, rid), 'Pilot hired'),
+      tree: (pid) => this.tree.open(+pid, () => this.hub('pilots')),
+      rtree: (rid) => this.tree.open(null, () => this.hub('pilots'), (this.c.recruits || []).find((r) => r.id === rid)),
+      rerecruit: () => { play('ui'); K.newRecruits(this.c); this.hub('pilots'); },
       dismiss: (pid) => this.act(() => K.dismiss(this.c, +pid), 'Pilot dismissed'),
       newboard: () => { play('ui'); K.newBoard(this.c); this.hub('contracts'); },
       mapview: () => { settings.opsView = 'map'; saveSettings(); play('ui'); this.hub('contracts'); },
@@ -164,31 +169,7 @@ export class CareerUI {
         return this.mechCard(id, `<div class="price">${cr(p)}</div>${own ? `<div class="cl">Owned: ${own}</div>` : ''}<button class="btn small" style="margin-top:6px;width:100%" data-go="buy" data-arg="${id}" ${c.credits >= p ? '' : 'disabled'}>Buy</button>`, false, '', id);
       }).join('')}</div>`;
   }
-  pilotsHTML(c) {
-    const full = c.pilots.length >= K.MAX_PILOTS;
-    const cheap = Math.min(...Object.values(K.HIRE).map((h) => h.cost));
-    const why = full ? `Your barracks are full (${K.MAX_PILOTS} pilots). Dismiss someone to hire a new pilot.`
-      : c.credits < cheap ? `You need ${cr(cheap)} to hire a pilot; you have ${cr(c.credits)}. Win a contract to earn more.` : '';
-    return `<div class="plist">${c.pilots.map((p) => `<div class="pcard panel">
-        <div class="ph"><div><b>${esc(p.name)}</b>${p.commander ? ' <span class="tag">you</span>' : ''}</div>${p.commander ? '' : `<button class="btn small" data-go="dismiss" data-arg="${p.id}">Dismiss</button>`}</div>
-        <div class="mini" title="Experience"><i style="width:${(p.xp / 4) * 100}%;background:var(--cyan)"></i></div>
-        <div class="pst"><span><span class="k">Gunnery</span> ${p.gunnery}</span><span><span class="k">Piloting</span> ${p.piloting}</span><span><span class="k">Missions</span> ${p.missions}</span><span><span class="k">Kills</span> ${p.kills}</span></div>
-      </div>`).join('')}</div>
-      <div class="hint">Each mech you deploy needs a pilot. Lower Gunnery and Piloting numbers are better. Pilots improve with experience (the bar).</div>
-      ${this.hireGuideHTML()}
-      ${why ? `<div class="hint" style="color:var(--amber)">${why}</div>` : ''}
-      <div class="actions">${Object.entries(K.HIRE).map(([k, h]) => `<button class="btn ${k === 'veteran' ? 'primary' : ''}" data-go="hire" data-arg="${k}" ${c.credits >= h.cost && !full ? '' : 'disabled'}>Hire ${h.label} (G${h.gunnery}/P${h.piloting}) · ${cr(h.cost)}</button>`).join('')}</div>`;
-  }
-
-  // What the hire options actually change, in hit chances
-  hireGuideHTML() {
-    const pc = (n) => `${n}+ <span class="k">(${Math.round(prob2d6(n) * 100)}%)</span>`;
-    return `<div class="panel dsec hguide"><h3>What a pilot changes</h3>
-      <div class="hint"><b>Gunnery</b> is added to every shot's roll, so 1 lower means every weapon hits more often. <b>Piloting</b> is the roll to stay on your feet after heavy damage, a failed kick or a rough landing; falling down costs damage and a turn.</div>
-      <table class="stats"><tr><th>Hire</th><th>Medium-range shot</th><th>Stay standing</th></tr>
-      ${Object.values(K.HIRE).map((h) => `<tr><td><b>${h.label}</b> <span class="k">G${h.gunnery}/P${h.piloting}</span><div class="k">${cr(h.cost)}</div></td><td>${pc(h.gunnery + 2)}</td><td>${pc(h.piloting + 1)}</td></tr>`).join('')}</table>
-      <div class="hint">Both improve with experience: every 4 XP (2 per win, 1 per loss, +1 per kill) lowers their worst skill by 1. A rookie is cheap and grows; a veteran hits harder from day one.</div></div>`;
-  }
+  pilotsHTML(c) { return pilotsHTML(c); }
 
   // ---------------------------------------------------------------- contract + deploy
   contractScreen(id, picked = null, opt = {}) {
@@ -198,7 +179,7 @@ export class CareerUI {
     if (!k) return this.hub();
     const ready = c.mechs.filter((m) => !m.wrecked);
     const maxDeploy = k.type === 'duel' ? 1 : Math.min(4, c.pilots.length);
-    const cheapHire = Math.min(...Object.values(K.HIRE).map((h) => h.cost));
+    const cheapHire = (c.recruits || []).length ? Math.min(...c.recruits.map((r) => r.cost)) : 25000;
     const mech = (uid) => c.mechs.find((m) => m.uid === uid);
     if (!picked) picked = K.bestLance(c, k.limit, maxDeploy).map((m) => m.uid);
     if (!picked.length && ready.length) picked = [ready[0].uid];
@@ -206,7 +187,12 @@ export class CareerUI {
     let strand = opt.strand;
     if (k.type === 'rescue' && !picked.includes(strand)) strand = picked.slice().sort((a, b) => MECHS[mech(a).chassis].tons - MECHS[mech(b).chassis].tons)[0];
     // duel: which pilot climbs in
-    let pilotId = opt.pilot ?? c.pilots.slice().sort((a, b) => a.gunnery + a.piloting * 0.4 - (b.gunnery + b.piloting * 0.4))[0].id;
+    // crew: which pilots go, matched to the picked mechs in order (best pilots by default)
+    const ranked = c.pilots.slice().sort((a, b) => a.gunnery + a.piloting * 0.4 - (b.gunnery + b.piloting * 0.4));
+    let crew = (opt.crew || []).filter((pid) => c.pilots.some((p) => p.id === pid));
+    for (const p of ranked) if (crew.length < picked.length && !crew.includes(p.id)) crew.push(p.id);
+    crew = crew.slice(0, picked.length);
+    const pilot = (pid) => c.pilots.find((p) => p.id === pid);
     const myTons = picked.reduce((s, uid) => s + MECHS[mech(uid).chassis].tons, 0);
     const eTons = k.enemies.reduce((s, x) => s + MECHS[x].tons, 0);
     const limitErr = K.fitsLimit(k.limit, picked.map((u) => mech(u).chassis));
@@ -231,13 +217,15 @@ export class CareerUI {
         return this.mechCard(m.chassis, `${on ? `<span class="badge">${k.type === 'rescue' && m.uid === strand ? 'SOS' : 'GO'}</span>` : ''}<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED: repair first' : `Condition ${cond}%`}</div>${note}`, on, m.wrecked ? '' : 'pick', m.uid, K.mechName(m));
       }).join('')}</div>
       ${k.type === 'rescue' && picked.length >= 2 ? `<h3>Stranded mech</h3><div class="hint">This one starts powered down mid-map with a damaged leg. The rest of the lance has to reach it.</div><div class="seg">${picked.map((u) => `<button class="btn small ${u === strand ? 'on' : ''}" data-go="strand" data-arg="${u}">${esc(K.mechName(mech(u)))}</button>`).join('')}</div>` : ''}
-      ${k.type === 'duel' ? `<h3>Pilot</h3><div class="seg">${c.pilots.map((p) => `<button class="btn small ${p.id === pilotId ? 'on' : ''}" data-go="pilot" data-arg="${p.id}">${esc(p.name.split(' ')[0])} G${p.gunnery}/P${p.piloting}</button>`).join('')}</div>` : ''}
+      ${picked.length && c.pilots.length > 1 ? `<h3>Crew</h3><div class="hint">${c.pilots.length > picked.length ? `Tap a pilot to swap them in for the last one picked.` : 'Every pilot is going.'} Pilots fly the mechs in the order shown.</div>
+        <div class="crew">${picked.map((u, i) => `<div class="crewrow"><span>${esc(K.mechName(mech(u)))}</span><b>${esc(pilot(crew[i])?.name || '—')}</b><span class="k">G${pilot(crew[i])?.gunnery}/P${pilot(crew[i])?.piloting}</span></div>`).join('')}</div>
+        ${c.pilots.length > picked.length ? `<div class="seg">${c.pilots.filter((p) => !crew.includes(p.id)).map((p) => `<button class="btn small" data-go="crewin" data-arg="${p.id}">${esc(p.name)} G${p.gunnery}/P${p.piloting}</button>`).join('')}</div>` : ''}` : ''}
       ${picked.some((uid) => K.conditionFrac(mech(uid)) < 1) ? '<div class="hint" style="color:var(--amber)">Some selected mechs are damaged and will start the battle that way.</div>' : ''}
       <div class="actions">${why ? `<span class="why">${esc(why)}</span>` : ''}<button class="btn primary" data-go="launch" ${why ? 'disabled' : ''}>Accept & deploy ▸</button></div>
     </div></div>`, {
       back: () => this.hub('contracts'),
-      strand: (u) => { play('select'); this.contractScreen(id, picked, { strand: +u, pilot: pilotId }); },
-      pilot: (p) => { play('select'); this.contractScreen(id, picked, { strand, pilot: +p }); },
+      strand: (u) => { play('select'); this.contractScreen(id, picked, { strand: +u, crew }); },
+      crewin: (pid) => { play('select'); const next = crew.slice(0, -1).concat(+pid); this.contractScreen(id, picked, { strand, crew: next }); },
       pick: (uid) => {
         uid = +uid;
         const m = mech(uid);
@@ -247,12 +235,11 @@ export class CareerUI {
         else if (picked.length < maxDeploy) picked.push(uid);
         else if (maxDeploy === 1) { picked = [uid]; play('select'); } // one slot: tapping another mech just switches
         else return this.noPilot(id, picked, uid, maxDeploy, cheapHire);
-        this.contractScreen(id, picked, { strand, pilot: pilotId });
+        this.contractScreen(id, picked, { strand, crew });
       },
       launch: () => {
         if (why) { play('error'); return; }
-        const pids = k.type === 'duel' ? [pilotId] : null;
-        const cfg = K.contractConfig(this.c, k, picked, generateMap, { strand, pids });
+        const cfg = K.contractConfig(this.c, k, picked, generateMap, { strand, pids: crew });
         this.app.startBattle(cfg, (state) => this.debrief(state));
       },
     });
@@ -263,11 +250,12 @@ export class CareerUI {
     const c = this.c;
     play('ui');
     const name = (u) => K.mechName(c.mechs.find((m) => m.uid === u));
-    const canHire = c.pilots.length < K.MAX_PILOTS, afford = c.credits >= cheapHire;
+    const lanceFull = maxDeploy >= 4;
+    const canHire = !lanceFull && c.pilots.length < K.MAX_PILOTS, afford = c.credits >= cheapHire;
     this.s.set(`<div class="modal"><div class="panel"><h2 class="neon">Swap in the ${esc(name(uid))}?</h2>
-      <p class="brief">Each mech needs a pilot, and ${maxDeploy === 2 ? 'both' : `all ${maxDeploy}`} of yours already have one. Pick a mech to stand down so the ${esc(name(uid))} can go instead.</p>
+      <p class="brief">${lanceFull ? 'Your lance is full (4 mechs).' : `Each mech needs a pilot, and ${maxDeploy === 2 ? 'both' : `all ${maxDeploy}`} of yours already have one.`} Pick a mech to stand down so the ${esc(name(uid))} can go instead.</p>
       <div class="actions" style="flex-wrap:wrap">${picked.map((u) => `<button class="btn" data-go="swap" data-arg="${u}">Swap out ${esc(name(u))}</button>`).join('')}</div>
-      <p class="hint">${canHire ? (afford ? `Or hire another pilot (from ${cr(cheapHire)}) to send it as well.` : `Pilots cost from ${cr(cheapHire)}; you have ${cr(c.credits)}.`) : `Your barracks are full (${K.MAX_PILOTS} pilots), the most a lance can field.`}</p>
+      <p class="hint">${lanceFull ? 'A lance fields at most 4 mechs.' : canHire ? (afford ? `Or hire another pilot (from ${cr(cheapHire)}) to send it as well.` : `Pilots cost from ${cr(cheapHire)}; you have ${cr(c.credits)}.`) : `Your barracks are full (${K.MAX_PILOTS} pilots).`}</p>
       <div class="actions"><button class="btn" data-go="ok">Cancel</button>${canHire && afford ? '<button class="btn primary" data-go="hire">Hire a pilot</button>' : ''}</div></div></div>`, {
       ok: () => this.contractScreen(id, picked),
       swap: (out) => this.contractScreen(id, picked.map((u) => (u === +out ? uid : u))),

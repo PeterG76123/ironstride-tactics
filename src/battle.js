@@ -374,7 +374,7 @@ export class Battle {
     if (!ini) return;
     play('ui');
     const me = this.playerSide, mine = ini.winner === me;
-    const roll = `You rolled ${ini.rolls[me].total}, they rolled ${ini.rolls[1 - me].total}.`;
+    const roll = `You rolled ${ini.rolls[me].total}${ini.rolls[me].bonus ? ' (incl. +1 Tactician)' : ''}, they rolled ${ini.rolls[1 - me].total}${ini.rolls[1 - me].bonus ? ' (incl. +1 Tactician)' : ''}.`;
     this.app.hud.report(mine ? '⚡ You have the initiative' : 'The enemy has the initiative', mine
       ? [roll, 'They move first and you move <b>after</b>, so you see where they end up before you commit: a good turn to flank, close in or line up a rear shot.', 'Shots in the weapon phase all land at the same time, whoever has initiative.']
       : [roll, 'You move <b>first</b> and they react to where you stop: a turn to play safe. Use cover and end facing where they can come from.', 'Shots in the weapon phase all land at the same time, whoever has initiative.'], mine ? 'pl' : 'en', 7000);

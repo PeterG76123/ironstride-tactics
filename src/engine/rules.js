@@ -3,6 +3,7 @@ import { DIRS, key, neighbor, distance, line, relAngle, axialToOffset, wrapDir }
 import { TERRAIN, BIOMES } from '../data/terrain.js';
 import { WEAPONS } from '../data/weapons.js';
 import { walkMP, runMP, jumpMP, heatToHit, weaponUsable, armActuatorMod, isOperational, slotHit, isLocDestroyed } from './unit.js';
+import { has as hasSkill, SKILLS } from './skills.js';
 
 // ---------------------------------------------------------------- map
 export function getHex(map, q, r) {
@@ -186,6 +187,7 @@ export function targetMods(state, target, attackerPos) {
   else {
     const t = tmmFor(target.turn.hexes, target.turn.mode === 'jump');
     if (t) mods.push({ label: target.turn.mode === 'jump' ? 'Target jumped' : 'Target moved', v: t });
+    if (target.turn.mode === 'run' && hasSkill(target.pilot, 'p2b')) mods.push({ label: 'Evasive pilot', v: 1 });
   }
   if (target.prone) mods.push(distance(attackerPos, target) <= 1 ? { label: 'Prone (adjacent)', v: -2 } : { label: 'Prone target', v: 1 });
   return mods;
@@ -196,10 +198,20 @@ export function tcompOn(u, def) {
 }
 // every to-hit adjustment that belongs to the weapon itself
 export const weaponAim = (u, def) => (def.mod || 0) + (def.aim || 0) + (tcompOn(u, def) ? -1 : 0);
+// pilot perks that change one weapon's roll
+export function skillAim(state, u, target, def, band) {
+  const out = [], P = u.pilot;
+  if (!P?.skills?.length) return out;
+  if (band === 'long' && hasSkill(P, 'g2a')) out.push({ label: 'Marksman', v: -1 });
+  if (band === 'short' && hasSkill(P, 'g2b')) out.push({ label: 'Point Blank', v: -1 });
+  for (const id of ['gse', 'gsm', 'gsb']) if (hasSkill(P, id) && SKILLS[id].cls === def.cls) out.push({ label: SKILLS[id].name, v: -1 });
+  if (hasSkill(P, 'g4') && target && state.attacks?.some((a) => a.t === target.id && a.a !== u.id && state.units[a.a]?.side === u.side)) out.push({ label: 'Focus fire', v: -1 });
+  return out;
+}
 export function attackerMods(u) {
   const mods = [];
   const mm = MODE_MOD[u.turn.mode] || 0;
-  if (mm) mods.push({ label: u.turn.mode === 'walk' ? 'You walked' : u.turn.mode === 'run' ? 'You ran' : 'You jumped', v: mm });
+  if (mm) mods.push({ label: u.turn.mode === 'walk' ? 'You walked' : u.turn.mode === 'run' ? 'You ran' : 'You jumped', v: u.turn.mode === 'jump' && hasSkill(u.pilot, 'p2a') ? mm - 1 : mm });
   const hm = heatToHit(u.heat);
   if (hm) mods.push({ label: 'Heat', v: hm });
   if (u.sensorHits === 1) mods.push({ label: 'Sensor damage', v: 2 });
@@ -234,6 +246,7 @@ export function weaponPreview(state, u, target, twist = u.twist) {
     if (def.mod) mods.push({ label: 'Pulse', v: def.mod });
     if (def.aim) mods.push({ label: 'Precision mount', v: def.aim });
     if (tcompOn(u, def)) mods.push({ label: 'Targeting computer', v: -1 });
+    for (const s of skillAim(state, u, target, def, band)) mods.push(s);
     const am = armActuatorMod(u, w.loc);
     if (am) mods.push({ label: 'Arm actuators', v: am });
     const need = mods.reduce((s, m) => s + m.v, 0);
@@ -265,6 +278,7 @@ export function physicalOptions(state, u, target) {
       for (const k of ['uarm', 'larm']) if (slotHit(u, side, k)) { mods.push({ label: 'Arm actuator', v: 2 }); dmg = Math.ceil(dmg / 2); }
       if (slotHit(u, side, 'hand')) mods.push({ label: 'Hand actuator', v: 1 });
       const need = mods.reduce((s, m) => s + m.v, 0);
+      if (hasSkill(u.pilot, 'p2c')) dmg += 2;
       out.push({ kind: side === 'LA' ? 'punchL' : 'punchR', name: side === 'LA' ? 'Left Punch' : 'Right Punch', need: Math.max(2, need), mods, dmg, ok: need <= 12 });
     }
   }
@@ -274,6 +288,7 @@ export function physicalOptions(state, u, target) {
     for (const l of ['LL', 'RL']) for (const k of ['uleg', 'lleg']) if (slotHit(u, l, k)) { mods.push({ label: 'Leg actuator', v: 2 }); dmg = Math.ceil(dmg / 2); }
     if (slotHit(u, 'LL', 'foot') || slotHit(u, 'RL', 'foot')) mods.push({ label: 'Foot actuator', v: 1 });
     const need = mods.reduce((s, m) => s + m.v, 0);
+    if (hasSkill(u.pilot, 'p2c')) dmg += 2;
     out.push({ kind: 'kick', name: 'Kick', need: Math.max(2, need), mods, dmg, ok: need <= 12 });
   }
   return out;
