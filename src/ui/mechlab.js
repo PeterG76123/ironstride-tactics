@@ -82,8 +82,19 @@ export class MechLab {
       })()}
       <div class="hint">Ammo, heat sinks, jump jets and upgrades share whatever slots the weapons leave free.</div>
       <h3>Armor</h3>
-      <div class="lstep"><div><b>${t(D.armor)}</b> <span class="k">= ${A.armorPts} of ${A.maxArmor} points · ${cr(ARMOR_PRICE)}/t</span></div></div>
-      <input class="lrange" type="range" min="0" max="${A.maxArmorTons}" step="0.5" value="${D.armor}" data-armor ${blocked ? 'disabled' : ''}>
+      ${(() => {
+        // the most armor that still fits the tonnage: everything past it is overweight
+        const fit = Math.max(0, Math.min(A.maxArmorTons, Math.floor((D.armor + A.spare) * 2 + 1e-6) / 2));
+        const f = A.maxArmorTons ? fit / A.maxArmorTons : 0;
+        const pos = (x) => `calc(${x} * (100% - 22px) + 11px)`;
+        return `<div class="lstep"><div><b data-av>${t(D.armor)}</b> <span class="k" data-ap>= ${A.armorPts} of ${A.maxArmor} points · ${cr(ARMOR_PRICE)}/t</span></div><button class="btn small" data-go="armfit" ${blocked || fit === D.armor ? 'disabled' : ''}>Max fit ${t(fit)}</button></div>
+        <div class="armwrap">
+          <div class="armtrack" style="background:linear-gradient(to right, rgba(46,246,255,.55) 0, rgba(46,246,255,.55) ${pos(f)}, rgba(255,59,92,.55) ${pos(f)}, rgba(255,59,92,.55) 100%)"></div>
+          ${fit < A.maxArmorTons ? `<div class="armmark" style="left:${pos(f)}"><span>${t(fit)} max</span></div>` : ''}
+          <input class="lrange armr" type="range" min="0" max="${A.maxArmorTons}" step="0.5" value="${D.armor}" data-armor data-fit="${fit}" ${blocked ? 'disabled' : ''}>
+        </div>
+        <div class="armlive" data-aw></div>`;
+      })()}
       <div class="hint">Lighter armor frees weight for bigger guns, but every point you remove is one less hit you can take.</div>
       <h3>Heat sinks, jump jets, ammo</h3>
       ${stepper('Heat sinks', D.sinks, 'sinks', `10 in the engine, extras ${t(1)} each · ${cr(SINK_PRICE)}${D.upgrades.includes('cryo') ? ' · cryo: 2 heat, 3 slots' : ''}`, !blocked && D.sinks > 10, !blocked)}
@@ -115,6 +126,7 @@ export class MechLab {
       sellw: (i) => { this.removeWeapon(+i, false); play('uiBack'); this.render(); },
       stow: (i) => { this.removeWeapon(+i, true); play('select'); this.render(); },
       winfo: (id) => this.s.weaponInfo(id, {}),
+      armfit: () => { const fit = +this.s.el.querySelector('[data-armor]').dataset.fit; D.armor = fit; play('select'); this.render(); },
       sinks: (d) => { D.sinks = Math.max(10, D.sinks + +d); play('ui'); this.render(); },
       jets: (d) => { D.jump = Math.max(0, Math.min(M.walk, D.jump + +d)); play('ui'); this.render(); },
       up: (k) => { D.upgrades = D.upgrades.includes(k) ? D.upgrades.filter((x) => x !== k) : [...D.upgrades, k]; play('select'); this.render(); },
@@ -142,7 +154,18 @@ export class MechLab {
     }
     const rng = this.s.el.querySelector('[data-armor]');
     if (rng) {
-      rng.oninput = () => { const v = +rng.value; const p = Math.min(A.maxArmor, Math.round(v * A.ppt)); rng.previousElementSibling.querySelector('b').textContent = t(v); rng.previousElementSibling.querySelector('.k').textContent = `= ${p} of ${A.maxArmor} points · ${cr(ARMOR_PRICE)}/t`; };
+      const live = (v) => {
+        const p = Math.min(A.maxArmor, Math.round(v * A.ppt));
+        const used = A.used - D.armor + v, over = used - A.max;
+        const q = (sel) => this.s.el.querySelector(sel);
+        q('[data-av]').textContent = t(v);
+        q('[data-ap]').textContent = `= ${p} of ${A.maxArmor} points · ${cr(ARMOR_PRICE)}/t`;
+        const w = q('[data-aw]');
+        w.className = 'armlive ' + (over > 1e-6 ? 'bad' : 'good');
+        w.textContent = over > 1e-6 ? `✖ Weight ${t(used)} / ${A.max} t: ${t(over)} overweight` : `✓ Weight ${t(used)} / ${A.max} t${over < -1e-6 ? ` · ${t(-over)} spare` : ' · exactly full'}`;
+      };
+      live(D.armor);
+      rng.oninput = () => live(+rng.value);
       rng.onchange = () => { D.armor = +rng.value; this.render(); };
     }
     const sc2 = this.s.el.querySelector('.screen.scroll');
