@@ -106,6 +106,7 @@ export const VOICES = Object.fromEntries(Object.entries(VOICE_COUNTS).map(([k, n
 export const MUSIC_FILES = { 0: 'assets/music/menu.ogg', 4: 'assets/music/menu.ogg', 1: 'assets/music/battle.ogg', 3: 'assets/music/battle.ogg', 5: 'assets/music/victory.ogg' };
 
 export const CREDITS = [
+  { what: 'Weapon, upgrade and skill icons (game-icons.net)', who: 'Lorc, Delapouite & contributors', lic: 'CC-BY 3.0', url: 'https://game-icons.net' },
   { what: 'Animated mech models (Leela, George, Mike, Stan)', who: 'Quaternius', lic: 'CC0', url: 'https://quaternius.com' },
   { what: 'Animated mechs from the Ultimate Space Kit', who: 'Quaternius', lic: 'CC0', url: 'https://poly.pizza/bundle/Ultimate-Space-Kit-YWh743lqGX' },
   { what: 'Hexagon Kit, Nature Kit, Particle Pack, Crosshair Pack, Interface Sounds, Music Jingles', who: 'Kenney (kenney.nl)', lic: 'CC0', url: 'https://kenney.nl' },

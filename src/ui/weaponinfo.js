@@ -4,6 +4,8 @@ import { WEAPONS } from '../data/weapons.js';
 import { LOC_NAMES, isLocDestroyed } from '../engine/unit.js';
 import { prob2d6 } from '../engine/rng.js';
 import { esc } from './hud.js';
+import { weaponIcon } from './icons.js';
+import { weaponArt } from './weaponart.js';
 
 const CLASS = {
   energy: ['Energy weapon', 'Needs no ammo, so it never runs dry and has nothing to explode. The trade-off is heat.'],
@@ -107,7 +109,9 @@ export function weaponInfoHTML(id, ctx = {}) {
   }
 
   return `<div class="wi">
-    <div class="wi-head"><b class="neon">${esc(d.name.toUpperCase())}</b><span class="tag">${cls}</span></div>
+    <div class="wi-head">${weaponIcon(id, 'wic big c-' + d.cls)}<b class="neon">${esc(d.name.toUpperCase())}</b><span class="tag">${cls}</span></div>
+    ${weaponArt(id)}
+    <div class="wi-badges"><span><b>${d.count ? `${d.dmg}×${d.count}` : d.dmg}</b> dmg</span><span><b>${d.heat ? '+' + d.heat : '0'}</b> heat</span><span><b>${d.l}</b> hex reach</span>${d.ammo ? `<span><b>${d.ammo}</b> shots/t</span>` : '<span><b>∞</b> ammo</span>'}</div>
     <div class="hint">${clsText}</div>
     ${now}
     <div class="panel dsec"><h3>Stats</h3><table class="stats">${stats.map(([k, v]) => `<tr><td class="k">${k}</td><td>${v}</td></tr>`).join('')}</table></div>

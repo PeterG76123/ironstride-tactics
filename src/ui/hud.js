@@ -7,6 +7,7 @@ import { prob2d6 } from '../engine/rng.js';
 import { settings } from '../settings.js';
 import { play } from '../audio.js';
 import { gripHTML, refreshPeek } from './drag.js';
+import { weaponIcon } from './icons.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -148,7 +149,7 @@ export class Hud {
       const dmg = def.count ? `${def.dmg}×${def.count}` : def.dmg;
       return `<div class="wrow ${on ? 'on' : ''} ${ok ? '' : 'off'}" data-act="weapon" data-arg="${i}">
         <span class="ck">${on ? '✓' : ''}</span>
-        <span>${esc(def.short)}${w.rear ? ' (R)' : ''} <span class="loc">${w.loc}${ammo !== null ? ' · ' + ammo : ''}</span></span>
+        <span>${weaponIcon(w.id, 'wic c-' + def.cls)}${esc(def.short)}${w.rear ? ' (R)' : ''} <span class="loc">${w.loc}${ammo !== null ? ' · ' + ammo : ''}</span></span>
         <span class="loc">${dmg}dmg</span><span class="loc">+${def.heat}H</span>
         <span class="pct ${pc}">${p !== null ? p + '%' : r && r.reason ? '—' : ''}</span>
         <button class="wi-btn" data-act="winfo" data-arg="${i}" aria-label="About ${esc(def.name)}">i</button>

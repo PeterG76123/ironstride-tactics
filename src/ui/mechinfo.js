@@ -7,6 +7,7 @@ import { designStats, buildUnit, LOCS, LOC_NAMES, SLOT_NAMES, walkMP, runMP, jum
 import { assets, cloneModel } from '../render/assets.js';
 import { MECH_BODIES, ANIMATED } from '../manifest.js';
 import { dollSVG, esc } from './hud.js';
+import { weaponIcon } from './icons.js';
 
 const CLUSTER_AVG = 0.62;
 const avgDmg = (d) => (d.count ? d.count * d.dmg * (d.streak ? 1 : CLUSTER_AVG) : d.dmg);
@@ -157,7 +158,7 @@ function weaponTable(u, design) {
       const live = u ? u.weapons[i] : null;
       const dead = live && (live.hit || isLocDestroyed(u, live.loc));
       const ammo = d.ammo ? (u ? u.ammo.filter((a) => a.id === id).reduce((s, a) => s + a.shots, 0) : d.ammo) : '—';
-      return `<tr class="${dead ? 'dead' : ''}"><td><button class="wi-btn" data-go="winfo" data-arg="${id}|${loc}|${rear ? 1 : 0}" aria-label="About ${esc(d.name)}">i</button> ${esc(d.name)}${rear ? ' (rear)' : ''}${d.mod ? ' <span class="tag">−2 aim</span>' : ''}${d.streak ? ' <span class="tag">all-or-nothing</span>' : ''}${dead ? ' <span class="bad">DESTROYED</span>' : ''}</td>
+      return `<tr class="${dead ? 'dead' : ''}"><td><button class="wi-btn" data-go="winfo" data-arg="${id}|${loc}|${rear ? 1 : 0}" aria-label="About ${esc(d.name)}">i</button> ${weaponIcon(id, 'wic c-' + d.cls)}${esc(d.name)}${rear ? ' (rear)' : ''}${d.mod ? ' <span class="tag">−2 aim</span>' : ''}${d.streak ? ' <span class="tag">all-or-nothing</span>' : ''}${dead ? ' <span class="bad">DESTROYED</span>' : ''}</td>
         <td>${loc}</td><td>${d.count ? `${d.dmg}×${d.count}` : d.dmg}</td><td>${d.heat}</td><td>${d.min ? `<span class="bad">${d.min}</span>/` : ''}${d.s}/${d.m}/${d.l}</td><td>${ammo}</td></tr>`;
     }).join('')}</table>`;
 }
