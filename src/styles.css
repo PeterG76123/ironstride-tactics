@@ -556,3 +556,30 @@ details summary { cursor: pointer; margin: 6px 0; }
 .seg.grid3 .btn { min-width: 0; }
 
 .btn.dim { opacity: 0.45; filter: saturate(0.5); }
+
+/* ---- mission types, weight limits, odds ---- */
+.oicon { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 5px; font-size: 12px; line-height: 1; vertical-align: -3px; background: rgba(46, 246, 255, 0.12); border: 1px solid rgba(46, 246, 255, 0.45); color: var(--cyan); }
+.oicon.t-rescue { color: #39ff8f; border-color: rgba(57, 255, 143, 0.55); background: rgba(57, 255, 143, 0.1); }
+.oicon.t-headhunter, .oicon.t-duel { color: #ff6b84; border-color: rgba(255, 59, 92, 0.6); background: rgba(255, 59, 92, 0.1); }
+.oicon.t-recon { color: #8fd8ff; }
+.oicon.t-raid { color: #ffa42b; border-color: rgba(255, 164, 43, 0.6); background: rgba(255, 164, 43, 0.1); }
+.oicon.t-zone { color: #b05cff; border-color: rgba(176, 92, 255, 0.6); background: rgba(176, 92, 255, 0.1); }
+.oicon.t-salvage { color: #ffd23e; border-color: rgba(255, 210, 62, 0.6); background: rgba(255, 210, 62, 0.1); }
+.climit { margin-top: 4px; font-size: 12px; color: var(--amber); letter-spacing: 0.02em; }
+.climit.big { font-size: 14px; padding: 8px 10px; border: 1px solid rgba(255, 180, 46, 0.45); border-radius: 8px; background: rgba(255, 180, 46, 0.08); }
+.odds { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; }
+.odds .obar { flex: 0 0 70px; height: 6px; border-radius: 3px; background: rgba(255, 59, 92, 0.55); overflow: hidden; }
+.odds .obar i { display: block; height: 100%; background: var(--cyan); }
+.odds > span:nth-child(2) { font-family: var(--display); letter-spacing: 0.08em; text-transform: uppercase; font-size: 11px; }
+.odds.good > span:nth-child(2) { color: var(--green); } .odds.ok > span:nth-child(2) { color: var(--cyan); }
+.odds.warn > span:nth-child(2) { color: var(--amber); } .odds.bad > span:nth-child(2) { color: var(--red); }
+.odds .k { margin-left: auto; opacity: 0.7; }
+.objhead { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: rgba(46, 246, 255, 0.06); border: 1px solid rgba(46, 246, 255, 0.25); }
+.objhead .oicon { width: 32px; height: 32px; font-size: 18px; margin: 0; }
+.objhead .k { font-size: 13px; }
+.actions .why { flex: 1 1 100%; font-size: 13px; color: var(--amber); text-align: center; }
+/* battle objective pill */
+.objpill { position: absolute; top: calc(84px + var(--safe-t)); right: calc(8px + var(--safe-r)); max-width: 62vw; pointer-events: auto; padding: 4px 9px; border-radius: 999px; font-family: var(--display); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; background: rgba(5, 6, 13, 0.75); border: 1px solid rgba(255, 210, 62, 0.7); color: #ffd23e; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.initpill.hidden + .objpill { top: calc(58px + var(--safe-t)); }
+.log:not(.hidden) ~ .objpill { display: none; }
+.floater.heal { color: var(--green); font-size: 13px; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 6px; background: rgba(5, 6, 13, 0.75); border: 1px solid rgba(57, 255, 143, 0.6); text-shadow: none; }

@@ -17,6 +17,7 @@ import { weaponInfoHTML } from './weaponinfo.js';
 import { gripHTML } from './drag.js';
 import { pickForce, loadCareer, ownedCount, freeUnlocked, FREE_UNLOCK_MECHS, rankOf } from '../career.js';
 import { esc } from './hud.js';
+import { OBJ_TYPES } from '../engine/objectives.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const PLAYER_NAMES = ['Vex', 'Rook', 'Ash', 'Nova', 'Kade', 'Juno', 'Sable', 'Tycho'];
@@ -149,8 +150,9 @@ export class Screens {
       ${seg('biome', [['random', 'Random'], ...BIOME_ORDER.map((b) => [b, BIOMES[b].name.split(' ').pop()])])}
       ${seg('size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']])}
       <h3>Mission</h3>
-      ${seg('objective', [['destroy', 'Destroy all'], ['survive', 'Survive 8 turns'], ['breakthrough', 'Breakthrough']])}
-      <div class="actions">${this.skMsg ? `<div class="hint" style="flex-basis:100%;color:var(--amber);text-align:center">${this.skMsg}</div>` : ''}<button class="btn primary" data-go="start" ${S.lance.length ? '' : 'disabled'}>Launch ▸</button></div>
+      ${seg('objective', [['destroy', 'Destroy all'], ['survive', 'Survive 8'], ['breakthrough', 'Breakthrough'], ['rescue', 'Rescue'], ['headhunter', 'Headhunter'], ['recon', 'Recon'], ['raid', 'Raid'], ['zone', 'Hold zones'], ['salvage', 'Salvage']])}
+      <div class="hint">${esc(OBJ_TYPES[S.objective]?.blurb || '')}${S.objective === 'rescue' ? ' The last mech in your lance starts stranded.' : ''}</div>
+      <div class="actions">${this.skMsg ? `<div class="hint" style="flex-basis:100%;color:var(--amber);text-align:center">${this.skMsg}</div>` : ''}${S.objective === 'rescue' && S.lance.length < 2 ? '<div class="hint" style="flex-basis:100%;color:var(--amber);text-align:center">A rescue needs at least 2 mechs: one starts stranded.</div>' : ''}<button class="btn primary" data-go="start" ${S.lance.length && !(S.objective === 'rescue' && S.lance.length < 2) ? '' : 'disabled'}>Launch ▸</button></div>
     </div></div>`, {
       back: () => this.title(),
       addmech: (id) => {
@@ -175,7 +177,12 @@ export class Screens {
     const factor = { match: 1, light: 0.8, heavy: 1.2, random: 0.7 + Math.random() * 0.6 }[S.enemy];
     const enemy = pickForce(Math.round(myTons * factor * (S.count / Math.max(1, S.lance.length))), S.count, seed);
     const diff = DIFFICULTY[S.difficulty];
-    const obj = S.objective === 'survive' ? { type: 'survive', turns: 8 } : S.objective === 'breakthrough' ? { type: 'breakthrough', needed: Math.max(1, Math.ceil(S.lance.length / 2)), maxTurns: 16 } : { type: 'destroy', maxTurns: 30 };
+    const OBJ = {
+      survive: { type: 'survive', turns: 8 }, breakthrough: { type: 'breakthrough', needed: Math.max(1, Math.ceil(S.lance.length / 2)), maxTurns: 16 },
+      rescue: { type: 'rescue', maxTurns: 18 }, headhunter: { type: 'headhunter', maxTurns: 20 }, recon: { type: 'recon', maxTurns: 14 },
+      raid: { type: 'raid', maxTurns: 16 }, zone: { type: 'zone', maxTurns: 15, target: 10 }, salvage: { type: 'salvage', maxTurns: 14 },
+    };
+    const obj = OBJ[S.objective] || { type: 'destroy', maxTurns: 30 };
     const cfg = {
       seed, map, objective: obj, meta: { mode: 'skirmish' },
       sides: [

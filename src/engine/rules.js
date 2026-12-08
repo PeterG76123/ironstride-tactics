@@ -181,7 +181,8 @@ const RANGE_MOD = { short: 0, medium: 2, long: 4 };
 // Modifiers for the target's situation (shared by weapons and physical attacks)
 export function targetMods(state, target, attackerPos) {
   const mods = [];
-  if (!isOperational(target)) mods.push({ label: 'Immobile target', v: -4 });
+  if (target.stranded) mods.push({ label: 'Dug in (stranded, powered down)', v: 1 });
+  else if (!isOperational(target)) mods.push({ label: 'Immobile target', v: -4 });
   else {
     const t = tmmFor(target.turn.hexes, target.turn.mode === 'jump');
     if (t) mods.push({ label: target.turn.mode === 'jump' ? 'Target jumped' : 'Target moved', v: t });

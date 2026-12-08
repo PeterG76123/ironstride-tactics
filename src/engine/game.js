@@ -14,6 +14,7 @@ import {
   terrainCooling, unitAt, lineOfSight,
 } from './rules.js';
 import { fireSummary } from './targeting.js';
+import { setupObjective, onMoveEnd, onTurnEnd, objectiveResult, busyReason } from './objectives.js';
 
 export const PHASES = { movement: 'MOVEMENT', weapons: 'WEAPON ATTACKS', physical: 'PHYSICAL ATTACKS', heat: 'HEAT', end: 'END' };
 const CONSCIOUS_NEED = [0, 3, 5, 7, 10, 11];
@@ -40,6 +41,7 @@ export function createBattle(cfg) {
   deploy(state, cfg.deploy);
   // scripted scenarios (tutorial lessons) can pin units: [{ q, r, facing, heat }, ...] by unit id
   if (cfg.place) cfg.place.forEach((pl, i) => { if (pl && state.units[i]) Object.assign(state.units[i], pl); });
+  else setupObjective(state);
   const ev = [];
   startTurn(state, ev);
   return { state, events: ev };
@@ -169,6 +171,8 @@ function beginPhase(state, phase, ev) {
   if (phase === 'weapons') {
     for (const u of state.units) {
       if (!canAct(u)) continue;
+      const busy = busyReason(state, u);
+      if (busy) { u.turn.attacked = true; ev.push({ t: 'noshot', unit: u.id, short: busy.short, text: busy.text }); continue; }
       if (isOperational(u) && hasAnyShot(state, u)) continue;
       if (isOperational(u)) u.turn.attacked = true;
       // tell the player why this mech sits the weapon phase out
@@ -288,6 +292,8 @@ function doMove(state, u, a, ev) {
     log(state, ev, `${u.name} breaks through and leaves the battlefield!`, 'good');
     checkVictory(state, ev);
   }
+  onMoveEnd(state, u, ev);
+  checkVictory(state, ev);
   return null;
 }
 
@@ -665,7 +671,7 @@ function heatPhase(state, ev) {
     u.heatBuild = 0;
     ev.push({ t: 'heat', unit: u.id, from, to: u.heat, gen, diss });
     if (u.heat !== from) log(state, ev, `${u.name} heat ${from} → ${u.heat} (+${gen} / -${diss}).`, u.heat >= 14 ? 'warn' : '');
-    if (u.shutdown) {
+    if (u.stranded) { /* powered down until a lancemate reaches it */ } else if (u.shutdown) {
       const need = shutdownNeed(u.heat);
       if (need === 0) restart(state, u, ev);
       else if (need < 99) {
@@ -729,6 +735,7 @@ function endTurn(state, ev) {
       }
     }
   }
+  onTurnEnd(state, ev);
   ev.push({ t: 'endTurn' });
 }
 
@@ -737,14 +744,16 @@ function checkVictory(state, ev, endOfTurn = false) {
   const alive = state.sides.map((s) => state.units.filter((u) => u.side === s.id && canAct(u)).length);
   const obj = state.objective;
   let winner = null, reason = '';
-  if (obj.type === 'breakthrough' && state.sides[0].exited >= obj.needed) { winner = 0; reason = 'Breakthrough achieved'; }
+  const res = objectiveResult(state, alive, endOfTurn);
+  if (res) { winner = res.winner; reason = res.reason; }
+  else if (obj.type === 'breakthrough' && state.sides[0].exited >= obj.needed) { winner = 0; reason = 'Breakthrough achieved'; }
   else if (alive[0] === 0 && alive[1] === 0) { winner = -1; reason = 'Mutual destruction'; }
   else if (alive[0] === 0) {
     if (obj.type === 'breakthrough' && state.sides[0].exited >= obj.needed) { winner = 0; reason = 'Breakthrough achieved'; }
     else { winner = 1; reason = `${state.sides[0].name} wiped out`; }
   } else if (alive[1] === 0) { winner = 0; reason = 'All hostiles destroyed'; }
   else if (endOfTurn && obj.type === 'survive' && state.turn >= obj.turns) { winner = 0; reason = `Held out for ${obj.turns} turns`; }
-  else if (endOfTurn && obj.maxTurns && state.turn >= obj.maxTurns) {
+  else if (endOfTurn && obj.maxTurns && state.turn >= obj.maxTurns && obj.type !== 'zone') {
     if (obj.type === 'breakthrough') { winner = 1; reason = 'Time ran out'; }
     else {
       const ton = state.sides.map((s) => state.units.filter((u) => u.side === s.id && canAct(u)).reduce((t, u) => t + u.tons, 0));

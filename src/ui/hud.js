@@ -24,6 +24,7 @@ export class Hud {
       <div class="roster"></div>
       <div class="log panel hidden"></div>
       <button class="initpill hidden" data-act="initinfo"></button>
+      <button class="objpill hidden" data-act="objinfo"></button>
       <div class="bottom" data-drag="down">${gripHTML()}<div class="bcontent"></div></div>
     </div>`);
     app.appendChild(this.el);
@@ -67,6 +68,12 @@ export class Hud {
     el.classList.remove('hidden');
     el.classList.toggle('pl', mine); el.classList.toggle('en', !mine);
     el.textContent = mine ? '⚡ Initiative: yours' : 'Initiative: enemy';
+  }
+  setObjective(st) {
+    const el = $('.objpill', this.el);
+    if (!st) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    el.textContent = st.short;
   }
   banner(text, cls = 'pl', ms = 1500) {
     const b = this.bannerEl;
@@ -113,7 +120,7 @@ export class Hud {
   // ---------------------------------------------------------------- unit card
   unitCard(u, extra = '') {
     const w = walkMP(u), r = runMP(u), j = jumpMP(u);
-    const status = [u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'PILOT OUT' : '', u.destroyed ? 'DESTROYED' : ''].filter(Boolean).join(' · ');
+    const status = [u.prone ? 'PRONE' : '', u.stranded ? 'STRANDED' : u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'PILOT OUT' : '', u.destroyed ? 'DESTROYED' : ''].filter(Boolean).join(' · ');
     const plan = this.nextPlan && this.nextPlan.id === u.id ? this.nextPlan.add : 0;
     const heatPct = Math.min(100, (u.heat / 30) * 100);
     const buildPct = Math.min(100 - heatPct, (Math.max(0, u.heatBuild) / 30) * 100);
@@ -236,12 +243,12 @@ export class Hud {
       if (!u || u.exited) return;
       const hv = this.healthView(u), hp = Math.round(hv.hp * 100);
       const heat = this.heatView(u).total;
-      const k = `${hp}|${hv.dead}|${heat}|${u.shutdown}|${u.prone}|${u.pilot.conscious}|${u.gyroHits}`;
+      const k = `${hp}|${hv.dead}|${heat}|${u.shutdown}|${u.stranded}|${u.prone}|${u.pilot.conscious}|${u.gyroHits}`;
       if (r.dataset.k === k) return;
       r.dataset.k = k;
       // status line: heat once it starts to bite, plus anything that stops the mech acting
       const st = r.querySelector('.rst');
-      const flags = hv.dead ? [] : [u.shutdown ? '<b class="bad">SHUTDOWN</b>' : '', !u.pilot.conscious ? '<b class="bad">PILOT KO</b>' : '', u.prone ? '<b class="warn">PRONE</b>' : '', u.gyroHits >= 2 ? '<b class="bad">NO GYRO</b>' : ''].filter(Boolean);
+      const flags = hv.dead ? [] : [u.stranded ? '<b class="warn">STRANDED</b>' : u.shutdown ? '<b class="bad">SHUTDOWN</b>' : '', !u.pilot.conscious ? '<b class="bad">PILOT KO</b>' : '', u.prone ? '<b class="warn">PRONE</b>' : '', u.gyroHits >= 2 ? '<b class="bad">NO GYRO</b>' : ''].filter(Boolean);
       const hot = !hv.dead && heat >= 5 ? `<span class="${heat >= 14 ? 'bad' : 'warn'}">🔥${heat}</span>` : '';
       st.innerHTML = [hot, ...flags].filter(Boolean).join(' ');
       st.style.display = st.innerHTML ? '' : 'none';
@@ -268,14 +275,14 @@ export class Hud {
       const heatBar = el.querySelector('.bar.heat');
       if (heatBar) this.paintHeat(heatBar, u);
       const hv = this.heatView(u);
-      const key = `${u.name}|${hp.toFixed(2)}|${hv.total}|${!!hv.cooling}|${u.prone}|${u.shutdown}|${dead}|${u.pilot.conscious}`;
+      const key = `${u.name}|${hp.toFixed(2)}|${hv.total}|${!!hv.cooling}|${u.prone}|${u.shutdown}|${u.stranded}|${dead}|${u.pilot.conscious}`;
       if (el.dataset.k !== key) {
         el.dataset.k = key;
         el.querySelector('.nm').textContent = u.name.toUpperCase();
         const hb = el.querySelector('.bar:not(.heat) > i');
         hb.style.width = hp * 100 + '%';
         hb.style.background = hpColor(hp);
-        el.querySelector('.st').textContent = dead ? '✖ DESTROYED' : [u.side === playerSide && hv.cooling ? `❄ ${hv.total}` : u.side === playerSide && hv.total >= 5 ? `🔥${hv.total}` : '', u.prone ? 'PRONE' : '', u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
+        el.querySelector('.st').textContent = dead ? '✖ DESTROYED' : [u.side === playerSide && hv.cooling ? `❄ ${hv.total}` : u.side === playerSide && hv.total >= 5 ? `🔥${hv.total}` : '', u.prone ? 'PRONE' : '', u.stranded ? 'STRANDED' : u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
         el.classList.toggle('dead', dead);
       }
     }

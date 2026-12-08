@@ -17,6 +17,7 @@ import { Tutorial } from './tutorial.js';
 import { LessonCoach } from './lesson-coach.js';
 import { shotReport, fireSummary } from './engine/targeting.js';
 import { saveMp } from './ui/mp.js';
+import { objectiveStatus, busyReason } from './engine/objectives.js';
 
 // Cheap checksum of the game state, used to detect multiplayer desyncs
 function stateHash(st) {
@@ -62,6 +63,7 @@ export class Battle {
     hud.on('auto', () => this.autoAct());
     hud.on('heatinfo', () => app.screens.heatGuide());
     hud.on('initinfo', () => this.initInfo());
+    hud.on('objinfo', () => this.objInfo());
     hud.on('face', (d) => this.rotateFacing(+d));
     hud.on('faceenemy', () => this.faceEnemy());
     hud.on('turninplace', () => { const u = this.state.units[this.ui.unit]; if (this.isReachable({ q: u.q, r: u.r })) this.chooseDest(u.q, u.r); else this.explain('Can\'t turn', ['No MP left to turn.']); });
@@ -112,6 +114,8 @@ export class Battle {
     view.rig.distGoal = window.innerWidth < window.innerHeight ? 15 : 20; view.rig.pitchGoal = 0.95;
     hud.show(true);
     hud.fillLog(state.log);
+    hud.setObjective(state.meta?.lesson || state.meta?.mode === 'training' ? null : objectiveStatus(state, this.playerSide));
+    this.app.objmarks?.update(state, this.playerSide);
     this.unhookTags?.();
     hud.coolOf = (u) => (this.state ? dissipation(u) + terrainCooling(this.state, u) : 0);
     this.unhookTags = view.onUpdate(() => { if (this.state) hud.updateTags(this.state, view, units, this.playerSide); });
@@ -132,6 +136,7 @@ export class Battle {
     this.tutorial = null;
     this.app.hud.show(false);
     this.app.board.clearPath(); this.app.board.clearMarks?.(); this.app.board.setHighlights([]);
+    this.app.objmarks?.clear();
   }
   save() {
     if (!this.state || !this.running) return;
@@ -208,6 +213,9 @@ export class Battle {
     const mine = side === this.playerSide;
     this.app.hud.setTop(st.turn, st.phase === 'over' ? 'end' : st.phase, p ? (mine ? 'Your move' : st.sides[side].name) : '', mine);
     this.app.hud.setInit(st.phase === 'over' ? null : st.initiative, this.playerSide);
+    const quiet = st.meta?.lesson || this.training;
+    this.app.hud.setObjective(st.phase === 'over' || quiet ? null : objectiveStatus(st, this.playerSide));
+    this.app.objmarks?.update(st, this.playerSide);
     const actable = new Set(p && mine ? p.units : []);
     let notes = null;
     if (st.phase === 'weapons') {
@@ -371,8 +379,16 @@ export class Battle {
       ? [roll, 'They move first and you move <b>after</b>, so you see where they end up before you commit: a good turn to flank, close in or line up a rear shot.', 'Shots in the weapon phase all land at the same time, whoever has initiative.']
       : [roll, 'You move <b>first</b> and they react to where you stop: a turn to play safe. Use cover and end facing where they can come from.', 'Shots in the weapon phase all land at the same time, whoever has initiative.'], mine ? 'pl' : 'en', 7000);
   }
+  objInfo() {
+    if (!this.state) return;
+    play('ui');
+    const s = objectiveStatus(this.state, this.playerSide);
+    this.app.hud.report(`${esc(s.title.toUpperCase())}`, s.lines.map((l) => esc(l)), 'pl', 7000);
+  }
   explain(title, lines) { play('error'); this.app.hud.report(`✖ ${esc(title)}`, lines.map((l) => esc(l)), 'en', 4000); }
   whyIdle(u, phase) {
+    const busy = busyReason(this.state, u);
+    if (busy) return `It is ${busy.text}.`;
     if (u.shutdown) return 'It is shut down from heat. It may restart in the heat phase once it cools down.';
     if (!u.pilot.conscious) return 'Its pilot is unconscious. They may wake up at the end of the turn.';
     if (phase === 'movement') return u.turn.moved ? 'It has already moved this turn.' : 'It is not this mech\'s turn to move yet.';
@@ -877,6 +893,16 @@ export class Battle {
           break;
         }
         case 'stand': V(e.unit)?.setProne(false); play('stand'); await wait(400); break;
+        case 'obj': {
+          this.app.objmarks?.update(st, this.playerSide);
+          if (e.kind === 'score') break;
+          const p = hexWorld(st.map, e.q, e.r).add(new THREE.Vector3(0, 1.4, 0));
+          if (e.kind === 'blow') { fx.explosion(p, 1.4); setTimeout(() => fx.explosion(p.clone().add(new THREE.Vector3(0.3, 0.2, 0)), 0.8), 220); play('ammoBoom'); view.rig.shake(0.25); }
+          else play(e.side === this.playerSide || e.side === undefined ? 'confirm' : 'error');
+          hud.floater(view, p, e.text, e.side === 1 - this.playerSide ? 'crit' : 'heal', 2.4);
+          await wait(600);
+          break;
+        }
         case 'exit': {
           const v = V(e.unit);
           fx.explosion(v.worldPoint(0.3), 0.4);

@@ -6,6 +6,8 @@ import { CAMPAIGNS, FACTIONS, ENEMY_NAMES } from './data/campaign.js';
 import { buildUnit, LOCS } from './engine/unit.js';
 import { makeRng } from './engine/rng.js';
 import { settings, saveSettings } from './settings.js';
+import { chassisPower } from './engine/power.js';
+import { OBJ_TYPES } from './engine/objectives.js';
 
 const KEY = 'ironstride-tactics-career';
 export const START_CREDITS = 210000;
@@ -143,33 +145,77 @@ export function ensureLoaner(c) {
 }
 
 // ---------------------------------------------------------------- contracts
-export function pickForce(targetTons, count, seed) {
+// value(id) defaults to tonnage; contracts pass a power rating instead
+export function pickForce(target, count, seed, value = (id) => MECHS[id].tons, pool = MECH_ORDER) {
   let best = null, bestErr = Infinity;
   let s = seed | 0 || 1;
   const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+  const scale = value(pool[0]) / MECHS[pool[0]].tons; // keep the noise proportional to the units
   for (let i = 0; i < 400; i++) {
-    const f = Array.from({ length: count }, () => MECH_ORDER[Math.floor(rnd() * MECH_ORDER.length)]);
-    const t = f.reduce((a, id) => a + MECHS[id].tons, 0);
-    const err = Math.abs(t - targetTons) + rnd() * 6;
+    const f = Array.from({ length: count }, () => pool[Math.floor(rnd() * pool.length)]);
+    const t = f.reduce((a, id) => a + value(id), 0);
+    const err = Math.abs(t - target) + rnd() * 6 * scale;
     if (err < bestErr) { bestErr = err; best = f; }
   }
   return best.sort((a, b) => MECHS[b].tons - MECHS[a].tons);
 }
-function deployable(c) {
-  const mechs = c.mechs.filter((m) => !m.wrecked).sort((a, b) => MECHS[b.chassis].tons - MECHS[a.chassis].tons);
-  return mechs.slice(0, Math.min(4, c.pilots.length));
+// Weight limits on a contract: { tons } (whole lance) and/or { maxTons } (per mech)
+export function limitText(lim) {
+  if (!lim) return '';
+  if (lim.maxTons) return lim.maxTons <= 35 ? 'Light mechs only (35t max each)' : `Mechs up to ${lim.maxTons}t each`;
+  return `Lance weight limit: ${lim.tons} tons`;
+}
+export function fitsLimit(lim, chassisList) {
+  if (!lim) return null;
+  if (lim.maxTons) { const over = chassisList.find((ch) => MECHS[ch].tons > lim.maxTons); if (over) return `The ${MECHS[over].name} is ${MECHS[over].tons}t; this job takes mechs up to ${lim.maxTons}t.`; }
+  if (lim.tons) { const t = chassisList.reduce((a, ch) => a + MECHS[ch].tons, 0); if (t > lim.tons) return `Your lance weighs ${t}t; this job allows ${lim.tons}t. Swap a mech for a lighter one.`; }
+  return null;
+}
+// the strongest lance you can field (optionally within a limit and a max size)
+export function bestLance(c, lim = null, max = Math.min(4, c.pilots.length)) {
+  let mechs = c.mechs.filter((m) => !m.wrecked).sort((a, b) => MECHS[b.chassis].tons - MECHS[a.chassis].tons);
+  if (lim?.maxTons) mechs = mechs.filter((m) => MECHS[m.chassis].tons <= lim.maxTons);
+  const out = [];
+  let t = 0;
+  for (const m of mechs) {
+    if (out.length >= max) break;
+    const mt = MECHS[m.chassis].tons;
+    if (lim?.tons && t + mt > lim.tons) continue;
+    out.push(m); t += mt;
+  }
+  return out;
+}
+function deployable(c) { return bestLance(c); }
+const pilotsBest = (c) => c.pilots.slice().sort((a, b) => a.gunnery + a.piloting * 0.4 - (b.gunnery + b.piloting * 0.4));
+export function lancePower(c, mechs) {
+  const ps = pilotsBest(c);
+  return mechs.reduce((s, m, i) => s + chassisPower(m.chassis || m, ps[i] || { gunnery: 5, piloting: 6 }), 0);
 }
 const EMPLOYERS = ['Starglass Consortium', 'Harrow Valley Co-op', 'Free Traders of Kiln', 'Hollowfrost Mining Guild', 'Veyra Survey Office', 'Glassworks Cartel',
   'Duskmere Salvage', 'Ashline Rail Authority', 'Saltpan Water Board', 'Copperhook Freight', 'Emberfield Colony Council', 'Lantern Reach Hospice', 'Orrin & Vale Insurers', 'Brightwater Relay Station'];
 const OPS = {
   destroy: ['SCRAP RUN', 'CLEAN SWEEP', 'HAMMERFALL', 'RED LEDGER', 'NIGHT WORK', 'PEST CONTROL', 'BAD DEBT', 'DUST DEVIL', 'TIN CAN', 'LOOSE BOLT', 'COLD CALL', 'SHORT FUSE', 'GLASS JAW', 'TRIPWIRE', 'BLACK MARK', 'RUST BUCKET'],
   survive: ['HOLD THE LINE', 'IRON WALL', 'LAST LIGHT', 'STAND FAST', 'DEAD WEIGHT', 'NAIL DOWN', 'FENCE POST', 'LONG NIGHT', 'ANVIL'],
+  rescue: ['LIFELINE', 'DOWNED BIRD', 'HOMEWARD', 'TOW LINE', 'NO ONE LEFT', 'COLD START', 'JUMP LEAD', 'LONG WALK'],
+  headhunter: ['CROWN SHOT', 'HEADSMAN', 'TOP BRASS', 'KINGPIN', 'CUT THE HEAD', 'MARKED MAN', 'BOUNTY'],
+  recon: ['QUIET EYES', 'GHOST WALK', 'LOOKOUT', 'SIGNAL FIRE', 'PAINTED ROCK', 'FAR SIGHT', 'SKYWATCH'],
+  raid: ['MATCHSTICK', 'BURN NOTICE', 'SUPPLY CUT', 'EMPTY SHELVES', 'POWDER KEG', 'SCORCHED BIN', 'LIGHTS OUT'],
+  zone: ['KING OF THE HILL', 'HIGH GROUND', 'THREE CROWNS', 'TRIANGLE', 'DIG IN', 'TURF WAR', 'FLAGPOLE'],
+  salvage: ['BONEYARD', 'FINDERS KEEPERS', 'SCRAP RACE', 'PICK OF THE PILE', 'RAG AND BONE', 'GRAVE ROBBER', 'MAGPIE'],
+  duel: ['HIGH NOON', 'ONE ON ONE', 'CHAMPION', 'CIRCLE OF ASH', 'THE CHALLENGE', 'BLOOD PRICE', 'TRIAL BY FIRE'],
   breakthrough: ['SMASH AND GRAB', 'OPEN ROAD', 'BREAKOUT', 'FAST LANE', 'RUNNING START', 'GATECRASH', 'EXIT WOUND', 'SKIP TRACE', 'DAYLIGHT'],
 };
 // one line of story per job, so boards don't all read the same
 const FLAVOR = {
   destroy: ['Raiders hit a supply convoy and are still picking over the wreckage.', 'A scavenger crew has been stripping relay towers along the ridge.', 'Somebody\'s mechs keep probing the perimeter at night.', 'A deserter lance went rogue and is shaking down local farms.', 'Claim jumpers moved onto a dig site that isn\'t theirs.', 'Pirates set up a toll on the trade road.', 'A rival outfit is poaching salvage in the area.'],
   survive: ['A survey team needs cover while they pack up their gear.', 'A stalled cargo hauler needs guarding until the tow arrives.', 'Hold a pumping station while engineers restart it.', 'Keep a field hospital safe until evacuation flyers land.'],
+  rescue: ['One of your mechs was cut off in the last job and is sitting powered down behind enemy lines.', 'Your scout lost a leg actuator and went dark mid-patrol. Go get it.', 'A lancemate\'s mech stalled in a sandstorm and the locals have noticed.'],
+  headhunter: ['A raider captain has a price on their head and a heavy escort.', 'Take out the commander and the rest of the band scatters.', 'A warlord\'s lieutenant is touring the front. Make it a short tour.'],
+  recon: ['Map the enemy sensor beacons without starting a war.', 'Scan three relay masts and get the data home. Shooting is optional.', 'Someone wants to know what\'s out there. Look, don\'t touch.'],
+  raid: ['Burn the supply depots feeding a raider camp.', 'Three fuel dumps are keeping an enemy lance in the field. Fix that.', 'Plant charges on the munition stores and be gone before the guards wake up.'],
+  zone: ['Hold the three survey markers until the claim is filed.', 'Both sides want the same ridgelines. Whoever holds them longest keeps them.', 'Control the landing zones so the cargo ships can set down.'],
+  salvage: ['A battlefield full of wrecks and a rival crew racing you for them.', 'An old fight left valuable scrap lying around. Grab it first.', 'The insurer pays for every wreck you tag before the scavengers do.'],
+  duel: ['A champion has called you out by name. The purse is generous.', 'Settle a contract dispute the old way: one mech each.', 'A local lord wants a show. You are the show.'],
   breakthrough: ['A courier package has to reach the north road, no questions asked.', 'Punch through a blockade before the pass closes.', 'Get past a checkpoint the locals say is "lightly" held.', 'Run sensitive cargo through contested ground.'],
 };
 const TIERS = { easy: { mult: 0.7, pay: 1.0, gunnery: 5, piloting: 6, label: 'Easy' }, normal: { mult: 1.0, pay: 1.4, gunnery: 4, piloting: 5, label: 'Standard' }, hard: { mult: 1.35, pay: 1.9, gunnery: 4, piloting: 4, label: 'Hard' } };
@@ -185,38 +231,77 @@ export function genBoard(c) {
   const first = c.won + c.lost === 0;
   // plenty of easy work while you build up a lance; more variety once you're established
   const early = ownedCount(c) < FREE_UNLOCK_MECHS;
-  const tiers = first ? ['easy', 'easy', 'easy', 'normal'] : early ? ['easy', 'easy', 'easy', 'normal', 'hard'] : ['easy', 'easy', 'normal', 'normal', 'hard'];
-  const usedTitles = new Set(c.lastTitles || []), usedEmp = new Set(), usedLineups = new Set(), usedFlavor = new Set(), usedBiomes = new Set();
+  const tiers = first ? ['easy', 'easy', 'easy', 'normal'] : early ? ['easy', 'easy', 'easy', 'normal', 'hard'] : ['easy', 'easy', 'normal', 'normal', 'normal', 'hard'];
+  const usedTitles = new Set(c.lastTitles || []), usedEmp = new Set(), usedLineups = new Set(), usedFlavor = new Set(), usedBiomes = new Set(), usedTypes = new Map();
+  const owned = c.mechs.filter((m) => !m.wrecked && !m.loaner);
   tiers.forEach((tier, i) => {
     const T = TIERS[tier];
+    // mission type: a weighted pick, with repeats on the same board made unlikely
+    const W = early
+      ? { destroy: 26, survive: 10, breakthrough: 9, recon: 13, salvage: 13, headhunter: 10, raid: 10, zone: n >= 2 ? 7 : 0, rescue: n >= 2 ? 9 : 0, duel: 5 }
+      : { destroy: 12, survive: 8, breakthrough: 8, recon: 10, salvage: 11, headhunter: 11, raid: 11, zone: 11, rescue: 12, duel: 8 };
     let type = 'destroy';
-    const r = rng();
-    if (!(first && i === 0)) { if (r < 0.2) type = 'survive'; else if (r < 0.36) type = 'breakthrough'; }
-    let count = Math.max(1, Math.min(5, n + (tier === 'hard' ? 1 : 0) - (tier === 'easy' && n > 2 ? 1 : 0)));
-    if (tier === 'easy' && n === 1 && myTons >= 40 && rng() < 0.3) count = 2; // a pair of light raiders
+    if (!(first && i === 0)) {
+      const ent = Object.entries(W).map(([k, w]) => [k, w / (1 + 3 * (usedTypes.get(k) || 0))]);
+      let r = rng() * ent.reduce((a, [, w]) => a + w, 0);
+      for (const [k, w] of ent) { r -= w; if (r <= 0) { type = k; break; } }
+    }
+    usedTypes.set(type, (usedTypes.get(type) || 0) + 1);
+    // weight limits once you have a stable to choose from
+    let limit = null;
+    if (!early && type !== 'duel' && rng() < 0.4) {
+      const fullT = deployable(c).reduce((a, m) => a + MECHS[m.chassis].tons, 0);
+      const lights = owned.filter((m) => MECHS[m.chassis].tons <= 35).length, mediums = owned.filter((m) => MECHS[m.chassis].tons <= 55).length;
+      const r = rng();
+      if (r < 0.25 && lights >= 2) limit = { maxTons: 35 };
+      else if (r < 0.55 && mediums >= 2) limit = { maxTons: 55 };
+      else limit = { tons: Math.max(Math.min(...owned.map((m) => MECHS[m.chassis].tons)) * 2, Math.round((fullT * (0.6 + rng() * 0.2)) / 5) * 5) };
+    }
+    const lanceMax = type === 'duel' ? 1 : Math.min(4, c.pilots.length);
+    const lance = bestLance(c, limit, lanceMax);
+    const ln = Math.max(1, lance.length);
+    const myPow = lancePower(c, lance.length ? lance : [{ chassis: 'skitter' }]);
+    let count = type === 'duel' ? 1 : Math.max(1, Math.min(5, ln + (tier === 'hard' ? 1 : 0) - (tier === 'easy' && ln > 2 ? 1 : 0)));
+    if (type === 'rescue') count = Math.max(1, count - 1); // one of yours starts stranded and can't fight
+    if (tier === 'easy' && ln === 1 && myPow >= 250 && rng() < 0.3 && type !== 'duel') count = 2; // a pair of light raiders
     // extra enemies beyond your lance size scale gently, or a lone mech meets two heavies
-    const ratio = count > n ? Math.sqrt(count / n) : count / n;
+    const effN = type === 'rescue' ? Math.max(1, ln - 1) : ln;
+    const ratio = count > effN ? Math.sqrt(count / effN) : count / effN;
     const jitter = tier === 'easy' ? 0.7 + rng() * 0.6 : 0.85 + rng() * 0.3;
-    const target = myTons * T.mult * jitter * ratio;
+    const typePow = { rescue: 0.95, recon: 0.9, raid: 0.95, salvage: 0.95, duel: 1.05 }[type] || 1;
+    const myEff = type === 'rescue' ? myPow * (effN / ln) : myPow;
+    const target = myEff * T.mult * jitter * ratio * typePow;
+    const epilot = { gunnery: T.gunnery, piloting: T.piloting };
+    const value = (id) => chassisPower(id, epilot);
     let enemies;
     for (let tries = 0; tries < 10; tries++) {
       const t = tries ? target * (0.65 + rng() * 0.6) : target; // nudge the size if this lineup is already on the board
-      enemies = first && i === 0 ? ['skitter'] : pickForce(Math.max(20 * count, t), count, Math.floor(rng() * 1e9));
+      enemies = first && i === 0 ? ['skitter'] : pickForce(Math.max(value('skitter') * count, t), count, Math.floor(rng() * 1e9), value);
       if (!usedLineups.has(enemies.join())) break;
     }
     usedLineups.add(enemies.join());
     const eTons = enemies.reduce((s, id) => s + MECHS[id].tons, 0);
-    const typeMult = type === 'survive' ? 0.9 : type === 'breakthrough' ? 1.1 : 1;
-    const pay = Math.round((eTons * 1700 * T.pay * typeMult + 18000) / 1000) * 1000;
+    const ePow = enemies.reduce((s, id) => s + value(id), 0) * (type === 'headhunter' ? 1.08 : 1);
+    const typeMult = { survive: 0.9, breakthrough: 1.1, rescue: 1.3, headhunter: 1.2, recon: 0.95, raid: 1.15, zone: 1.1, salvage: 0.85, duel: 1.5 }[type] || 1;
+    const pay = Math.round((eTons * 1700 * T.pay * typeMult * (limit ? 1.1 : 1) + 18000) / 1000) * 1000;
     const biome = pick(BIOME_ORDER, usedBiomes);
     const ef = rng() < 0.5 ? 'cinder' : 'argent';
+    const bodies = enemies.length + (type === 'duel' ? 1 : ln);
+    let size = bodies <= 4 ? 'small' : bodies <= 7 ? 'medium' : 'large';
+    if (['recon', 'raid', 'zone', 'salvage', 'rescue'].includes(type) && size === 'small') size = 'medium';
+    if (type === 'duel') size = 'small';
+    const objective = {
+      survive: { type, turns: 7 }, breakthrough: { type, needed: Math.max(1, Math.ceil(ln / 2)), maxTurns: 14 },
+      rescue: { type, maxTurns: 18 }, headhunter: { type, maxTurns: 20 }, recon: { type, maxTurns: 14 }, raid: { type, maxTurns: 16 },
+      zone: { type, maxTurns: 15, target: 10 }, salvage: { type, maxTurns: 14 }, duel: { type: 'destroy', duel: true, maxTurns: 20 },
+    }[type] || { type, maxTurns: 25 };
     out.push({
-      id: `${Date.now().toString(36)}${i}`, kind: 'job', tier, type, enemies, pay, biome,
-      size: enemies.length + n <= 4 ? 'small' : enemies.length + n <= 7 ? 'medium' : 'large',
-      seed: Math.floor(rng() * 1e9), salvage: tier !== 'easy' || rng() < 0.5,
+      id: `${Date.now().toString(36)}${i}`, kind: 'job', tier, type, enemies, pay, biome, size, limit, lanceMax,
+      myPow: Math.round(myEff), ePow: Math.round(ePow),
+      bonusPer: type === 'salvage' ? Math.round((pay * 0.12) / 1000) * 1000 : 0,
+      seed: Math.floor(rng() * 1e9), salvage: type !== 'duel' && (tier !== 'easy' || rng() < 0.5),
       title: pick(OPS[type], usedTitles), employer: pick(EMPLOYERS, usedEmp), flavor: pick(FLAVOR[type], usedFlavor),
-      enemyFaction: ef, gunnery: T.gunnery, piloting: T.piloting,
-      objective: type === 'survive' ? { type, turns: 7 } : type === 'breakthrough' ? { type, needed: Math.max(1, Math.ceil(n / 2)), maxTurns: 14 } : { type, maxTurns: 25 },
+      enemyFaction: ef, gunnery: T.gunnery, piloting: T.piloting, objective,
     });
   });
   c.lastTitles = out.map((k) => k.title);
@@ -241,26 +326,50 @@ export function storyContract(c) {
 }
 export function contractBrief(k) {
   if (k.kind === 'story') return k.briefing;
-  const what = { destroy: 'Destroy every hostile mech in the area.', survive: `Hold your ground for ${k.objective.turns} turns.`, breakthrough: `Get ${k.objective.needed} of your mechs off the NORTH edge within ${k.objective.maxTurns} turns.` }[k.type];
-  return `${k.employer} is hiring.${k.flavor ? ' ' + k.flavor : ''} ${k.enemies.length} hostile mech${k.enemies.length > 1 ? 's' : ''} ${k.type === 'survive' ? 'will hit your position' : k.enemies.length > 1 ? 'are operating in the area' : 'is operating in the area'}.\n\n${what}${k.salvage ? '\n\nSalvage rights included: you may claim one wreck afterwards.' : ''}`;
+  const o = k.objective, mt = o.maxTurns;
+  const what = {
+    destroy: 'Destroy every hostile mech in the area.', survive: `Hold your ground for ${o.turns} turns.`, breakthrough: `Get ${o.needed} of your mechs off the NORTH edge within ${mt} turns.`,
+    rescue: `One mech you deploy starts stranded and powered down mid-map with a damaged leg. Reach it with another mech to restart it, then walk it off the SOUTH edge within ${mt} turns. If it is destroyed, the job fails.`,
+    headhunter: `Destroy the enemy commander (the heaviest mech, flown by an elite pilot) within ${mt} turns. The rest of their lance retreats once the commander falls.`,
+    recon: `Scan 3 beacons: end a move within 2 hexes of each one. The job is done the moment the last is scanned (${mt} turns). You don't have to fight.`,
+    raid: `Plant charges on 3 supply depots: end a move next to one, and that mech holds its fire that turn. The depot blows at the end of the turn. ${mt} turns.`,
+    zone: `Three zones sit across the middle of the map. At the end of every turn you score a point for each zone only you occupy. First to ${o.target}, or the leader after ${mt} turns, wins.`,
+    salvage: `Wrecks are scattered across the field. End a move next to one to claim it. Claim more than the enemy to win; each wreck you claim pays a ${(k.bonusPer || 0).toLocaleString()} cr bonus.`,
+    duel: 'One mech each. You choose who goes in. No salvage, just the purse.',
+  }[k.type];
+  return `${k.employer} is hiring.${k.flavor ? ' ' + k.flavor : ''} ${k.enemies.length} hostile mech${k.enemies.length > 1 ? 's' : ''} ${k.type === 'survive' ? 'will hit your position' : k.enemies.length > 1 ? 'are operating in the area' : 'is operating in the area'}.\n\n${what}${k.limit ? `\n\n${limitText(k.limit)}.` : ''}${k.salvage ? '\n\nSalvage rights included: you may claim one wreck afterwards.' : ''}`;
 }
 
 // Build a battle config for a contract with chosen owned mechs (uids)
-export function contractConfig(c, k, uids, mapgen) {
-  const deploy = uids.map((uid, i) => ({ uid, pid: c.pilots[i].id }));
+export function contractConfig(c, k, uids, mapgen, opts = {}) {
+  const pids = opts.pids || c.pilots.map((p) => p.id);
+  const deploy = uids.map((uid, i) => ({ uid, pid: pids[i] }));
+  const objective = JSON.parse(JSON.stringify(k.objective));
+  if (k.type === 'rescue') objective.vip = Math.max(0, uids.indexOf(opts.strand ?? uids[uids.length - 1]));
+  let named = k.named;
+  if (k.type === 'headhunter' && !named) {
+    const ti = k.enemies.reduce((bi, id, i) => (MECHS[id].tons > MECHS[k.enemies[bi]].tons ? i : bi), 0);
+    const names = ENEMY_NAMES[k.enemyFaction] || ENEMY_NAMES.argent;
+    named = k.enemies.map((ch, i) => (i === ti ? { chassis: ch, name: 'Commander ' + names[(k.seed >> 3) % names.length].split(' ').pop(), gunnery: Math.max(2, k.gunnery - 1), piloting: Math.max(2, k.piloting - 1) } : { chassis: ch }));
+    objective.target = deploy.length + ti;
+  }
+  if (k.type === 'duel') {
+    const names = ENEMY_NAMES[k.enemyFaction] || ENEMY_NAMES.argent;
+    named = [{ chassis: k.enemies[0], name: 'Champion ' + names[(k.seed >> 5) % names.length].split(' ').pop(), gunnery: Math.max(2, k.gunnery - 1), piloting: k.piloting }];
+  }
   const F = FACTIONS[c.faction], E = FACTIONS[k.enemyFaction] || FACTIONS.argent;
   const names = ENEMY_NAMES[k.enemyFaction] || ENEMY_NAMES.argent;
   c.pending = { contract: k, deploy };
   saveCareer(c);
   return {
-    seed: k.seed, map: mapgen({ size: k.size, biome: k.biome, seed: k.seed }), objective: k.objective, meta: { mode: 'career', contract: k.id },
+    seed: k.seed, map: mapgen({ size: k.size, biome: k.biome, seed: k.seed }), objective, meta: { mode: 'career', contract: k.id },
     sides: [
       { name: c.callsign + "'s Lance", colors: F.colors, units: deploy.map(({ uid, pid }) => {
         const m = c.mechs.find((x) => x.uid === uid), p = c.pilots.find((x) => x.id === pid);
         return { chassis: m.chassis, pilot: { name: p.name, gunnery: p.gunnery, piloting: p.piloting }, damage: m.armor || m.struct ? { armor: m.armor || {}, struct: m.struct || {} } : null };
       }) },
       { name: E.short, ai: true, difficulty: k.tier === 'hard' ? 'elite' : k.tier === 'easy' ? 'recruit' : 'veteran', colors: E.colors,
-        units: (k.named || k.enemies.map((ch) => ({ chassis: ch }))).map((e, i) => ({ chassis: e.chassis, pilot: { name: e.name || names[i % names.length], gunnery: e.gunnery ?? k.gunnery, piloting: e.piloting ?? k.piloting } })) },
+        units: (named || k.enemies.map((ch) => ({ chassis: ch }))).map((e, i) => ({ chassis: e.chassis, pilot: { name: e.name || names[i % names.length], gunnery: e.gunnery ?? k.gunnery, piloting: e.piloting ?? k.piloting } })) },
     ],
   };
 }
@@ -310,6 +419,10 @@ export function settle(c, state) {
   let salvage = [];
   if (won) {
     pay = k.pay;
+    if (k.type === 'salvage' && state.objective.wrecks) {
+      const mineW = state.objective.wrecks.filter((w) => w.claimed === 0).length;
+      if (mineW) { pay += mineW * k.bonusPer; lines.unshift(`Salvage bonus: ${mineW} wreck${mineW > 1 ? 's' : ''} × ${k.bonusPer.toLocaleString()} cr.`); }
+    }
     c.credits += pay;
     c.earned += pay;
     c.won++;
@@ -347,4 +460,4 @@ export function payTraining(c) {
   saveCareer(c);
   return true;
 }
-export { MECH_ORDER };
+export { MECH_ORDER, OBJ_TYPES };

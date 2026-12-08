@@ -5,6 +5,7 @@ import { prob2d6 } from './rng.js';
 import { WEAPONS } from '../data/weapons.js';
 import { TERRAIN } from '../data/terrain.js';
 import { prompt, enemiesOf } from './game.js';
+import { aiGoal, aiTargetWeight, aiCaution } from './objectives.js';
 import {
   reachable, jumpTargets, lineOfSight, weaponArcOK, rangeBand, moveHeat, tmmFor, MODE_MOD, getHex,
   weaponPreview, physicalOptions, terrainCooling, attackDirection,
@@ -100,7 +101,8 @@ function planMove(state, u, diff) {
   const diss = dissipation(u);
   const health = healthFrac(u);
   // grow bolder as the battle drags on, so fights don't stall at long range
-  const caution = diff.caution * (1.4 - health * 0.6) * Math.max(0.35, 1 - state.turn * 0.045);
+  const caution = diff.caution * (1.4 - health * 0.6) * Math.max(0.35, 1 - state.turn * 0.045) * aiCaution(state, u);
+  const goal = aiGoal(state, u);
   let best = null;
   let nearestNow = Math.min(...enemies.map((e) => distance(u, e)));
   for (const c of cands) {
@@ -134,7 +136,7 @@ function planMove(state, u, diff) {
         bestTw = Math.max(bestTw, budgetPick(shots, heatRoom));
       }
       const dirToUs = arcFrom(e, c);
-      let val = bestTw * (1 + (1 - healthFrac(e)) * diff.focus) * (dirToUs === 'rear' ? 1.35 : dirToUs === 'front' ? 1 : 1.1);
+      let val = aiTargetWeight(state, u, e) * bestTw * (1 + (1 - healthFrac(e)) * diff.focus) * (dirToUs === 'rear' ? 1.35 : dirToUs === 'front' ? 1 : 1.1);
       off = Math.max(off, val);
     }
     // defense: sum of enemy threat
@@ -165,6 +167,7 @@ function planMove(state, u, diff) {
     const projHeat = u.heat + mh - cool;
     if (projHeat > 4) score -= (projHeat - 4) * 0.6;
     if (TERRAIN[hx.t].enterHeat) score -= 3;
+    if (goal) score -= goal.w * Math.max(0, distance(c, goal) - (goal.reach || 0));
     if (state.objective.type === 'breakthrough' && u.side === 1) score += 0; // defenders just fight
     // keep facing toward the nearest foe when it matters
     const nE = rel.reduce((a, b) => (b.dist < a.dist ? b : a), rel[0]);
@@ -228,7 +231,7 @@ function planAttack(state, u, diff) {
       }
       if (!chosen.length) continue;
       const dir = attackDirection(e, u);
-      const score = ev * (1 + (1 - healthFrac(e)) * diff.focus) * (dir === 'rear' ? 1.3 : 1) + (killShot ? 6 : 0) + (Math.random() - 0.5) * diff.noise * 0.5;
+      const score = aiTargetWeight(state, u, e) * ev * (1 + (1 - healthFrac(e)) * diff.focus) * (dir === 'rear' ? 1.3 : 1) + (killShot ? 6 : 0) + (Math.random() - 0.5) * diff.noise * 0.5;
       if (score > best.score) best = { score, action: { type: 'attack', unit: u.id, target: e.id, weapons: chosen, twist: tw } };
     }
   }
