@@ -13,6 +13,7 @@ import { prob2d6 } from '../engine/rng.js';
 import { trainingConfig } from '../tutorial.js';
 import { openAcademy } from '../lesson-coach.js';
 import { OpsMap } from './opsmap.js';
+import { MechLab } from './mechlab.js';
 
 const cr = (n) => `${Math.round(n).toLocaleString()} cr`;
 const TYPE_LABEL = Object.fromEntries(Object.entries(K.OBJ_TYPES).map(([k, v]) => [k, v.label]));
@@ -28,6 +29,7 @@ function oddsHTML(my, them) {
 export class CareerUI {
   constructor(app) { this.app = app; this.tab = 'contracts'; }
   get ops() { return this._ops || (this._ops = new OpsMap(this.app, this)); }
+  get lab() { return this._lab || (this._lab = new MechLab(this.app, this)); }
   odds(a, b) { return oddsHTML(a, b); }
   get s() { return this.app.screens; }
   get c() { return K.loadCareer(); }
@@ -110,7 +112,9 @@ export class CareerUI {
       },
       repair: (uid) => this.act(() => K.repair(this.c, +uid), 'Repairs complete'),
       repairall: () => { const cc = this.c; let err = null; for (const m of cc.mechs) if (K.repairCost(m)) { err = K.repair(this.c, m.uid) || err; } this.done(err, 'All repairs complete'); },
-      sell: (uid) => { const m = this.c.mechs.find((x) => x.uid === +uid); this.s.confirm(`Sell ${MECHS[m.chassis].name}?`, `You will receive ${cr(K.sellValue(m))}.`, () => this.act(() => K.sell(this.c, +uid), 'Sold'), () => this.hub()); },
+      lab: (uid) => this.lab.open(+uid, () => this.hub('hangar')),
+      rename: (uid) => this.lab.renameDialog(this.c.mechs.find((x) => x.uid === +uid), () => this.hub('hangar')),
+      sell: (uid) => { const m = this.c.mechs.find((x) => x.uid === +uid); this.s.confirm(`Sell ${K.mechName(m)}?`, `You will receive ${cr(K.sellValue(m))}.`, () => this.act(() => K.sell(this.c, +uid), 'Sold'), () => this.hub()); },
       hire: (kind) => this.act(() => K.hire(this.c, kind), 'Pilot hired'),
       dismiss: (pid) => this.act(() => K.dismiss(this.c, +pid), 'Pilot dismissed'),
       newboard: () => { play('ui'); K.newBoard(this.c); this.hub('contracts'); },
@@ -125,11 +129,11 @@ export class CareerUI {
     else { play('confirm'); this.app.hud.banner(ok.toUpperCase(), 'pl', 1100); }
     this.hub();
   }
-  mechCard(id, extra = '', sel = false, go = '', arg = id) {
+  mechCard(id, extra = '', sel = false, go = '', arg = id, title = null) {
     const m = MECHS[id];
     const img = mechThumb(id);
     return `<div class="card ${sel ? 'sel' : ''}" data-go="${go}" data-arg="${arg}"><button class="infob" data-go="info" data-arg="${id}">i</button>
-      ${img ? `<img class="thumb" src="${img}" alt="">` : ''}<div class="nm">${esc(m.name.toUpperCase())}</div><div class="cl">${weightClass(m.tons)} ${m.tons}t · ${esc(m.role)}</div>${extra}</div>`;
+      ${img ? `<img class="thumb" src="${img}" alt="">` : ''}<div class="nm">${esc((title || m.name).toUpperCase())}</div>${title && title !== m.name ? `<div class="cl" style="color:var(--cyan)">${esc(m.name)}${''}</div>` : ''}<div class="cl">${weightClass(m.tons)} ${m.tons}t · ${esc(m.role)}</div>${extra}</div>`;
   }
 
   contractsHTML(c) {
@@ -149,7 +153,8 @@ export class CareerUI {
     return `<div class="cards">${c.mechs.map((m) => {
       const rc = K.repairCost(m), cond = Math.round(K.conditionFrac(m) * 100);
       return this.mechCard(m.chassis, `<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED' : `Condition ${cond}%`}${m.loaner ? ' · LOANER' : ''}</div>
-        <div class="row" style="margin-top:6px;gap:6px">${rc ? `<button class="btn small" data-go="repair" data-arg="${m.uid}" ${c.credits >= rc ? '' : 'disabled'}>Repair ${cr(rc)}</button>` : ''}${m.loaner ? '' : `<button class="btn small" data-go="sell" data-arg="${m.uid}">Sell ${cr(K.sellValue(m))}</button>`}</div>`, false, '', m.uid);
+        ${m.design ? '<div class="cl" style="color:var(--amber)">🔧 Custom loadout</div>' : ''}
+        <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">${rc ? `<button class="btn small" data-go="repair" data-arg="${m.uid}" ${c.credits >= rc ? '' : 'disabled'}>Repair ${cr(rc)}</button>` : ''}${m.loaner ? '' : `<button class="btn small" data-go="lab" data-arg="${m.uid}">🔧 Lab</button><button class="btn small" data-go="rename" data-arg="${m.uid}">✎</button><button class="btn small" data-go="sell" data-arg="${m.uid}">Sell ${cr(K.sellValue(m))}</button>`}</div>`, false, '', m.uid, K.mechName(m));
     }).join('')}</div>${total ? `<div class="actions"><button class="btn primary" data-go="repairall" ${c.credits >= total ? '' : 'disabled'}>Repair all · ${cr(total)}</button></div>` : '<div class="hint">All mechs fully repaired.</div>'}`;
   }
   marketHTML(c) {
@@ -223,9 +228,9 @@ export class CareerUI {
       <div class="cards">${c.mechs.map((m) => {
         const on = picked.includes(m.uid), cond = Math.round(K.conditionFrac(m) * 100);
         const note = m.wrecked ? '' : overCap(m) ? `<div class="cl" style="color:var(--red)">Too heavy for this job (${k.limit.maxTons}t max)</div>` : !on && picked.length >= maxDeploy ? '<div class="cl" style="color:var(--cyan)">Tap to swap in</div>' : '';
-        return this.mechCard(m.chassis, `${on ? `<span class="badge">${k.type === 'rescue' && m.uid === strand ? 'SOS' : 'GO'}</span>` : ''}<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED: repair first' : `Condition ${cond}%`}</div>${note}`, on, m.wrecked ? '' : 'pick', m.uid);
+        return this.mechCard(m.chassis, `${on ? `<span class="badge">${k.type === 'rescue' && m.uid === strand ? 'SOS' : 'GO'}</span>` : ''}<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED: repair first' : `Condition ${cond}%`}</div>${note}`, on, m.wrecked ? '' : 'pick', m.uid, K.mechName(m));
       }).join('')}</div>
-      ${k.type === 'rescue' && picked.length >= 2 ? `<h3>Stranded mech</h3><div class="hint">This one starts powered down mid-map with a damaged leg. The rest of the lance has to reach it.</div><div class="seg">${picked.map((u) => `<button class="btn small ${u === strand ? 'on' : ''}" data-go="strand" data-arg="${u}">${esc(MECHS[mech(u).chassis].name)}</button>`).join('')}</div>` : ''}
+      ${k.type === 'rescue' && picked.length >= 2 ? `<h3>Stranded mech</h3><div class="hint">This one starts powered down mid-map with a damaged leg. The rest of the lance has to reach it.</div><div class="seg">${picked.map((u) => `<button class="btn small ${u === strand ? 'on' : ''}" data-go="strand" data-arg="${u}">${esc(K.mechName(mech(u)))}</button>`).join('')}</div>` : ''}
       ${k.type === 'duel' ? `<h3>Pilot</h3><div class="seg">${c.pilots.map((p) => `<button class="btn small ${p.id === pilotId ? 'on' : ''}" data-go="pilot" data-arg="${p.id}">${esc(p.name.split(' ')[0])} G${p.gunnery}/P${p.piloting}</button>`).join('')}</div>` : ''}
       ${picked.some((uid) => K.conditionFrac(mech(uid)) < 1) ? '<div class="hint" style="color:var(--amber)">Some selected mechs are damaged and will start the battle that way.</div>' : ''}
       <div class="actions">${why ? `<span class="why">${esc(why)}</span>` : ''}<button class="btn primary" data-go="launch" ${why ? 'disabled' : ''}>Accept & deploy ▸</button></div>
@@ -257,7 +262,7 @@ export class CareerUI {
   noPilot(id, picked, uid, maxDeploy, cheapHire) {
     const c = this.c;
     play('ui');
-    const name = (u) => MECHS[c.mechs.find((m) => m.uid === u).chassis].name;
+    const name = (u) => K.mechName(c.mechs.find((m) => m.uid === u));
     const canHire = c.pilots.length < K.MAX_PILOTS, afford = c.credits >= cheapHire;
     this.s.set(`<div class="modal"><div class="panel"><h2 class="neon">Swap in the ${esc(name(uid))}?</h2>
       <p class="brief">Each mech needs a pilot, and ${maxDeploy === 2 ? 'both' : `all ${maxDeploy}`} of yours already have one. Pick a mech to stand down so the ${esc(name(uid))} can go instead.</p>

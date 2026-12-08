@@ -8,6 +8,7 @@ import { settings } from '../settings.js';
 import { play } from '../audio.js';
 import { gripHTML, refreshPeek } from './drag.js';
 import { weaponIcon } from './icons.js';
+import { ammoKey } from '../data/weapons.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -145,7 +146,7 @@ export class Hud {
       const on = ok && selected.has(i);
       const p = r && r.ok ? Math.round(prob2d6(r.need) * 100) : null;
       const pc = p === null ? '' : p >= 58 ? 'hi' : p >= 28 ? 'md' : 'lo';
-      const ammo = def.ammo ? u.ammo.filter((a) => a.id === w.id).reduce((s, a) => s + a.shots, 0) : null;
+      const ammo = def.ammo ? u.ammo.filter((a) => a.id === ammoKey(w.id)).reduce((s, a) => s + a.shots, 0) : null;
       const dmg = def.count ? `${def.dmg}×${def.count}` : def.dmg;
       return `<div class="wrow ${on ? 'on' : ''} ${ok ? '' : 'off'}" data-act="weapon" data-arg="${i}">
         <span class="ck">${on ? '✓' : ''}</span>

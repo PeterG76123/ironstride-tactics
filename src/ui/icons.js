@@ -16,4 +16,4 @@ export const WEAPON_ICON = {
   RKT4: 'missile-pod', RKT6: 'missile-pod', HRKT: 'incoming-rocket', SK10: 'missile-swarm', SK15: 'missile-swarm', SK20: 'missile-swarm', PD: 'radar-sweep',
 };
 export const CLASS_COLOR = { energy: '#39ff8f', ballistic: '#ffd23e', missile: '#ff8a3c', support: '#8fd8ff' };
-export const weaponIcon = (id, cls = '') => icon(WEAPON_ICON[id], cls);
+export const weaponIcon = (id, cls = '') => icon(WEAPON_ICON[id] || WEAPON_ICON[String(id).split('~')[0]], cls);

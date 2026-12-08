@@ -29,3 +29,34 @@ export const usesAmmo = (id) => !!WEAPONS[id].ammo;
 export function volleyDamage(id) { const w = WEAPONS[id]; return w.dmg * (w.count || 1); }
 // Damage released if a bin of this ammo explodes, per remaining shot
 export function ammoShotDamage(id) { return volleyDamage(id); }
+
+// ---------------------------------------------------------------- Mech Lab
+// One optional mod per mounted weapon. A modded weapon is a variant entry in
+// WEAPONS (e.g. 'MLAS~ext') so range, heat and aim rules need no special cases.
+export const WEAPON_MODS = {
+  ext: { label: 'Extended barrel', energyLabel: 'Extended lens', short: '+R', desc: '+1 hex on every range band', tons: 0.5, cost: 0.3 },
+  cool: { label: 'Cooling jacket', short: '−H', desc: '−1 heat per shot (never below 1)', tons: 0.5, cost: 0.35 },
+  prec: { label: 'Precision mount', short: '+A', desc: '−1 to hit with this weapon', tons: 1, cost: 0.5 },
+};
+export const modAllowed = (id, mod) => { const d = WEAPONS[id]; if (!d || d.passive || d.base) return false; if (mod === 'cool') return d.heat >= 2; return true; };
+for (const [id, d] of Object.entries({ ...WEAPONS })) {
+  for (const [k, M] of Object.entries(WEAPON_MODS)) {
+    if (!modAllowed(id, k)) continue;
+    const v = { ...d, base: id, wmod: k, tons: d.tons + M.tons, name: `${d.name} (${d.cls === 'energy' && M.energyLabel ? M.energyLabel : M.label})`, short: d.short + M.short };
+    if (k === 'ext') { v.s = d.s + 1; v.m = d.m + 1; v.l = d.l + 1; }
+    if (k === 'cool') v.heat = Math.max(1, d.heat - 1);
+    if (k === 'prec') v.aim = -1;
+    WEAPONS[`${id}~${k}`] = v;
+  }
+}
+export const baseId = (id) => WEAPONS[id]?.base || id;
+export const ammoKey = baseId;
+export const BASE_WEAPONS = Object.keys(WEAPONS).filter((id) => !WEAPONS[id].base);
+const PRICE = { SLAS: 4000, MLAS: 8000, LLAS: 22000, SPL: 7000, MPL: 14000, LPL: 36000, ION: 40000, HION: 70000, FLAM: 6000, MG: 4000, AC2: 22000, AC5: 30000, AC10: 45000, AC20: 60000, RAIL: 90000, RKT4: 8000, RKT6: 12000, HRKT: 10000, SK10: 25000, SK15: 36000, SK20: 50000, PD: 12000 };
+// full price of a (possibly modded) weapon
+export function weaponPrice(id) {
+  const d = WEAPONS[id];
+  const b = PRICE[baseId(id)] || 10000;
+  return d.wmod ? b + Math.max(2000, Math.round((b * WEAPON_MODS[d.wmod].cost) / 500) * 500) : b;
+}
+export const ammoPrice = (id) => (WEAPONS[baseId(id)].cls === 'missile' ? 2000 : 1500); // per ton

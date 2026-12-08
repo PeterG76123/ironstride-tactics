@@ -110,9 +110,10 @@ function pd(id, d, c) {
   return frame(id, c, b, [[180, 40, 214, 26, 'TRACKING RADAR'], [230, 66, 244, 50, 'TWIN GUNS'], [160, 104, 120, 118, 'MOUNT']], null);
 }
 
-export function weaponArt(id) {
-  const d = WEAPONS[id];
+export function weaponArt(id0) {
+  const d = WEAPONS[id0];
   if (!d) return '';
+  const id = d.base || id0;
   const c = CLASS_COLOR[d.cls] || '#2ef6ff';
   if (id === 'PD') return pd(id, d, c);
   if (id === 'FLAM') return flamer(id, d, c);

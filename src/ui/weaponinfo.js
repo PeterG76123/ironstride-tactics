@@ -1,6 +1,6 @@
 // Weapon info sheet: what a weapon is, how far it reaches, its heat, where it can
 // point, and (in battle) exactly why it can or can't fire at the current target.
-import { WEAPONS } from '../data/weapons.js';
+import { WEAPONS, ammoKey, WEAPON_MODS } from '../data/weapons.js';
 import { LOC_NAMES, isLocDestroyed } from '../engine/unit.js';
 import { prob2d6 } from '../engine/rng.js';
 import { esc } from './hud.js';
@@ -53,7 +53,7 @@ export function weaponInfoHTML(id, ctx = {}) {
   const rear = w ? w.rear : ctx.rear;
   const gunnery = u ? u.pilot.gunnery : 4;
   const [cls, clsText] = CLASS[d.cls] || ['Weapon', ''];
-  const ammoLeft = u && d.ammo ? u.ammo.filter((a) => a.id === id && !isLocDestroyed(u, a.loc)).reduce((s, a) => s + a.shots, 0) : null;
+  const ammoLeft = u && d.ammo ? u.ammo.filter((a) => a.id === ammoKey(id) && !isLocDestroyed(u, a.loc)).reduce((s, a) => s + a.shots, 0) : null;
 
   const dmg = d.count ? `${d.count} missiles × ${d.dmg} = up to ${d.count * d.dmg}` : `${d.dmg}`;
   const stats = [
@@ -68,6 +68,7 @@ export function weaponInfoHTML(id, ctx = {}) {
   const can = [], cant = [];
   if (d.passive) can.push('Fires automatically at incoming missiles, knocking 4 off their cluster roll (fewer missiles hit you). Uses 1 ammo and 1 heat each time.');
   if (d.mod) can.push(`Pulse: ${d.mod} to the roll you need, so it hits more often.`);
+  if (d.wmod) can.push(`Mech Lab mod: ${WEAPON_MODS[d.wmod].label.toLowerCase()} (${WEAPON_MODS[d.wmod].desc}).`);
   if (d.streak) can.push('Lock-on: all missiles hit, or the launcher doesn\'t fire. A miss uses no ammo and makes no heat.');
   if (d.targetHeat) can.push(`Sets the target on fire: +${d.targetHeat} heat to the mech it hits.`);
   if (!d.heat) can.push('Makes no heat, so you can fire it every turn.');

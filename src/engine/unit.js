@@ -1,6 +1,6 @@
 // Mech construction (tonnage, armor, critical slots) and derived stats.
 import { MECHS } from '../data/mechs.js';
-import { WEAPONS } from '../data/weapons.js';
+import { WEAPONS, ammoKey } from '../data/weapons.js';
 import { prob2d6 } from './rng.js';
 
 export const LOCS = ['HD', 'CT', 'LT', 'RT', 'LA', 'RA', 'LL', 'RL'];
@@ -14,6 +14,7 @@ export const SLOT_NAMES = {
   shoulder: 'Shoulder', uarm: 'Upper Arm Actuator', larm: 'Lower Arm Actuator', hand: 'Hand Actuator',
   hip: 'Hip', uleg: 'Upper Leg Actuator', lleg: 'Lower Leg Actuator', foot: 'Foot Actuator',
   sink: 'Heat Sink', jet: 'Jump Jet', weapon: 'Weapon', ammo: 'Ammo Bin',
+  cryo: 'Cryo Sink Housing', frame: 'Ferro-lattice', weave: 'Weave Armor', tcomp: 'Targeting Computer', stab: 'Gyro Stabiliser', flush: 'Coolant Flush',
 };
 
 export function structureFor(tons) {
@@ -48,7 +49,7 @@ export function designStats(id) {
   return { rating, parts, used, armorTons, armor, maxArmor, spare: d.tons - used - Math.ceil(armor / 16 * 2) / 2 };
 }
 
-function fixedSlots(loc, arms) {
+export function fixedSlots(loc, arms) {
   switch (loc) {
     case 'HD': return ['life', 'sensors', 'cockpit', 'sensors', 'life'];
     case 'CT': return ['engine', 'engine', 'engine', 'gyro', 'gyro', 'gyro', 'gyro', 'engine', 'engine', 'engine'];
@@ -59,15 +60,20 @@ function fixedSlots(loc, arms) {
 }
 
 // Build a fresh battle unit from a design id.
+// opts.design (Mech Lab loadout) replaces the stock weapons, ammo, sinks, jets and armor
 export function buildUnit(chassis, opts = {}) {
   const d = MECHS[chassis];
   const stats = designStats(chassis);
+  const D = opts.design || null;
+  const up = new Set(D?.upgrades || []);
+  const wlist = D ? D.weapons : d.weapons, alist = D ? D.ammo || {} : d.ammo || {};
+  const sinksN = D ? D.sinks : d.sinks, jumpN = D ? D.jump : d.jump;
   const st = structureFor(d.tons);
   const locs = d.arms ? LOCS : LOCS.filter((l) => l !== 'LA' && l !== 'RA');
   const slots = {};
   for (const l of LOCS) slots[l] = fixedSlots(l, d.arms).map((k) => ({ k, hit: false }));
   const free = (l) => SLOT_COUNT[l] - slots[l].length;
-  const weapons = d.weapons.map(([id, loc, rear], i) => {
+  const weapons = wlist.map(([id, loc, rear], i) => {
     const w = WEAPONS[id];
     for (let s = 0; s < w.slots; s++) slots[loc].push({ k: 'weapon', w: i, hit: false });
     return { id, loc, rear: !!rear, hit: false };
@@ -77,19 +83,29 @@ export function buildUnit(chassis, opts = {}) {
     return null;
   };
   const ammo = [];
-  for (const [id, t] of Object.entries(d.ammo || {})) {
+  for (const [id0, t] of Object.entries(alist)) {
+    const id = ammoKey(id0);
     for (let i = 0; i < t; i++) {
       const loc = place('ammo', { a: ammo.length }, ['LT', 'RT', 'CT', 'LL', 'RL', 'LA', 'RA']);
       ammo.push({ id, loc, shots: WEAPONS[id].ammo, max: WEAPONS[id].ammo });
     }
   }
-  for (let i = 0; i < d.jump; i++) place('jet', {}, i % 2 ? ['RL', 'RT', 'LL', 'LT', 'CT'] : ['LL', 'LT', 'RL', 'RT', 'CT']);
-  for (let i = 0; i < d.sinks - 10; i++) place('sink', {}, ['LT', 'RT', 'LA', 'RA', 'LL', 'RL', 'CT', 'HD']);
+  for (let i = 0; i < jumpN; i++) place('jet', {}, i % 2 ? ['RL', 'RT', 'LL', 'LT', 'CT'] : ['LL', 'LT', 'RL', 'RT', 'CT']);
+  const cryo = up.has('cryo');
+  const ANY = ['LT', 'RT', 'LA', 'RA', 'LL', 'RL', 'CT', 'HD'];
+  for (let i = 0; i < sinksN - 10; i++) {
+    place('sink', cryo ? { v: 2 } : {}, ANY);
+    if (cryo) { place('cryo', {}, ANY); place('cryo', {}, ANY); }
+  }
+  // upgrade hardware takes slots too
+  const direct = wlist.reduce((s2, [id]) => s2 + (['energy', 'ballistic'].includes(WEAPONS[id].cls) && !WEAPONS[id].passive ? WEAPONS[id].tons : 0), 0);
+  const upSlots = { ferro: ['frame', 14], weave: ['weave', 14], tcomp: ['tcomp', Math.ceil(direct / 4)], gyro: ['stab', 1], flush: ['flush', 1] };
+  for (const k of up) { const [slot, n] = upSlots[k] || []; for (let i = 0; i < (n || 0); i++) place(slot, {}, k === 'gyro' ? ['CT', ...ANY] : ANY); }
 
   // Armor: split total by each location's max, torsos 3:1 front/rear
   const armorMax = {};
   for (const l of locs) armorMax[l] = l === 'HD' ? 9 : st[l] * 2;
-  const total = stats.armor;
+  const total = D ? Math.min(stats.maxArmor, Math.round(D.armor * (up.has('weave') ? 18 : 16))) : stats.armor;
   const armor = {};
   let given = 0;
   for (const l of locs) { armor[l] = Math.floor((armorMax[l] / stats.maxArmor) * total); given += armor[l]; }
@@ -110,8 +126,9 @@ export function buildUnit(chassis, opts = {}) {
   const pilot = Object.assign({ name: 'Pilot', gunnery: 4, piloting: 5, hits: 0, conscious: true, xp: 0, kills: 0 }, opts.pilot || {});
   pilot.hits = pilot.hits || 0; pilot.conscious = true;
   return {
-    id: opts.id ?? 0, side: opts.side ?? 0, chassis, name: d.name, code: d.code, tons: d.tons,
-    arms: d.arms, walk: d.walk, jump: d.jump, sinks: d.sinks,
+    id: opts.id ?? 0, side: opts.side ?? 0, chassis, name: opts.name || d.name, chassisName: d.name, code: d.code, tons: d.tons,
+    arms: d.arms, walk: d.walk, jump: jumpN, sinks: 10 + Math.max(0, sinksN - 10) * (cryo ? 2 : 1),
+    upgrades: Object.fromEntries([...up].map((k) => [k, true])), flushed: false,
     pilot, q: 0, r: 0, facing: 0, twist: 0,
     prone: false, shutdown: false, destroyed: false, exited: false, deathCause: null,
     heat: 0, heatBuild: 0,
@@ -194,12 +211,13 @@ export function jumpMP(u) {
 }
 export function dissipation(u) {
   let lost = 0;
-  for (const l of LOCS) for (const s of u.slots[l]) if (s.k === 'sink' && s.hit) lost++;
+  for (const l of LOCS) for (const s of u.slots[l]) if (s.k === 'sink' && s.hit) lost += s.v || 1;
   return u.sinks - lost;
 }
 export function pilotingMods(u) {
   const mods = [];
   if (u.gyroHits) mods.push({ label: 'Gyro damage', v: 3 * u.gyroHits });
+  if (u.upgrades?.gyro && !LOCS.some((l) => u.slots[l].some((s) => s.k === 'stab' && s.hit))) mods.push({ label: 'Gyro stabiliser', v: -1 });
   for (const l of ['LL', 'RL']) {
     if (locGone(u, l)) { mods.push({ label: 'Leg destroyed', v: 5 }); continue; }
     if (slotHit(u, l, 'hip')) mods.push({ label: 'Hip damage', v: 2 });
@@ -229,7 +247,7 @@ export function weaponUsable(u, i) {
   if (w.hit || locGone(u, w.loc)) return false;
   const def = WEAPONS[w.id];
   if (def.passive) return false;
-  if (def.ammo && !u.ammo.some((a) => a.id === w.id && a.shots > 0 && !locGone(u, a.loc))) return false;
+  if (def.ammo && !u.ammo.some((a) => a.id === ammoKey(w.id) && a.shots > 0 && !locGone(u, a.loc))) return false;
   return true;
 }
 // Extra to-hit for a weapon from actuator damage in its arm

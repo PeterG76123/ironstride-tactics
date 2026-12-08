@@ -15,7 +15,8 @@ export function unitPower(u, pilot = u.pilot) {
     const d = WEAPONS[w.id];
     if (d.passive) continue;
     const reach = 0.75 + Math.min(d.l, 21) / 40; // long reach is worth more
-    dmg += avgDmg(d) * reach * (d.mod ? 1.15 : 1);
+    const aim = (d.mod || 0) + (d.aim || 0) + (u.upgrades?.tcomp && (d.cls === 'energy' || d.cls === 'ballistic') ? -1 : 0);
+    dmg += avgDmg(d) * reach * (aim < 0 ? 1 + 0.08 * -aim : 1);
     heat += d.heat;
   }
   const sink = dissipation(u) + 2;
@@ -23,13 +24,18 @@ export function unitPower(u, pilot = u.pilot) {
   const offense = dmg * heatEff;
   const hp = Object.values(u.armor).reduce((s, v) => s + Math.max(0, v), 0) + Object.values(u.struct).reduce((s, v) => s + Math.max(0, v), 0) * 1.5;
   const speed = 1 + (u.walk - 4) * 0.07 + (u.jump || 0) * 0.04;
-  const base = (offense * 5 + hp * 0.5) * speed;
+  const base = (offense * 5 + hp * 0.5) * speed * (u.upgrades?.gyro ? 1.03 : 1) * (u.upgrades?.flush ? 1.02 : 1);
   return base * pilotMult(pilot);
 }
 // G4/P5 = 1.0; each gunnery step is worth about 15%, piloting about 5%
 export function pilotMult(p) {
   const g = p?.gunnery ?? 4, pi = p?.piloting ?? 5;
   return Math.max(0.5, 1 + (4 - g) * 0.15 + (5 - pi) * 0.05);
+}
+// an owned career mech, with its Mech Lab loadout
+export function mechPower(m, pilot) {
+  if (!m.design) return chassisPower(m.chassis, pilot);
+  return unitPower(buildUnit(m.chassis, { design: m.design }), pilot);
 }
 const cache = new Map();
 export function chassisPower(chassis, pilot) {

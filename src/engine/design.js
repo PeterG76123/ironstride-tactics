@@ -1,0 +1,124 @@
+// Mech Lab rules: custom loadouts per owned mech. A design overrides the stock
+// weapons, ammo, heat sinks, jump jets and armor, and can carry mech-wide
+// upgrades. Everything is checked against tonnage and critical slots.
+import { MECHS } from '../data/mechs.js';
+import { WEAPONS, WEAPON_MODS, weaponPrice, ammoPrice, baseId, ammoKey } from '../data/weapons.js';
+import { LOCS, LOC_NAMES, SLOT_COUNT, structureFor, engineTons, jetTons, fixedSlots } from './unit.js';
+
+export const UPGRADES = {
+  cryo: { name: 'Cryo sinks', icon: 'tension-snowflake', cost: 0.2, desc: 'Every heat sink you add removes 2 heat instead of 1, but takes 3 slots instead of 1.' },
+  ferro: { name: 'Ferro-lattice frame', icon: 'energy-shield', cost: 0.15, slots: 14, desc: 'Halves the weight of the internal frame (saves about 5% of the mech\'s tonnage). Takes 14 slots.' },
+  weave: { name: 'Weave armor', icon: 'energy-shield', cost: 0.12, slots: 14, desc: '18 armor points per ton instead of 16 (about 12% more armor for the weight). Takes 14 slots.' },
+  tcomp: { name: 'Targeting computer', icon: 'targeting', cost: 0.25, desc: '−1 to hit with lasers, ion cannons, autocannons and guns (not missiles). Weighs 1 t per 4 t of those weapons.' },
+  gyro: { name: 'Gyro stabiliser', icon: 'meditation', cost: 0.08, tons: 1, slots: 1, desc: '−1 on every piloting roll: fewer falls, easier to stand up.' },
+  flush: { name: 'Coolant flush', icon: 'heat-haze', cost: 0.06, tons: 1, slots: 1, desc: 'Once per battle, if heat reaches 14 or more, it dumps 8 heat automatically.' },
+};
+export const ARMOR_PRICE = 5000; // per ton
+export const SINK_PRICE = 4000;
+export const JET_PRICE = 6000;
+export const LABOUR = 0.03; // of the chassis price, per refit
+
+// A stock design as an editable object
+export function defaultDesign(chassis) {
+  const d = MECHS[chassis];
+  const a = analyze(chassis, { weapons: d.weapons.map((w) => [...w]), ammo: { ...(d.ammo || {}) }, sinks: d.sinks, jump: d.jump, armor: 0, upgrades: [] }, true);
+  return { weapons: d.weapons.map((w) => [w[0], w[1], !!w[2]]), ammo: { ...(d.ammo || {}) }, sinks: d.sinks, jump: d.jump, armor: a.stockArmorTons, upgrades: [] };
+}
+export const designOf = (m) => m.design || defaultDesign(m.chassis);
+const has = (D, k) => (D.upgrades || []).includes(k);
+const directTons = (D) => D.weapons.reduce((s, [id]) => s + (['energy', 'ballistic'].includes(WEAPONS[id].cls) && !WEAPONS[id].passive ? WEAPONS[id].tons : 0), 0);
+export const upgradeTons = (D, k) => (k === 'tcomp' ? Math.ceil(directTons(D) / 4) : UPGRADES[k].tons || 0);
+export const upgradeSlots = (D, k) => (k === 'tcomp' ? upgradeTons(D, k) : UPGRADES[k].slots || 0);
+
+// Tonnage, slots and armor of a design, plus everything wrong with it.
+export function analyze(chassis, D, stock = false) {
+  const m = MECHS[chassis];
+  const rating = m.walk * m.tons;
+  const st = structureFor(m.tons);
+  const maxArmor = LOCS.reduce((s, l) => s + (!m.arms && (l === 'LA' || l === 'RA') ? 0 : l === 'HD' ? 9 : st[l] * 2), 0);
+  const frame = 0.5 * Math.round(m.tons * 0.2);
+  const parts = {
+    frame: has(D, 'ferro') ? Math.ceil(frame) / 2 : frame,
+    engine: engineTons(rating), gyro: Math.ceil(rating / 100), cockpit: 3,
+    sinks: Math.max(0, D.sinks - 10), jets: D.jump * jetTons(m.tons),
+    weapons: D.weapons.reduce((s, [id]) => s + WEAPONS[id].tons, 0),
+    ammo: Object.values(D.ammo || {}).reduce((s, t) => s + t, 0),
+    upgrades: (D.upgrades || []).reduce((s, k) => s + upgradeTons(D, k), 0),
+  };
+  const fixed = Object.values(parts).reduce((s, v) => s + v, 0);
+  const ppt = has(D, 'weave') ? 18 : 16;
+  const stockArmorTons = stock ? Math.min(Math.max(0, Math.floor((m.tons - fixed) * 2) / 2), Math.ceil((maxArmor / ppt) * 2) / 2) : 0;
+  const armorTons = stock ? stockArmorTons : D.armor;
+  const armorPts = Math.min(maxArmor, Math.round(armorTons * ppt));
+  const maxArmorTons = Math.ceil((maxArmor / ppt) * 2) / 2;
+  const used = fixed + armorTons;
+  // slots: weapons go where they're mounted; everything else fills free space
+  const free = {}, wslots = {};
+  for (const l of LOCS) { const arms = m.arms || (l !== 'LA' && l !== 'RA'); free[l] = arms ? SLOT_COUNT[l] - fixedSlots(l, m.arms).length : 0; wslots[l] = 0; }
+  const errors = [], warns = [];
+  for (const [id, loc] of D.weapons) {
+    if (!m.arms && (loc === 'LA' || loc === 'RA')) { errors.push(`The ${m.name} has no arms: move the ${WEAPONS[id].short} to the torso.`); continue; }
+    wslots[loc] += WEAPONS[id].slots;
+  }
+  for (const l of LOCS) if (wslots[l] > free[l]) errors.push(`${LOC_NAMES[l]} is full: its weapons need ${wslots[l]} slots, it has ${free[l]}.`);
+  const flex = {
+    ammo: parts.ammo, jets: D.jump, sinks: Math.max(0, D.sinks - 10) * (has(D, 'cryo') ? 3 : 1),
+    upgrades: (D.upgrades || []).reduce((s, k) => s + upgradeSlots(D, k), 0),
+  };
+  const flexNeed = Object.values(flex).reduce((s, v) => s + v, 0);
+  const flexFree = LOCS.reduce((s, l) => s + Math.max(0, free[l] - wslots[l]), 0);
+  if (flexNeed > flexFree) errors.push(`Not enough free slots: ammo, heat sinks, jump jets and upgrades need ${flexNeed}, only ${flexFree} are left after the weapons.`);
+  if (used > m.tons + 1e-6) errors.push(`Overweight: ${fmt(used)} t of ${m.tons} t. Shed ${fmt(used - m.tons)} t (less armor, or a lighter weapon).`);
+  if (D.jump > m.walk) errors.push(`Jump jets can't exceed walking speed (${m.walk}).`);
+  if (D.sinks < 10) errors.push('Every mech keeps its 10 engine heat sinks.');
+  const mounted = new Set(D.weapons.map(([id]) => ammoKey(id)));
+  for (const [id, t] of Object.entries(D.ammo || {})) if (t > 0 && !mounted.has(id)) errors.push(`${t} t of ${WEAPONS[id].short} ammo but no ${WEAPONS[id].short} mounted. Sell the ammo.`);
+  for (const id of mounted) if (WEAPONS[id].ammo && !(D.ammo?.[id] > 0)) warns.push(`The ${WEAPONS[id].short} has no ammo, so it can't fire.`);
+  if (armorPts < maxArmor * 0.4) warns.push(`Armor is very thin (${armorPts} of ${maxArmor} points).`);
+  const heat = D.weapons.reduce((s, [id]) => s + (WEAPONS[id].passive ? 0 : WEAPONS[id].heat), 0);
+  const diss = 10 + Math.max(0, D.sinks - 10) * (has(D, 'cryo') ? 2 : 1);
+  return { parts, used, max: m.tons, spare: m.tons - used, armorTons, armorPts, maxArmor, maxArmorTons, ppt, free, wslots, flexNeed, flexFree, errors, warns, heat, diss, stockArmorTons };
+}
+const fmt = (n) => (Math.round(n * 2) / 2).toString();
+
+// What a design is worth in parts (for refit quotes and resale)
+function partsList(chassis, D) {
+  const out = new Map();
+  const add = (k, v) => out.set(k, (out.get(k) || 0) + v);
+  for (const [id] of D.weapons) add('w:' + id, 1);
+  for (const [id, t] of Object.entries(D.ammo || {})) add('a:' + id, t);
+  add('sink', Math.max(0, D.sinks - 10));
+  add('jet', D.jump);
+  add('armor', D.armor);
+  for (const k of D.upgrades || []) add('u:' + k, 1);
+  return out;
+}
+function unitPrice(chassis, k, chassisPrice) {
+  if (k.startsWith('w:')) return weaponPrice(k.slice(2));
+  if (k.startsWith('a:')) return ammoPrice(k.slice(2));
+  if (k.startsWith('u:')) return Math.round((chassisPrice * UPGRADES[k.slice(2)].cost) / 1000) * 1000;
+  return { sink: SINK_PRICE, jet: JET_PRICE, armor: ARMOR_PRICE }[k] || 0;
+}
+// Refit cost: new parts at full price, removed parts refunded at 50%, plus labour
+export function refitQuote(chassis, from, to, chassisPrice) {
+  const A = partsList(chassis, from), B = partsList(chassis, to);
+  let buy = 0, refund = 0;
+  const lines = [];
+  for (const k of new Set([...A.keys(), ...B.keys()])) {
+    const d = (B.get(k) || 0) - (A.get(k) || 0);
+    if (!d) continue;
+    const p = unitPrice(chassis, k, chassisPrice);
+    if (d > 0) buy += d * p; else refund += -d * p * 0.5;
+    lines.push({ k, d, p });
+  }
+  const moved = JSON.stringify(from.weapons.map((w) => w.slice(0, 2)).sort()) !== JSON.stringify(to.weapons.map((w) => w.slice(0, 2)).sort());
+  const changed = lines.length > 0 || moved;
+  const labour = changed ? Math.round((chassisPrice * LABOUR) / 500) * 500 : 0;
+  return { buy: Math.round(buy), refund: Math.round(refund), labour, total: Math.round(buy - refund + labour), changed, lines };
+}
+// Extra resale value of parts beyond stock
+export function customValue(chassis, D, chassisPrice) {
+  const q = refitQuote(chassis, defaultDesign(chassis), D, chassisPrice);
+  return Math.max(0, q.buy - q.refund);
+}
+export { WEAPON_MODS, baseId };

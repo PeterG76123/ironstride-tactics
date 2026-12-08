@@ -6,7 +6,8 @@ import { CAMPAIGNS, FACTIONS, ENEMY_NAMES } from './data/campaign.js';
 import { buildUnit, LOCS } from './engine/unit.js';
 import { makeRng } from './engine/rng.js';
 import { settings, saveSettings } from './settings.js';
-import { chassisPower } from './engine/power.js';
+import { chassisPower, mechPower } from './engine/power.js';
+import { customValue, analyze, refitQuote, designOf } from './engine/design.js';
 import { OBJ_TYPES } from './engine/objectives.js';
 
 const KEY = 'ironstride-tactics-career';
@@ -28,12 +29,14 @@ export function price(id) {
 export const sellValue = (m) => {
   if (m.loaner) return 0;
   const frac = m.wrecked ? 0.25 : Math.max(0.25, 0.45 * conditionFrac(m));
-  return Math.round((price(m.chassis) * frac) / 1000) * 1000;
+  const parts = m.design ? customValue(m.chassis, m.design, price(m.chassis)) * (m.wrecked ? 0.15 : 0.4) : 0;
+  return Math.round((price(m.chassis) * frac + parts) / 1000) * 1000;
 };
-function fullUnit(chassis) { return buildUnit(chassis); }
+function fullUnit(m) { return typeof m === 'string' ? buildUnit(m) : buildUnit(m.chassis, { design: m.design }); }
+export const mechName = (m) => m.name || MECHS[m.chassis].name;
 export function conditionFrac(m) {
   if (m.wrecked) return 0;
-  const u = fullUnit(m.chassis);
+  const u = fullUnit(m);
   const a0 = Object.values(u.armor).reduce((s, v) => s + v, 0), s0 = Object.values(u.struct).reduce((s, v) => s + v, 0);
   const a = m.armor ? Object.values(m.armor).reduce((s, v) => s + Math.max(0, v), 0) : a0;
   const st = m.struct ? Object.values(m.struct).reduce((s, v) => s + Math.max(0, v), 0) : s0;
@@ -41,7 +44,7 @@ export function conditionFrac(m) {
 }
 export function repairCost(m) {
   if (!m.armor && !m.struct && !m.wrecked) return 0;
-  const u = fullUnit(m.chassis);
+  const u = fullUnit(m);
   let c = 0;
   for (const k of Object.keys(u.armor)) c += Math.max(0, u.armor[k] - Math.max(0, m.armor?.[k] ?? u.armor[k])) * 60;
   for (const k of Object.keys(u.struct)) c += Math.max(0, u.struct[k] - Math.max(0, m.struct?.[k] ?? u.struct[k])) * 300;
@@ -128,6 +131,29 @@ export function hire(c, kind) {
   saveCareer(c);
   return null;
 }
+// Mech Lab: apply a refit (validated, paid for) and custom names
+export function refit(c, uid, design) {
+  const m = c.mechs.find((x) => x.uid === uid);
+  if (!m) return 'No such mech';
+  if (m.wrecked || repairCost(m)) return 'Repair it first: the lab only refits mechs in full working order';
+  const a = analyze(m.chassis, design);
+  if (a.errors.length) return a.errors[0];
+  const q = refitQuote(m.chassis, designOf(m), design, price(m.chassis));
+  if (q.total > c.credits) return `Not enough credits (${q.total.toLocaleString()} cr needed)`;
+  c.credits -= q.total;
+  m.design = JSON.parse(JSON.stringify(design));
+  m.armor = null; m.struct = null;
+  saveCareer(c);
+  return null;
+}
+export function rename(c, uid, name) {
+  const m = c.mechs.find((x) => x.uid === uid);
+  if (!m) return 'No such mech';
+  const n = String(name || '').replace(/[<>]/g, '').trim().slice(0, 18);
+  if (n && n.toLowerCase() !== MECHS[m.chassis].name.toLowerCase()) m.name = n; else delete m.name;
+  saveCareer(c);
+  return null;
+}
 export function dismiss(c, pid) {
   const p = c.pilots.find((x) => x.id === pid);
   if (!p || p.commander) return 'You cannot dismiss yourself';
@@ -189,7 +215,7 @@ function deployable(c) { return bestLance(c); }
 const pilotsBest = (c) => c.pilots.slice().sort((a, b) => a.gunnery + a.piloting * 0.4 - (b.gunnery + b.piloting * 0.4));
 export function lancePower(c, mechs) {
   const ps = pilotsBest(c);
-  return mechs.reduce((s, m, i) => s + chassisPower(m.chassis || m, ps[i] || { gunnery: 5, piloting: 6 }), 0);
+  return mechs.reduce((s, m, i) => s + (m.chassis ? mechPower(m, ps[i] || { gunnery: 5, piloting: 6 }) : chassisPower(m, ps[i] || { gunnery: 5, piloting: 6 })), 0);
 }
 const EMPLOYERS = ['Starglass Consortium', 'Harrow Valley Co-op', 'Free Traders of Kiln', 'Hollowfrost Mining Guild', 'Veyra Survey Office', 'Glassworks Cartel',
   'Duskmere Salvage', 'Ashline Rail Authority', 'Saltpan Water Board', 'Copperhook Freight', 'Emberfield Colony Council', 'Lantern Reach Hospice', 'Orrin & Vale Insurers', 'Brightwater Relay Station'];
@@ -366,7 +392,7 @@ export function contractConfig(c, k, uids, mapgen, opts = {}) {
     sides: [
       { name: c.callsign + "'s Lance", colors: F.colors, units: deploy.map(({ uid, pid }) => {
         const m = c.mechs.find((x) => x.uid === uid), p = c.pilots.find((x) => x.id === pid);
-        return { chassis: m.chassis, pilot: { name: p.name, gunnery: p.gunnery, piloting: p.piloting }, damage: m.armor || m.struct ? { armor: m.armor || {}, struct: m.struct || {} } : null };
+        return { chassis: m.chassis, design: m.design || undefined, name: m.name || undefined, pilot: { name: p.name, gunnery: p.gunnery, piloting: p.piloting }, damage: m.armor || m.struct ? { armor: m.armor || {}, struct: m.struct || {} } : null };
       }) },
       { name: E.short, ai: true, difficulty: k.tier === 'hard' ? 'elite' : k.tier === 'easy' ? 'recruit' : 'veteran', colors: E.colors,
         units: (named || k.enemies.map((ch) => ({ chassis: ch }))).map((e, i) => ({ chassis: e.chassis, pilot: { name: e.name || names[i % names.length], gunnery: e.gunnery ?? k.gunnery, piloting: e.piloting ?? k.piloting } })) },

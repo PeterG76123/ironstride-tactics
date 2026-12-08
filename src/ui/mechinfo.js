@@ -8,6 +8,7 @@ import { assets, cloneModel } from '../render/assets.js';
 import { MECH_BODIES, ANIMATED } from '../manifest.js';
 import { dollSVG, esc } from './hud.js';
 import { weaponIcon } from './icons.js';
+import { ammoKey } from '../data/weapons.js';
 
 const CLUSTER_AVG = 0.62;
 const avgDmg = (d) => (d.count ? d.count * d.dmg * (d.streak ? 1 : CLUSTER_AVG) : d.dmg);
@@ -157,7 +158,7 @@ function weaponTable(u, design) {
       const d = WEAPONS[id];
       const live = u ? u.weapons[i] : null;
       const dead = live && (live.hit || isLocDestroyed(u, live.loc));
-      const ammo = d.ammo ? (u ? u.ammo.filter((a) => a.id === id).reduce((s, a) => s + a.shots, 0) : d.ammo) : '—';
+      const ammo = d.ammo ? (u ? u.ammo.filter((a) => a.id === ammoKey(id)).reduce((s, a) => s + a.shots, 0) : d.ammo) : '—';
       return `<tr class="${dead ? 'dead' : ''}"><td><button class="wi-btn" data-go="winfo" data-arg="${id}|${loc}|${rear ? 1 : 0}" aria-label="About ${esc(d.name)}">i</button> ${weaponIcon(id, 'wic c-' + d.cls)}${esc(d.name)}${rear ? ' (rear)' : ''}${d.mod ? ' <span class="tag">−2 aim</span>' : ''}${d.streak ? ' <span class="tag">all-or-nothing</span>' : ''}${dead ? ' <span class="bad">DESTROYED</span>' : ''}</td>
         <td>${loc}</td><td>${d.count ? `${d.dmg}×${d.count}` : d.dmg}</td><td>${d.heat}</td><td>${d.min ? `<span class="bad">${d.min}</span>/` : ''}${d.s}/${d.m}/${d.l}</td><td>${ammo}</td></tr>`;
     }).join('')}</table>`;
@@ -180,6 +181,7 @@ export function dossierHTML(id, unit = null) {
   const { pros, cons } = verdict(id);
   const img = mechThumb(id);
   const live = !!unit;
+  const wd = live ? { weapons: u.weapons.map((x) => [x.id, x.loc, x.rear]) } : m;
   const w = live ? walkMP(u) : m.walk, r = live ? runMP(u) : Math.ceil(m.walk * 1.5), j = live ? jumpMP(u) : m.jump;
   const sinks = live ? dissipation(u) : m.sinks;
   let status = '';
@@ -204,7 +206,7 @@ export function dossierHTML(id, unit = null) {
       ${img ? `<img class="dimg" src="${img}" alt="">` : ''}
       <div>
         <div class="label">${m.code} · ${weightClass(m.tons)} · ${m.tons} tons</div>
-        <h2 class="neon">${esc(m.name.toUpperCase())}</h2>
+        <h2 class="neon">${esc((live && u.name !== m.name ? u.name : m.name).toUpperCase())}</h2>${live && u.name !== m.name ? `<div class="k">${esc(m.name)}${Object.keys(u.upgrades || {}).length || u.weapons.some((x) => x.id.includes('~')) ? ' · custom loadout' : ''}</div>` : ''}
         <div class="neon-m" style="font-family:var(--display);letter-spacing:.14em;font-size:13px">${esc(m.role.toUpperCase())}</div>
         <p class="brief" style="font-size:14px;margin:6px 0 0">${esc(m.desc)}</p>
       </div>
@@ -223,7 +225,7 @@ export function dossierHTML(id, unit = null) {
         <div><span class="k">Heat sinks</span><b>${sinks}</b>/turn</div><div><span class="k">Fire everything</span><b>${R.alphaHeat}</b> heat</div>
         <div><span class="k">Net per turn (all weapons + walking)</span><b class="${R.alphaHeat + 1 - sinks > 4 ? 'bad' : 'good'}">${R.alphaHeat + 1 - sinks > 0 ? '+' : ''}${R.alphaHeat + 1 - sinks}</b></div></div></div>
     </div>
-    <div class="panel dsec"><h3>Weapons</h3>${weaponTable(live ? u : null, m)}${rangeChart(m.weapons.map(([id2], i) => ({ id: id2, dead: live && (u.weapons[i].hit || isLocDestroyed(u, u.weapons[i].loc)) })))}</div>
+    <div class="panel dsec"><h3>Weapons</h3>${weaponTable(live ? u : null, wd)}${rangeChart(wd.weapons.map(([id2], i) => ({ id: id2, dead: live && (u.weapons[i].hit || isLocDestroyed(u, u.weapons[i].loc)) })))}</div>
     <div class="panel dsec dar"><h3>Armor${live ? ' (current / full)' : ''}</h3><div class="arow">${dollSVG(u)}${armorTable(u)}</div></div>
   </div>`;
 }

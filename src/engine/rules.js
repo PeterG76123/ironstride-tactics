@@ -190,6 +190,12 @@ export function targetMods(state, target, attackerPos) {
   if (target.prone) mods.push(distance(attackerPos, target) <= 1 ? { label: 'Prone (adjacent)', v: -2 } : { label: 'Prone target', v: 1 });
   return mods;
 }
+// Mech Lab targeting computer: direct-fire weapons only, until it takes a critical hit
+export function tcompOn(u, def) {
+  return !!u.upgrades?.tcomp && (def.cls === 'energy' || def.cls === 'ballistic') && !Object.values(u.slots).some((l) => l.some((s) => s.k === 'tcomp' && s.hit));
+}
+// every to-hit adjustment that belongs to the weapon itself
+export const weaponAim = (u, def) => (def.mod || 0) + (def.aim || 0) + (tcompOn(u, def) ? -1 : 0);
 export function attackerMods(u) {
   const mods = [];
   const mm = MODE_MOD[u.turn.mode] || 0;
@@ -226,6 +232,8 @@ export function weaponPreview(state, u, target, twist = u.twist) {
     const mods = [...base, { label: band[0].toUpperCase() + band.slice(1) + ' range', v: RANGE_MOD[band] }];
     if (def.min && dist <= def.min) mods.push({ label: 'Minimum range', v: def.min - dist + 1 });
     if (def.mod) mods.push({ label: 'Pulse', v: def.mod });
+    if (def.aim) mods.push({ label: 'Precision mount', v: def.aim });
+    if (tcompOn(u, def)) mods.push({ label: 'Targeting computer', v: -1 });
     const am = armActuatorMod(u, w.loc);
     if (am) mods.push({ label: 'Arm actuators', v: am });
     const need = mods.reduce((s, m) => s + m.v, 0);

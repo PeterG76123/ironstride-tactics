@@ -3,7 +3,7 @@
 // presentation layer to animate. AI and human players use the same actions.
 import { key, distance, axialToOffset, offsetToAxial, dirToward, wrapDir } from './hex.js';
 import { roll2d6, d6, pick, nextRand } from './rng.js';
-import { WEAPONS, ammoShotDamage } from '../data/weapons.js';
+import { WEAPONS, ammoShotDamage, ammoKey } from '../data/weapons.js';
 import { TERRAIN } from '../data/terrain.js';
 import {
   buildUnit, freshTurn, LOC_NAMES, SLOT_NAMES, TRANSFER, REAR_LOCS, isLocDestroyed, isOperational, canAct,
@@ -33,7 +33,7 @@ export function createBattle(cfg) {
   cfg.sides.forEach((s, si) => {
     state.sides.push({ id: si, name: s.name, colors: s.colors || null, ai: !!s.ai, difficulty: s.difficulty || 'veteran', exited: 0, ...(s.passive ? { passive: true } : {}), ...(s.holdFire ? { holdFire: true } : {}) });
     for (const def of s.units) {
-      const u = buildUnit(def.chassis, { id: id++, side: si, pilot: def.pilot });
+      const u = buildUnit(def.chassis, { id: id++, side: si, pilot: def.pilot, design: def.design, name: def.name });
       if (def.damage) applyCarriedDamage(u, def.damage);
       state.units.push(u);
     }
@@ -406,7 +406,7 @@ function resolveAttacks(state, ev) {
         let n = def.count;
         if (!def.streak) {
           let cr = roll2d6(state).total;
-          const pd = t.weapons.findIndex((x) => WEAPONS[x.id].passive && !x.hit && !isLocDestroyed(t, x.loc) && t.ammo.some((am) => am.id === x.id && am.shots > 0 && !isLocDestroyed(t, am.loc)));
+          const pd = t.weapons.findIndex((x) => WEAPONS[x.id].passive && !x.hit && !isLocDestroyed(t, x.loc) && t.ammo.some((am) => am.id === ammoKey(x.id) && am.shots > 0 && !isLocDestroyed(t, am.loc)));
           if (pd >= 0) {
             cr = Math.max(2, cr - 4);
             useAmmo(t, t.weapons[pd].id);
@@ -442,7 +442,7 @@ function resolveAttacks(state, ev) {
 function cachedCover(state, u, t) { const l = lineOfSight(state, u, t); return { cover: l.ok && l.cover }; }
 
 function useAmmo(u, wid) {
-  const bin = u.ammo.find((a) => a.id === wid && a.shots > 0 && !isLocDestroyed(u, a.loc));
+  const bin = u.ammo.find((a) => a.id === ammoKey(wid) && a.shots > 0 && !isLocDestroyed(u, a.loc));
   if (bin) bin.shots--;
 }
 
@@ -669,6 +669,11 @@ function heatPhase(state, ev) {
     const diss = dissipation(u) + terrainCooling(state, u);
     u.heat = Math.max(0, u.heat + gen - diss);
     u.heatBuild = 0;
+    // Mech Lab coolant flush: one emergency dump per battle
+    if (u.upgrades?.flush && !u.flushed && u.heat >= 14 && !u.slots.CT.concat(u.slots.LT, u.slots.RT, u.slots.LA, u.slots.RA, u.slots.LL, u.slots.RL, u.slots.HD).some((s) => s.k === 'flush' && s.hit)) {
+      u.flushed = true; u.heat -= 8;
+      log(state, ev, `${u.name} vents its coolant: heat drops by 8!`, 'good');
+    }
     ev.push({ t: 'heat', unit: u.id, from, to: u.heat, gen, diss });
     if (u.heat !== from) log(state, ev, `${u.name} heat ${from} → ${u.heat} (+${gen} / -${diss}).`, u.heat >= 14 ? 'warn' : '');
     if (u.stranded) { /* powered down until a lancemate reaches it */ } else if (u.shutdown) {

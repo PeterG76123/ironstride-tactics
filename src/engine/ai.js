@@ -8,7 +8,7 @@ import { prompt, enemiesOf } from './game.js';
 import { aiGoal, aiTargetWeight, aiCaution } from './objectives.js';
 import {
   reachable, jumpTargets, lineOfSight, weaponArcOK, rangeBand, moveHeat, tmmFor, MODE_MOD, getHex,
-  weaponPreview, physicalOptions, terrainCooling, attackDirection,
+  weaponPreview, physicalOptions, terrainCooling, attackDirection, weaponAim,
 } from './rules.js';
 import { walkMP, jumpMP, weaponUsable, heatToHit, dissipation, healthFrac, isOperational, isLocDestroyed } from './unit.js';
 
@@ -129,7 +129,7 @@ function planMove(state, u, diff) {
           const band = rangeBand(def, r.dist);
           if (!band) return;
           if (!weaponArcOK({ ...u, facing: c.f }, w, e, tw, c)) return;
-          const need = base + RANGE_MOD[band] + (def.min && r.dist <= def.min ? def.min - r.dist + 1 : 0) + (def.mod || 0);
+          const need = base + RANGE_MOD[band] + (def.min && r.dist <= def.min ? def.min - r.dist + 1 : 0) + weaponAim(u, def);
           const ev = prob2d6(need) * avgDamage(def);
           if (ev > 0) shots.push({ ev, heat: def.heat });
         });
@@ -153,7 +153,7 @@ function planMove(state, u, diff) {
         const d = WEAPONS[w.id];
         const band = rangeBand(d, r.dist);
         if (!band) return;
-        const need = base + RANGE_MOD[band] + (d.min && r.dist <= d.min ? d.min - r.dist + 1 : 0) + (d.mod || 0);
+        const need = base + RANGE_MOD[band] + (d.min && r.dist <= d.min ? d.min - r.dist + 1 : 0) + weaponAim(e, d);
         t += prob2d6(need) * avgDamage(d);
       });
       if (r.dist <= 1) t += 0.5 * Math.ceil(e.tons / 5);
