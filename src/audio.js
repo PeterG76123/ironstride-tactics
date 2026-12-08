@@ -38,7 +38,12 @@ export function applyVolumes() {
   musicBus.gain.value = settings.music * 0.55;
   voiceBus.gain.value = 0.9;
 }
-export function suspendAudio(s) { if (!ctx) return; if (s) ctx.suspend(); else ctx.resume(); }
+// pause everything while the game is in the background (tab hidden or Android app paused)
+export function suspendAudio(s) {
+  if (fileEl) { if (s) fileEl.pause(); else fileEl.play().catch(() => {}); }
+  if (!ctx) return;
+  if (s) ctx.suspend(); else ctx.resume();
+}
 
 // ------------------------------------------------------------------ primitives
 function out(vol, pan, bus = sfxBus) {

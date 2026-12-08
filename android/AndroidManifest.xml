@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android wrapper: a full-screen WebView that serves the built game from the APK's assets. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.ironstride.tactics">
+  <!-- local multiplayer: WebRTC over the local network, QR codes scanned with the camera -->
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <application
+    android:label="Ironstride Tactics"
+    android:icon="@mipmap/ic_launcher"
+    android:allowBackup="true"
+    android:hardwareAccelerated="true"
+    android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+    <activity
+      android:name=".MainActivity"
+      android:exported="true"
+      android:launchMode="singleTask"
+      android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

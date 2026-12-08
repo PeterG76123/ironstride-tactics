@@ -15,7 +15,7 @@ import { CareerUI } from './ui/careerui.js';
 import { prerenderThumbs } from './ui/mechinfo.js';
 import { installDrag } from './ui/drag.js';
 installDrag();
-import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, audioReady } from './audio.js';
+import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, audioReady, suspendAudio } from './audio.js';
 import { MANIFEST, SOUNDS, MUSIC_FILES, VOICES } from './manifest.js';
 import { settings } from './settings.js';
 import { createBattle } from './engine/game.js';
@@ -106,7 +106,8 @@ const unlock = async () => {
 };
 window.addEventListener('pointerdown', unlock, { capture: true });
 window.addEventListener('keydown', unlock, { capture: true });
-document.addEventListener('visibilitychange', () => { if (document.hidden) app.battle.save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) app.battle.save(); suspendAudio(document.hidden); });
+window.__appPause = (paused) => { if (paused) app.battle.save(); suspendAudio(paused); }; // called by the Android wrapper
 
 // Load assets, then show the title screen
 const bar = document.getElementById('ldbar');

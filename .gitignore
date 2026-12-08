@@ -3,3 +3,5 @@ dist/
 artifact/
 .claude/settings.local.json
 _downloads/
+android/build/
+release/
