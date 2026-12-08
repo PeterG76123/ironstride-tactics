@@ -16,7 +16,12 @@
   <div id="app">
     <canvas id="gl"></canvas>
     <div id="screens"></div>
-    <div id="loading"><div class="ld"><div class="logo"><div class="t1" style="font-size:44px">IRONSTRIDE</div><div class="t2">TACTICS</div></div><div class="label" id="ldtext">Loading assets</div><div class="barl"><i id="ldbar"></i></div></div></div>
+    <div id="loading" class="intro">
+      <div class="ibg" style="background-image:url(./assets/ui/intro-blur.jpg)"></div>
+      <img class="iart" src="./assets/ui/intro.jpg" alt="IRONSTRIDE TACTICS: tactical mech warfare">
+      <div class="ld"><div class="label" id="ldtext">Loading assets</div><div class="barl"><i id="ldbar"></i></div>
+        <button class="istart hidden" id="istart" type="button">Tap to start</button><div class="iver" id="iver"></div></div>
+    </div>
   </div>
   <script type="module" src="./src/main.js"></script>
 </body>

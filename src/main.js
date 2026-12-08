@@ -8,7 +8,7 @@ import { Fx, setFxTextures } from './render/fx.js';
 import { Units } from './render/units.js';
 import { loadAssets, assets } from './render/assets.js';
 import { Hud } from './ui/hud.js';
-import { Screens } from './ui/screens.js';
+import { Screens, VERSION_TEXT } from './ui/screens.js';
 import { Battle } from './battle.js';
 import { Multiplayer } from './ui/mp.js';
 import { CareerUI } from './ui/careerui.js';
@@ -118,10 +118,20 @@ loadAssets(MANIFEST, (f) => { bar.style.width = Math.round(f * 100) + '%'; }).th
     assets.models[k]?.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.userData.toned) { m.color.lerp(new THREE.Color(0x8a7a4e), 0.4).multiplyScalar(0.8); m.userData.toned = true; } });
   }
   prerenderThumbs();
+  // intro screen: the key art waits for a tap (which also switches the sound on)
   const ld = document.getElementById('loading');
-  ld.style.opacity = 0;
-  setTimeout(() => ld.remove(), 500);
   app.screens.title();
+  ld.classList.add('ready');
+  document.getElementById('ldtext').textContent = 'Ready';
+  document.getElementById('iver').textContent = VERSION_TEXT;
+  document.getElementById('istart').classList.remove('hidden');
+  const go = () => {
+    ld.removeEventListener('pointerup', go);
+    ld.style.opacity = 0; ld.style.pointerEvents = 'none';
+    setTimeout(() => ld.remove(), 500);
+  };
+  ld.addEventListener('pointerup', go);
+  window.addEventListener('keydown', function k(e) { if (e.key === 'Enter' || e.key === ' ') { window.removeEventListener('keydown', k); go(); } });
 });
 // Offline support (production builds only)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

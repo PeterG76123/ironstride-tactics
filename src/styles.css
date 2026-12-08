@@ -833,3 +833,20 @@ html, body { background: var(--bg); }
 .tkey h4 { margin: 12px 0 4px; font-family: var(--display); letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; }
 .tkey ul { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.4; }
 .tkey p { font-size: 12px; margin: 0 0 8px; }
+
+/* intro screen: key art over a blurred fill, loading bar, then tap to start */
+#loading.intro { display: block; background: #0d0f13; overflow: hidden; }
+#loading .ibg { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(14px) brightness(0.45) saturate(1.1); }
+#loading .iart { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 100%; height: auto; max-height: 100%; object-fit: contain; object-position: top; -webkit-mask-image: linear-gradient(180deg, #000 86%, transparent); mask-image: linear-gradient(180deg, #000 86%, transparent); }
+@media (min-aspect-ratio: 9/16) { #loading .iart { width: auto; height: 100%; } }
+#loading .ld { position: absolute; left: 0; right: 0; bottom: calc(18px + var(--safe-b, 0px)); text-align: center; padding: 40px 16px 0; background: linear-gradient(180deg, transparent, rgba(8, 9, 12, 0.85) 45%); }
+#loading .label { font-family: var(--display); letter-spacing: 0.2em; text-transform: uppercase; font-size: 11px; color: #c9d0d6; text-shadow: 0 1px 2px #000; }
+#loading .barl { background: rgba(255, 255, 255, 0.15); width: min(260px, 70vw); height: 4px; }
+#loading .barl i { background: linear-gradient(90deg, #d7dde3, #f0c55a); }
+#loading.ready .label, #loading.ready .barl { display: none; }
+#loading .istart { margin: 2px auto 0; display: block; min-width: 230px; min-height: 52px; padding: 0 30px; border: 1px solid #22262b; border-radius: 6px; cursor: pointer; font-family: var(--display); font-weight: 700; font-size: 17px; letter-spacing: 0.22em; text-transform: uppercase; color: #1b1e22;
+  background: var(--rivet) 10px 50% / 9px 9px no-repeat, var(--rivet) calc(100% - 10px) 50% / 9px 9px no-repeat, var(--brushed), linear-gradient(180deg, #f8d77a 0%, #e0aa2c 50%, #b9870f 100%);
+  box-shadow: 0 3px 0 #5b4208, 0 8px 20px rgba(0, 0, 0, 0.6); animation: istart 1.6s ease-in-out infinite; }
+#loading .istart.hidden { display: none; }
+@keyframes istart { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
+#loading .iver { margin-top: 10px; font-size: 10px; letter-spacing: 0.08em; color: rgba(210, 218, 226, 0.6); font-family: var(--mono, monospace); }
