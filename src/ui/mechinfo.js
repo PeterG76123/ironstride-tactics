@@ -206,7 +206,7 @@ export function dossierHTML(id, unit = null) {
       ${img ? `<img class="dimg" src="${img}" alt="">` : ''}
       <div>
         <div class="label">${m.code} · ${weightClass(m.tons)} · ${m.tons} tons</div>
-        <h2 class="neon">${esc((live && u.name !== m.name ? u.name : m.name).toUpperCase())}</h2>${live && u.name !== m.name ? `<div class="k">${esc(m.name)}${Object.keys(u.upgrades || {}).length || u.weapons.some((x) => x.id.includes('~')) ? ' · custom loadout' : ''}</div>` : ''}
+        <h2 class="neon">${esc(m.name.toUpperCase())}</h2>${live && (u.name !== m.name || Object.keys(u.upgrades || {}).length || u.weapons.some((x) => x.id.includes('~'))) ? `<div class="k" style="color:var(--cyan)">${u.name !== m.name ? `Variant: ${esc(u.name.replace(/^.*\((.*)\)$/, '$1'))}` : 'Custom'}${Object.keys(u.upgrades || {}).length || u.weapons.some((x) => x.id.includes('~')) ? ' · custom loadout' : ''}</div>` : ''}
         <div class="neon-m" style="font-family:var(--display);letter-spacing:.14em;font-size:13px">${esc(m.role.toUpperCase())}</div>
         <p class="brief" style="font-size:14px;margin:6px 0 0">${esc(m.desc)}</p>
       </div>

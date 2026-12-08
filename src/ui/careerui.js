@@ -145,7 +145,7 @@ export class CareerUI {
     const m = MECHS[id];
     const img = mechThumb(id);
     return `<div class="card ${sel ? 'sel' : ''}" data-go="${go}" data-arg="${arg}"><button class="infob" data-go="info" data-arg="${id}">i</button>
-      ${img ? `<img class="thumb" src="${img}" alt="">` : ''}<div class="nm">${esc((title || m.name).toUpperCase())}</div>${title && title !== m.name ? `<div class="cl" style="color:var(--cyan)">${esc(m.name)}${''}</div>` : ''}<div class="cl">${weightClass(m.tons)} ${m.tons}t · ${esc(m.role)}</div>${extra}</div>`;
+      ${img ? `<img class="thumb" src="${img}" alt="">` : ''}<div class="nm">${esc(m.name.toUpperCase())}</div>${title ? `<div class="cl" style="color:var(--cyan)">Variant: ${esc(title)}</div>` : ''}<div class="cl">${weightClass(m.tons)} ${m.tons}t · ${esc(m.role)}</div>${extra}</div>`;
   }
 
   contractsHTML(c) {
@@ -166,7 +166,7 @@ export class CareerUI {
       const rc = K.repairCost(m), cond = Math.round(K.conditionFrac(m) * 100);
       return this.mechCard(m.chassis, `<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED' : `Condition ${cond}%`}${m.loaner ? ' · LOANER' : ''}</div>
         ${m.design ? '<div class="cl" style="color:var(--amber)">🔧 Custom loadout</div>' : ''}
-        <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">${rc ? `<button class="btn small" data-go="repair" data-arg="${m.uid}" ${c.credits >= rc ? '' : 'disabled'}>Repair ${cr(rc)}</button>` : ''}${m.loaner ? '' : `<button class="btn small" data-go="lab" data-arg="${m.uid}">🔧 Lab</button><button class="btn small" data-go="rename" data-arg="${m.uid}">✎</button><button class="btn small" data-go="sell" data-arg="${m.uid}">Sell ${cr(K.sellValue(m))}</button>`}</div>`, false, '', m.uid, K.mechName(m));
+        <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">${rc ? `<button class="btn small" data-go="repair" data-arg="${m.uid}" ${c.credits >= rc ? '' : 'disabled'}>Repair ${cr(rc)}</button>` : ''}${m.loaner ? '' : `<button class="btn small" data-go="lab" data-arg="${m.uid}">🔧 Lab</button><button class="btn small" data-go="rename" data-arg="${m.uid}">✎</button><button class="btn small" data-go="sell" data-arg="${m.uid}">Sell ${cr(K.sellValue(m))}</button>`}</div>`, false, '', m.uid, m.name || null);
     }).join('')}</div>${total ? `<div class="actions"><button class="btn primary" data-go="repairall" ${c.credits >= total ? '' : 'disabled'}>Repair all · ${cr(total)}</button></div>` : '<div class="hint">All mechs fully repaired.</div>'}${this.storageHTML(c)}`;
   }
   // Parts: buy weapons and ammo into storage, sell what's stored
@@ -244,7 +244,7 @@ export class CareerUI {
       <div class="cards">${c.mechs.map((m) => {
         const on = picked.includes(m.uid), cond = Math.round(K.conditionFrac(m) * 100);
         const note = m.wrecked ? '' : overCap(m) ? `<div class="cl" style="color:var(--red)">Too heavy for this job (${k.limit.maxTons}t max)</div>` : !on && picked.length >= maxDeploy ? '<div class="cl" style="color:var(--cyan)">Tap to swap in</div>' : '';
-        return this.mechCard(m.chassis, `${on ? `<span class="badge">${k.type === 'rescue' && m.uid === strand ? 'SOS' : 'GO'}</span>` : ''}<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED: repair first' : `Condition ${cond}%`}</div>${note}`, on, m.wrecked ? '' : 'pick', m.uid, K.mechName(m));
+        return this.mechCard(m.chassis, `${on ? `<span class="badge">${k.type === 'rescue' && m.uid === strand ? 'SOS' : 'GO'}</span>` : ''}<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED: repair first' : `Condition ${cond}%`}</div>${note}`, on, m.wrecked ? '' : 'pick', m.uid, m.name || null);
       }).join('')}</div>
       ${k.type === 'rescue' && picked.length >= 2 ? `<h3>Stranded mech</h3><div class="hint">This one starts powered down mid-map with a damaged leg. The rest of the lance has to reach it.</div><div class="seg">${picked.map((u) => `<button class="btn small ${u === strand ? 'on' : ''}" data-go="strand" data-arg="${u}">${esc(K.mechName(mech(u)))}</button>`).join('')}</div>` : ''}
       ${picked.length && c.pilots.length > 1 ? `<h3>Crew</h3><div class="hint">${c.pilots.length > picked.length ? `Tap a pilot to swap them in for the last one picked.` : 'Every pilot is going.'} Pilots fly the mechs in the order shown.</div>

@@ -35,7 +35,8 @@ export const sellValue = (m) => {
   return Math.round((price(m.chassis) * frac + parts) / 1000) * 1000;
 };
 function fullUnit(m) { return typeof m === 'string' ? buildUnit(m) : buildUnit(m.chassis, { design: m.design }); }
-export const mechName = (m) => m.name || MECHS[m.chassis].name;
+// a custom name is a variant of the model: "Mantis (Spider)"
+export const mechName = (m) => (m.name ? `${MECHS[m.chassis].name} (${m.name})` : MECHS[m.chassis].name);
 export function conditionFrac(m) {
   if (m.wrecked) return 0;
   const u = fullUnit(m);
@@ -502,7 +503,7 @@ export function contractConfig(c, k, uids, mapgen, opts = {}) {
     sides: [
       { name: c.callsign + "'s Lance", colors: F.colors, units: deploy.map(({ uid, pid }) => {
         const m = c.mechs.find((x) => x.uid === uid), p = c.pilots.find((x) => x.id === pid);
-        return { chassis: m.chassis, design: m.design || undefined, name: m.name || undefined, pilot: { name: p.name, gunnery: p.gunnery, piloting: p.piloting, skills: [...(p.skills || [])], bond: (p.skills || []).includes('c2c') && (p.bond?.[m.chassis] || 0) >= 3 }, damage: m.armor || m.struct ? { armor: m.armor || {}, struct: m.struct || {} } : null };
+        return { chassis: m.chassis, design: m.design || undefined, name: m.name ? mechName(m) : undefined, pilot: { name: p.name, gunnery: p.gunnery, piloting: p.piloting, skills: [...(p.skills || [])], bond: (p.skills || []).includes('c2c') && (p.bond?.[m.chassis] || 0) >= 3 }, damage: m.armor || m.struct ? { armor: m.armor || {}, struct: m.struct || {} } : null };
       }) },
       { name: E.short, ai: true, difficulty: k.tier === 'hard' ? 'elite' : k.tier === 'easy' ? 'recruit' : 'veteran', colors: E.colors,
         units: (named || k.enemies.map((ch) => ({ chassis: ch }))).map((e, i) => ({ chassis: e.chassis, pilot: { name: e.name || names[i % names.length], gunnery: e.gunnery ?? k.gunnery, piloting: e.piloting ?? k.piloting } })) },

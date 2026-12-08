@@ -62,7 +62,7 @@ export class MechLab {
     const stepper = (label, val, go, sub = '', minus = true, plus = true) => `<div class="lstep"><div><b>${label}</b>${sub ? `<div class="k">${sub}</div>` : ''}</div><div class="row" style="gap:6px"><button class="btn small" data-go="${go}" data-arg="-1" ${minus ? '' : 'disabled'}>−</button><b class="lnum">${val}</b><button class="btn small" data-go="${go}" data-arg="1" ${plus ? '' : 'disabled'}>+</button></div></div>`;
     const ammoIds = [...new Set(D.weapons.map(([id]) => baseId(id)).filter((id) => WEAPONS[id].ammo))];
     this.s.set(`<div class="screen scroll ${this.fresh ? '' : 'noanim'}"><div class="sheet panel lab">
-      <div class="row between"><div><div class="label">MECH LAB · ${esc(M.code)} · ${weightClass(M.tons)} ${M.tons}t</div><h2 class="neon">${esc(K.mechName(m).toUpperCase())}</h2>${m.name ? `<div class="k">${esc(M.name)}</div>` : ''}</div><div class="row" style="gap:6px"><button class="btn small" data-go="rename">✎ Name</button><button class="btn small" data-go="back">Back</button></div></div>
+      <div class="row between"><div><div class="label">MECH LAB · ${esc(M.code)} · ${weightClass(M.tons)} ${M.tons}t</div><h2 class="neon">${esc(M.name.toUpperCase())}</h2>${m.name ? `<div class="k" style="color:var(--cyan)">Variant: ${esc(m.name)}</div>` : ''}</div><div class="row" style="gap:6px"><button class="btn small" data-go="rename">✎ Variant</button><button class="btn small" data-go="back">Back</button></div></div>
       ${blocked ? `<div class="climit big" style="color:var(--red);border-color:rgba(255,59,92,.5)">${esc(blocked)}</div>` : ''}
       <div class="lbar"><div class="row between"><span class="label">Weight</span><b class="${A.used > A.max ? 'bad' : ''}">${t(A.used)} / ${A.max} t${A.spare > 0.01 ? ` <span class="k">(${t(A.spare)} free)</span>` : ''}</b></div><div class="mini big"><i style="width:${pct}%;background:${A.used > A.max ? 'var(--red)' : 'var(--cyan)'}"></i></div>
         <div class="row between" style="margin-top:4px"><span class="label">Free slots</span><b class="${A.flexNeed > A.flexFree ? 'bad' : ''}">${A.flexNeed} / ${A.flexFree}</b></div></div>
@@ -271,9 +271,9 @@ export class MechLab {
   }
   renameDialog(m, done = () => this.render(false)) {
     play('ui');
-    this.s.set(`<div class="modal"><div class="panel"><h2 class="neon">Name this mech</h2>
-      <p class="brief">Give your ${esc(MECHS[m.chassis].name)} a name so you can tell your mechs apart. Leave it empty to use the model name.</p>
-      <input class="namein tinput" maxlength="18" value="${esc(m.name || '')}" placeholder="${esc(MECHS[m.chassis].name)}" autocomplete="off">
+    this.s.set(`<div class="modal"><div class="panel"><h2 class="neon">Variant name</h2>
+      <p class="brief">Name this variant so you can tell your mechs apart. A ${esc(MECHS[m.chassis].name)} named "Spider" shows as <b>${esc(MECHS[m.chassis].name)} (Spider)</b>. Leave it empty for a plain ${esc(MECHS[m.chassis].name)}.</p>
+      <input class="namein tinput" maxlength="18" value="${esc(m.name || '')}" placeholder="e.g. Spider" autocomplete="off">
       <div class="actions"><button class="btn" data-go="cancel">Cancel</button><button class="btn primary" data-go="ok">Save</button></div></div></div>`, {
       cancel: () => done(),
       ok: () => { const v = this.s.el.querySelector('.tinput').value; K.rename(this.c, m.uid, v); play('confirm'); done(); },
