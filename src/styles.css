@@ -850,3 +850,17 @@ html, body { background: var(--bg); }
 #loading .istart.hidden { display: none; }
 @keyframes istart { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18); } }
 #loading .iver { margin-top: 10px; font-size: 10px; letter-spacing: 0.08em; color: rgba(210, 218, 226, 0.6); font-family: var(--mono, monospace); }
+
+/* main menu: the intro key art stays behind the menu, faded */
+.titlescr .menuart { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #0d0f13; }
+.titlescr .menuart .ibg { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(14px) brightness(0.4); }
+.titlescr .menuart .iart { position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 100%; height: auto; max-height: 100%; object-fit: contain; object-position: top;
+  --m: linear-gradient(180deg, #000 0 21%, rgba(0, 0, 0, 0.4) 26% 84%, transparent);
+  -webkit-mask-image: var(--m); mask-image: var(--m); }
+@media (min-aspect-ratio: 9/16) { .titlescr .menuart .iart { width: auto; height: 100%; } }
+.titlescr .menu { position: relative; z-index: 1; }
+/* the art carries the logo: leave its height free above the buttons */
+.titlescr { justify-content: flex-start; }
+.titlescr .logospace { flex: none; height: calc(min(177.8vw, 100vh) * 0.225 - 4px); }
+@media (max-height: 740px) { .titlescr .menu { gap: 8px; } .titlescr .menu .btn { min-height: 44px; } }
+.titlescr .foot { z-index: 1; text-shadow: 0 1px 2px #000; }

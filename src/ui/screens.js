@@ -89,8 +89,9 @@ export class Screens {
     const free = freeUnlocked();
     const lock = `🔒 ${Math.min(ownedCount(car), FREE_UNLOCK_MECHS)}/${FREE_UNLOCK_MECHS} mechs`;
     const mpReady = free || (car?.mechs || []).some((m) => !m.wrecked); // multiplayer with your own hangar
-    this.set(`<div class="screen dim">
-      <div class="logo"><div class="t1">IRONSTRIDE</div><div class="t2">TACTICS</div><div class="t3">The Veyra Schism · Hex Combat</div></div>
+    this.set(`<div class="screen dim titlescr">
+      <div class="menuart" aria-hidden="true"><div class="ibg" style="background-image:url(./assets/ui/intro-blur.jpg)"></div><img class="iart" src="./assets/ui/intro.jpg" alt=""></div>
+      <div class="logospace" role="img" aria-label="IRONSTRIDE TACTICS"></div>
       <div class="menu">
         ${save ? '<button class="btn primary" data-go="continue">Continue Battle</button>' : ''}
         <button class="btn ${save ? '' : 'primary'}" data-go="career">${car ? `Career · ${esc(car.callsign)} (${esc(rankOf(car))})` : 'Start Career'}</button>
