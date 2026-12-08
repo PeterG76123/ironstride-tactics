@@ -11,7 +11,7 @@ import { WEAPONS } from './data/weapons.js';
 import { TERRAIN } from './data/terrain.js';
 import { hexWorld } from './render/board.js';
 import { play, playMusic, MUSIC, radio } from './audio.js';
-import { settings } from './settings.js';
+import { settings, saveSettings } from './settings.js';
 import { esc } from './ui/hud.js';
 import { Tutorial } from './tutorial.js';
 import { LessonCoach } from './lesson-coach.js';
@@ -67,6 +67,12 @@ export class Battle {
     hud.on('heatinfo', () => app.screens.heatGuide());
     hud.on('initinfo', () => this.initInfo());
     hud.on('objinfo', () => this.objInfo());
+    hud.on('terrlabels', () => {
+      settings.terrainLabels = !settings.terrainLabels; saveSettings();
+      this.app.board.setTerrainLabels(settings.terrainLabels);
+      this.syncTerrBtn();
+    });
+    hud.on('terrkey', () => app.screens.overlay('Terrain key', terrainKeyHTML(this.state?.map)));
     hud.on('face', (d) => this.rotateFacing(+d));
     hud.on('faceenemy', () => this.faceEnemy());
     hud.on('turninplace', () => { const u = this.state.units[this.ui.unit]; if (this.isReachable({ q: u.q, r: u.r })) this.chooseDest(u.q, u.r); else this.explain('Can\'t turn', ['No MP left to turn.']); });
@@ -104,6 +110,8 @@ export class Battle {
     const { board, units, view, hud } = this.app;
     board.build(state.map);
     board.setGridVisible(settings.showGrid);
+    board.setTerrainLabels(!!settings.terrainLabels);
+    this.syncTerrBtn();
     units.build(state, state.sides.map((s) => s.colors || null));
     units.speed = settings.animSpeed;
     this.app.fx.speed = settings.animSpeed;
@@ -384,6 +392,7 @@ export class Battle {
       ? [roll, 'They move first and you move <b>after</b>, so you see where they end up before you commit: a good round to flank, close in or line up a rear shot.', 'Shots in the weapon phase all land at the same time, whoever has initiative.']
       : [roll, 'You move <b>first</b> and they react to where you stop: a round to play safe. Use cover and end facing where they can come from.', 'Shots in the weapon phase all land at the same time, whoever has initiative.'], mine ? 'pl' : 'en', 7000);
   }
+  syncTerrBtn() { const b = this.app.hud.el.querySelector('[data-act="terrlabels"]'); if (b) b.classList.toggle('on', !!settings.terrainLabels); }
   objInfo() {
     if (!this.state) return;
     play('ui');
@@ -575,8 +584,8 @@ export class Battle {
     if (this.ui.dest) {
       const d = this.ui.dest;
       let hexes = 0, cost = 0;
-      if (this.ui.mode === 'jump') { hexes = distance(u, d); cost = hexes; }
-      else { const n = this.ui.reach.states.get(`${d.q},${d.r},${d.f}`); hexes = n.hexes; cost = n.cost; }
+      if (this.ui.mode === 'jump') { hexes = distance(u, d); cost = hexes; this.ui.minMove = false; }
+      else { const n = this.ui.reach.states.get(`${d.q},${d.r},${d.f}`); hexes = n.hexes; cost = n.cost; this.ui.minMove = !!n.minMove; }
       const tmm = tmmFor(hexes, this.ui.mode === 'jump');
       const hx = getHex(st.map, d.q, d.r);
       const heat = this.ui.mode === 'walk' ? 1 : this.ui.mode === 'run' ? 2 : Math.max(3, hexes);
@@ -587,7 +596,7 @@ export class Battle {
       const relTxt = !en ? '' : rel === 'front' ? `<span style="color:var(--green)">${esc(en.name)} ahead ✓</span>` : rel === 'rear' ? `<span style="color:var(--red)">${esc(en.name)} BEHIND you</span>` : `<span style="color:var(--amber)">${esc(en.name)} to your ${rel}</span>`;
       info = `<div class="stats"><span><span class="k">COST</span> ${cost} MP${this.ui.mode !== 'jump' ? ` (${mpLeft} left)` : ''}</span><span><span class="k">DEFENSE</span> +${tmm}${TERRAIN[hx.t].woods ? ' +' + TERRAIN[hx.t].woods + ' woods' : ''}</span><span><span class="k">YOUR AIM</span> +${MODE_MOD[this.ui.mode]}</span><span><span class="k">HEAT</span> +${heat}${TERRAIN[hx.t].enterHeat ? ' (+magma)' : ''}</span><span class="k">${esc(TERRAIN[hx.t].name)}${hx.e ? ' · level ' + hx.e : ''}</span></div>
         <div class="facerow"><button class="btn small" data-act="face" data-arg="-1">◀ Turn</button><span class="facelbl"><b>Facing ${DIR_NAMES[d.f]}</b> ${relTxt}</span><button class="btn small" data-act="face" data-arg="1">Turn ▶</button><button class="btn small" data-act="faceenemy" ${en ? '' : 'disabled'}>Face enemy</button></div>
-        <div class="hint">${this.ui.mode === 'jump' ? 'Jumping lets you land facing any direction for free.' : 'Turning costs 1 MP per hexside: the green lines show your new firing arc.'}</div>`;
+        <div class="hint">${this.ui.mode === 'jump' ? 'Jumping lets you land facing any direction for free.' : this.ui.minMove ? '<b>Minimum move:</b> this hex costs more MP than you have, but a mech can always take one step. It uses all your MP and you face the way you moved.' : 'Turning costs 1 MP per hexside: the green lines show your new firing arc.'}</div>`;
     } else if (u.prone) {
       const sb = standBlock(u);
       info = sb && !u.turn.stood ? `<div class="hint" style="margin-top:6px;color:var(--amber)"><b>Can't stand up: ${esc(sb.short)}.</b> ${esc(sb.text)}</div>`
@@ -1153,6 +1162,24 @@ function dirDelta(a, b) { const d = Math.abs(a - b) % 6; return Math.min(d, 6 - 
 function terrainLabel(st, hx) {
   const h = getHex(st.map, hx.q, hx.r);
   if (!h) return '';
-  return `${TERRAIN[h.t].name}${h.e ? ' · L' + h.e : ''}`;
+  const T = TERRAIN[h.t];
+  const bits = [`${T.cost} MP`];
+  if (T.woods) bits.push(`+${T.woods} to hit`);
+  if (T.water) bits.push('cover +1', `cools ${T.water === 2 ? 4 : 2}`);
+  if (T.enterHeat) bits.push(`+${T.enterHeat} heat`);
+  return `${T.name}${h.e ? ' · level ' + h.e : ''} — ${bits.join(', ')}`;
+}
+// The terrain key: what every hex type costs and how it affects sight and aim
+const KEY_SWATCH = { clear: '#8b8f78', pave: '#6f747b', rough: '#7a5a33', lwoods: '#3d7a34', hwoods: '#22501d', water1: '#4fa6dc', water2: '#163f7c', lava: '#c2410c' };
+function terrainKeyHTML(map) {
+  const present = new Set(map ? map.hexes.map((h) => h.t) : Object.keys(TERRAIN));
+  const rows = Object.entries(TERRAIN).filter(([k]) => present.has(k)).map(([k, T]) => `<tr><td><span class="tswatch" style="background:${KEY_SWATCH[k]}"></span><b>${esc(T.name)}</b></td><td class="mp">${T.cost}</td><td>${esc(T.see)}${T.extra ? ` <span class="tx">${esc(T.extra)}</span>` : ''}</td></tr>`).join('');
+  return `<div class="tkey"><p class="muted">Only terrain on this map is listed. Tap <b>⛰</b> to label woods, water, rough and magma with their MP cost. Pale edges mark a drop of one level; thicker edges mark two.</p>
+  <table><thead><tr><th>Terrain</th><th>MP</th><th>Sight &amp; effects</th></tr></thead><tbody>${rows}</tbody></table>
+  <h4>Height</h4><ul>
+  <li>Each level you climb or drop costs <b>+1 MP</b>. A change of <b>3+ levels</b> can't be walked; jump it.</li>
+  <li>A hex higher than the line between two mechs <b>blocks line of sight</b>. A ridge right in front of a target gives it partial cover (+1).</li></ul>
+  <h4>Woods and sight</h4><ul><li>Woods along a shot add up. <b>3 or more points</b> (e.g. two heavy woods, or three light) and you can't see through.</li></ul>
+  <h4>Never stuck</h4><ul><li>If terrain costs more MP than you have, a walking or running mech can still take <b>one step</b> into a passable hex. It uses all your MP.</li></ul></div>`;
 }
 export { DIRS, neighbor, isOperational };

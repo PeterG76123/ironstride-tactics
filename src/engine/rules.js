@@ -76,6 +76,20 @@ export function reachable(state, u, mode, mpOverride) {
       tryPush(to.q, to.r, n.f, n.cost + c, n.hexes + 1);
     }
   }
+  // Minimum move: with at least 1 MP (and no MP spent yet) a mech can always step
+  // into one adjacent hex, using all its MP, when only the terrain cost is in the
+  // way. Cliffs (3+ levels) and enemy mechs still block it.
+  if (mp >= 1 && (mode === 'walk' || mode === 'run') && !u.turn.mpUsed) {
+    const seen = new Set([...states.values()].map((n) => n.q + ',' + n.r));
+    for (let d = 0; d < 6; d++) {
+      const to = neighbor(u.q, u.r, d);
+      if (seen.has(to.q + ',' + to.r)) continue;
+      if (!isFinite(enterCost(state.map, start, to))) continue;
+      const occ = unitAt(state, to.q, to.r, u.id);
+      if (occ && occ.side !== u.side) continue;
+      states.set(sk(to.q, to.r, d), { q: to.q, r: to.r, f: d, cost: mp, hexes: 1, prev: start, minMove: true });
+    }
+  }
   for (const n of states.values()) {
     if (blockerAt(state, n.q, n.r, u.id)) continue;
     addDest(dests, n);

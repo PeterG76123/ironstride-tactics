@@ -92,7 +92,7 @@ export class Board {
     const geos = [];
     const color = new THREE.Color();
     const tops = [];
-    const waterGeos = [], lavaGeos = [];
+    const waterGeos = [], deepGeos = [], lavaGeos = [];
     const treePos = [], rockPos = [], ruinPos = [];
     for (let row = 0; row < map.h; row++) for (let col = 0; col < map.w; col++) {
       const h = map.hexes[col + row * map.w];
@@ -122,8 +122,8 @@ export class Board {
       geos.push(g.toNonIndexed ? g.toNonIndexed() : g);
       tops.push({ q, r, x: p.x, z: p.z, y: top });
       if (T.water) {
-        const wg = new THREE.ShapeGeometry(hexShape(0.99)); wg.rotateX(-Math.PI / 2); wg.translate(p.x, BASE + h.e * LEVEL - 0.06, p.z);
-        waterGeos.push(wg);
+        const wg = new THREE.ShapeGeometry(hexShape(0.99)); wg.rotateX(-Math.PI / 2); wg.translate(p.x, BASE + h.e * LEVEL + 0.01, p.z); // just over the tile top
+        (T.water === 2 ? deepGeos : waterGeos).push(wg);
       }
       if (h.t === 'lava') {
         const lg = new THREE.ShapeGeometry(hexShape(0.8)); lg.rotateX(-Math.PI / 2); lg.translate(p.x, top + 0.02, p.z);
@@ -151,6 +151,7 @@ export class Board {
     this.terrain = new THREE.Mesh(merged, terrainMat);
     this.usingTiles = false;
     this.buildTiles(map, tops);
+    this.buildEdges(map, tops);
     this.terrain.receiveShadow = true;
     this.terrain.castShadow = true;
     this.root.add(this.terrain);
@@ -172,11 +173,17 @@ export class Board {
       : { color: atmos(map.biome).grid, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.root.add(this.grid);
 
-    if (waterGeos.length) {
-      this.water = new THREE.Mesh(mergeGeometries(waterGeos), new THREE.MeshStandardMaterial({ color: P.water1, transparent: true, opacity: 0.72, roughness: 0.15, metalness: 0.3, emissive: 0x0a3a5a, emissiveIntensity: 0.4 }));
-      this.root.add(this.water);
-    } else this.water = null;
-    if (this.water && this.usingTiles) this.water.visible = false;
+    // water always gets its own surface so it reads as water on every biome:
+    // light blue for shallow, dark blue for deep
+    const waterMesh = (geos, color, opacity, glow) => {
+      if (!geos.length) return null;
+      const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ color, transparent: true, opacity, roughness: 0.12, metalness: 0.25, emissive: glow, emissiveIntensity: 0.4, depthWrite: false }));
+      m.renderOrder = 1;
+      this.root.add(m);
+      return m;
+    };
+    this.water = waterMesh(waterGeos, 0x4fa6dc, 0.62, 0x0c4a78);
+    this.water2 = waterMesh(deepGeos, 0x163f7c, 0.82, 0x061f44);
     if (lavaGeos.length) {
       this.lava = new THREE.Mesh(mergeGeometries(lavaGeos), new THREE.MeshBasicMaterial({ color: 0xff5a1a }));
       this.root.add(this.lava);
@@ -226,6 +233,47 @@ export class Board {
     sun.position.copy(this.center).add(new THREE.Vector3(-25, 45, 18));
   }
 
+  // Height made visible without text: a pale lip along every edge where the
+  // ground drops away (wider for a 2+ level drop) and a soft shadow on the low
+  // side, so steps up and down read like contour lines.
+  buildEdges(map, tops) {
+    const at = (q, r) => { const row = r + (q - (q & 1)) / 2; return q < 0 || row < 0 || q >= map.w || row >= map.h ? null : map.hexes[q + row * map.w]; };
+    const lvl = (h) => h.e - (TERRAIN[h.t].water ? 0.5 : 0);
+    const lip = [], shade = [];
+    const strip = (out, cx, cz, ux, uz, inset, width, y) => {
+      // edge centre at (cx,cz), u points from the edge into the hex that owns the strip
+      const px = -uz, pz = ux, half = 0.47;
+      const a = [cx + ux * inset, cz + uz * inset], b = [cx + ux * (inset + width), cz + uz * (inset + width)];
+      const sh = half - (inset + width) * 0.58; // the hex narrows inward
+      out.push(a[0] - px * half, y, a[1] - pz * half, a[0] + px * half, y, a[1] + pz * half, b[0] + px * sh, y, b[1] + pz * sh,
+        a[0] - px * half, y, a[1] - pz * half, b[0] + px * sh, y, b[1] + pz * sh, b[0] - px * sh, y, b[1] - pz * sh);
+    };
+    for (const t of tops) {
+      const h = at(t.q, t.r);
+      if (!h || TERRAIN[h.t].water) continue;
+      for (const [dq, dr] of DIRS) {
+        const n = at(t.q + dq, t.r + dr);
+        if (!n) continue;
+        const drop = lvl(h) - lvl(n);
+        if (drop < 1) continue;
+        const np = toPixel(t.q + dq, t.r + dr);
+        const dx = np.x - t.x, dz = np.z - t.z, len = Math.hypot(dx, dz);
+        const ux = dx / len, uz = dz / len, cx = (t.x + np.x) / 2, cz = (t.z + np.z) / 2;
+        strip(lip, cx, cz, -ux, -uz, 0.015, drop >= 2 ? 0.1 : 0.06, t.y + 0.015);
+        if (!TERRAIN[n.t].water) strip(shade, cx, cz, ux, uz, 0.0, 0.16, hexTop(map, t.q + dq, t.r + dr) + 0.012);
+      }
+    }
+    const mk = (arr, color, opacity) => {
+      if (!arr.length) return;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, fog: true }));
+      m.renderOrder = 2;
+      this.root.add(m);
+    };
+    mk(lip, 0xf1ead2, 0.85);
+    mk(shade, 0x000000, 0.28);
+  }
+
   // Kenney hex tiles laid on top of each column (falls back to plain columns)
   buildTiles(map, tops) {
     const groups = new Map();
@@ -253,7 +301,7 @@ export class Board {
       const im = new THREE.InstancedMesh(src.geometry, mat, list.length);
       list.forEach(({ t, h }, i) => {
         const T = TERRAIN[h.t];
-        const y = T.water ? BASE + h.e * LEVEL - 0.13 : t.y - 0.2 * 1.2;
+        const y = T.water ? BASE + h.e * LEVEL - (T.water === 2 ? 0.45 : 0.13) : t.y - 0.2 * 1.2; // deep beds sit lower
         dummy.position.set(t.x, y, t.z);
         dummy.rotation.set(0, Math.PI / 6 + (((t.q * 7 + t.r * 13) % 6) * Math.PI) / 3, 0);
         dummy.scale.set(S, 1.2, S);
@@ -264,7 +312,6 @@ export class Board {
       this.root.add(im);
       this.tileMeshes.push(im);
     }
-    if (this.water) this.water.visible = false;
     this.usingTiles = true;
   }
 
@@ -354,6 +401,7 @@ export class Board {
   tick(dt) {
     this.time += dt;
     if (this.water) this.water.material.emissiveIntensity = 0.35 + Math.sin(this.time * 1.5) * 0.12;
+    if (this.water2) this.water2.material.emissiveIntensity = 0.3 + Math.sin(this.time * 1.2 + 1) * 0.1;
     if (this.lava) this.lava.material.color.setHSL(0.04 + Math.sin(this.time * 2) * 0.012, 1, 0.5 + Math.sin(this.time * 3.1) * 0.06);
     if (this.overlay) this.overlay.material.opacity = 0.32 + Math.sin(this.time * 4) * 0.08;
     for (const m of this.guideGroup.children) { m.rotation.y += dt * 1.5; const k = 1 + Math.sin(this.time * 5) * 0.08; m.scale.set(k, 1, k); }
@@ -488,5 +536,52 @@ export class Board {
     this.guideGroup.add(g);
   }
   setGridVisible(v) { if (this.grid) this.grid.visible = v; }
+  // Terrain labels: a badge on every hex that isn't plain ground, with its
+  // type and MP to enter (plain ground and pavement get none).
+  setTerrainLabels(on) {
+    this.labelsOn = on;
+    if (this.labelGroup && this.labelGroup.parent !== this.root) this.labelGroup = null; // map rebuilt
+    if (!on) { if (this.labelGroup) this.labelGroup.visible = false; return; }
+    if (!this.labelGroup) {
+      this.labelGroup = new THREE.Group();
+      this.root.add(this.labelGroup);
+      const map = this.map;
+      for (let row = 0; row < map.h; row++) for (let col = 0; col < map.w; col++) {
+        const h = map.hexes[col + row * map.w];
+        if (h.t === 'clear' || h.t === 'pave') continue; // height shows as cliff lips, not text
+        const { q, r } = offsetToAxial(col, row);
+        const sp = new THREE.Sprite(labelMat(h.t));
+        sp.position.copy(hexWorld(map, q, r)).add(new THREE.Vector3(0, 0.32, 0));
+        sp.scale.set(0.95, 0.42, 1);
+        sp.renderOrder = 14;
+        this.labelGroup.add(sp);
+      }
+    }
+    this.labelGroup.visible = true;
+  }
+}
+// cached badge materials per terrain + height
+const LABEL_STYLE = {
+  water1: ['WATER', '#2f7fc0'], water2: ['DEEP', '#14366e'], lwoods: ['WOODS', '#3d7a34'], hwoods: ['HEAVY', '#22501d'],
+  rough: ['ROUGH', '#7a5a33'], lava: ['MAGMA', '#c2410c'],
+};
+const labelCache = new Map();
+function labelMat(t) {
+  const k = t;
+  if (labelCache.has(k)) return labelCache.get(k);
+  const [name, bg] = LABEL_STYLE[t] || ['', '#555'];
+  const cost = TERRAIN[t].cost;
+  const c = document.createElement('canvas'); c.width = 192; c.height = 84;
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.strokeStyle = 'rgba(0,0,0,0.75)'; g.lineWidth = 5;
+  g.beginPath(); g.roundRect(4, 4, 184, 76, 12); g.fill(); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.roundRect(9, 9, 174, 66, 9); g.stroke();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = 'bold 36px Rajdhani, Arial, sans-serif';
+  g.fillText(`${name} ${cost}`, 96, 44);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, toneMapped: false, fog: false, transparent: true });
+  labelCache.set(k, m);
+  return m;
 }
 export { key };

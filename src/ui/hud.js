@@ -27,6 +27,7 @@ export class Hud {
       <div class="log panel hidden"></div>
       <button class="initpill hidden" data-act="initinfo"></button>
       <button class="objpill hidden" data-act="objinfo"></button>
+      <div class="terrbtns"><button class="btn icon sm" data-act="terrlabels" aria-label="Show terrain labels">⛰</button><button class="btn icon sm" data-act="terrkey" aria-label="Terrain key">?</button></div>
       <div class="bottom" data-drag="down">${gripHTML()}<div class="bcontent"></div></div>
     </div>`);
     app.appendChild(this.el);

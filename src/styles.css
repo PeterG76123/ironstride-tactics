@@ -817,3 +817,19 @@ html, body { background: var(--bg); }
 .menu .btn.primary { background: var(--rivet) 10px 50% / 9px 9px no-repeat, var(--rivet) calc(100% - 10px) 50% / 9px 9px no-repeat, var(--brushed), linear-gradient(180deg, #f8d77a 0%, #e0aa2c 50%, #b9870f 100%); }
 .menu .btn.locked { filter: grayscale(0.6); opacity: 0.8; }
 .menu .btn .lk { color: #6b4a00; text-shadow: none; }
+
+/* terrain label toggle + key */
+.terrbtns { position: absolute; top: calc(112px + var(--safe-t)); right: calc(8px + var(--safe-r)); display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+.terrbtns .btn.icon.sm { width: 36px; min-height: 36px; font-size: 16px; }
+.terrbtns .btn.on { color: #1b1e22; background: var(--brushed), linear-gradient(180deg, #e8ecef, #aeb5bc); box-shadow: inset 0 0 0 2px #ffd23e; }
+.log:not(.hidden) ~ .terrbtns { display: none; }
+.tkey table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tkey th { text-align: left; font-family: var(--display); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--silver, #c9d0d6); padding: 4px; border-bottom: 1px solid rgba(255,255,255,0.15); }
+.tkey td { padding: 6px 4px; vertical-align: top; border-bottom: 1px solid rgba(255,255,255,0.07); line-height: 1.35; }
+.tkey td:first-child { white-space: nowrap; }
+.tkey td.mp { text-align: center; font-weight: 700; font-family: var(--display); font-size: 14px; }
+.tkey .tswatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(0,0,0,0.6); }
+.tkey .tx { color: #ffb36b; }
+.tkey h4 { margin: 12px 0 4px; font-family: var(--display); letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; }
+.tkey ul { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.4; }
+.tkey p { font-size: 12px; margin: 0 0 8px; }
