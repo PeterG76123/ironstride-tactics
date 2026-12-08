@@ -4,7 +4,8 @@
 import { MECHS, weightClass } from '../data/mechs.js';
 import { WEAPONS, WEAPON_MODS, WEAPON_GROUPS, modAllowed, weaponPrice, ammoPrice, baseId } from '../data/weapons.js';
 import { LOCS, LOC_NAMES, buildUnit, walkMP, runMP } from '../engine/unit.js';
-import { UPGRADES, analyze, refitQuote, designOf, defaultDesign, upgradeTons, upgradeSlots, ARMOR_PRICE, SINK_PRICE, JET_PRICE } from '../engine/design.js';
+import { UPGRADES, analyze, refitQuote, designOf, defaultDesign, upgradeTons, upgradeSlots, ARMOR_PRICE, SINK_PRICE, JET_PRICE, CORE_SINK_TONS, enginePrice, engineRange } from '../engine/design.js';
+import { engineTons } from '../engine/unit.js';
 import { mechPower } from '../engine/power.js';
 import { weaponInfoHTML } from './weaponinfo.js';
 import { weaponIcon, icon, iconSVG, CLASS_COLOR } from './icons.js';
@@ -96,9 +97,16 @@ export class MechLab {
         <div class="armlive" data-aw></div>`;
       })()}
       <div class="hint">Lighter armor frees weight for bigger guns, but every point you remove is one less hit you can take.</div>
+      <h3>Engine</h3>
+      ${(() => {
+        const [wMin, wMax] = engineRange(m.chassis), W = A.walk;
+        const tag = W === M.walk ? 'stock' : W > M.walk ? `+${W - M.walk} faster` : `${W - M.walk} slower`;
+        return stepper(`Walk ${W} / run ${Math.ceil(W * 1.5)}`, `${A.rating}`, 'eng', `${tag} · rating ${A.rating} · core ${t(A.parts.engine)} + gyro ${t(A.parts.gyro)} · ${cr(enginePrice(A.rating))}`, !blocked && W > wMin, !blocked && W < wMax)
+          + `<div class="hint">A bigger engine is faster but much heavier; a smaller one frees weight for weapons and armor. Next step: ${W < wMax ? `walk ${W + 1} weighs ${t(engineTons((W + 1) * M.tons) + Math.ceil(((W + 1) * M.tons) / 100) - A.parts.engine - A.parts.gyro)} more` : 'this is the biggest engine the frame takes'}.</div>`;
+      })()}
       <h3>Heat sinks, jump jets, ammo</h3>
-      ${stepper('Heat sinks', D.sinks, 'sinks', `10 in the engine, extras ${t(1)} each · ${cr(SINK_PRICE)}${D.upgrades.includes('cryo') ? ' · cryo: 2 heat, 3 slots' : ''}`, !blocked && D.sinks > 10, !blocked)}
-      ${stepper('Jump jets', D.jump, 'jets', `${t(MECHS[m.chassis].tons <= 55 ? 0.5 : MECHS[m.chassis].tons <= 85 ? 1 : 2)} each, up to ${M.walk} · ${cr(JET_PRICE)}`, !blocked && D.jump > 0, !blocked && D.jump < M.walk)}
+      ${stepper('Heat sinks', D.sinks, 'sinks', `${Math.min(10, D.sinks)} of 10 built into the engine (stripping one saves ${t(CORE_SINK_TONS)}) · extras ${t(1)} each, ${cr(SINK_PRICE)}${D.upgrades.includes('cryo') ? ' · cryo: 2 heat, 3 slots' : ''}`, !blocked && D.sinks > 0, !blocked)}
+      ${stepper('Jump jets', D.jump, 'jets', `${t(MECHS[m.chassis].tons <= 55 ? 0.5 : MECHS[m.chassis].tons <= 85 ? 1 : 2)} each, up to walk speed (${A.walk}) · ${cr(JET_PRICE)}`, !blocked && D.jump > 0, !blocked && D.jump < A.walk)}
       ${ammoIds.map((id) => stepper(`${esc(WEAPONS[id].short)} ammo`, t(D.ammo[id] || 0), 'ammo|' + id, `${WEAPONS[id].ammo} shots per ton · ${ST.a[id] ? `<span class="st">${ST.a[id]} t in storage</span>` : `${cr(ammoPrice(id))}/t`}`, !blocked && (D.ammo[id] || 0) > 0, !blocked)).join('')}
       <h3>Upgrades</h3>
       <div class="lups">${Object.entries(UPGRADES).map(([k, U]) => {
@@ -127,8 +135,9 @@ export class MechLab {
       stow: (i) => { this.removeWeapon(+i, true); play('select'); this.render(); },
       winfo: (id) => this.s.weaponInfo(id, {}),
       armfit: () => { const fit = +this.s.el.querySelector('[data-armor]').dataset.fit; D.armor = fit; play('select'); this.render(); },
-      sinks: (d) => { D.sinks = Math.max(10, D.sinks + +d); play('ui'); this.render(); },
-      jets: (d) => { D.jump = Math.max(0, Math.min(M.walk, D.jump + +d)); play('ui'); this.render(); },
+      sinks: (d) => { D.sinks = Math.max(0, D.sinks + +d); play('ui'); this.render(); },
+      jets: (d) => { D.jump = Math.max(0, Math.min(D.walk ?? M.walk, D.jump + +d)); play('ui'); this.render(); },
+      eng: (d) => { const [lo, hi] = engineRange(m.chassis); D.walk = Math.max(lo, Math.min(hi, (D.walk ?? M.walk) + +d)); play('ui'); this.render(); },
       up: (k) => { D.upgrades = D.upgrades.includes(k) ? D.upgrades.filter((x) => x !== k) : [...D.upgrades, k]; play('select'); this.render(); },
       reset: () => { this.draft = JSON.parse(JSON.stringify(designOf(m))); this.store = JSON.parse(JSON.stringify(K.storageOf(this.c))); this.sel = null; play('uiBack'); this.render(); },
       stock: () => { this.draft = defaultDesign(m.chassis); this.sel = null; play('ui'); this.render(); },

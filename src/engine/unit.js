@@ -67,7 +67,7 @@ export function buildUnit(chassis, opts = {}) {
   const D = opts.design || null;
   const up = new Set(D?.upgrades || []);
   const wlist = D ? D.weapons : d.weapons, alist = D ? D.ammo || {} : d.ammo || {};
-  const sinksN = D ? D.sinks : d.sinks, jumpN = D ? D.jump : d.jump;
+  const sinksN = D ? D.sinks : d.sinks, jumpN = D ? D.jump : d.jump, walkN = D?.walk ?? d.walk;
   const st = structureFor(d.tons);
   const locs = d.arms ? LOCS : LOCS.filter((l) => l !== 'LA' && l !== 'RA');
   const slots = {};
@@ -127,7 +127,7 @@ export function buildUnit(chassis, opts = {}) {
   pilot.hits = pilot.hits || 0; pilot.conscious = true;
   return {
     id: opts.id ?? 0, side: opts.side ?? 0, chassis, name: opts.name || d.name, chassisName: d.name, code: d.code, tons: d.tons,
-    arms: d.arms, walk: d.walk, jump: jumpN, sinks: 10 + Math.max(0, sinksN - 10) * (cryo ? 2 : 1),
+    arms: d.arms, walk: walkN, jump: jumpN, sinks: Math.min(10, sinksN) + Math.max(0, sinksN - 10) * (cryo ? 2 : 1),
     upgrades: Object.fromEntries([...up].map((k) => [k, true])), flushed: false,
     pilot, q: 0, r: 0, facing: 0, twist: 0,
     prone: false, shutdown: false, destroyed: false, exited: false, deathCause: null,
