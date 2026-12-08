@@ -283,7 +283,7 @@ function doMove(state, u, a, ev) {
   for (const p of entered) lava += TERRAIN[getHex(state.map, p.q, p.r).t].enterHeat || 0;
   if (lava) u.heatBuild += lava;
   state.locked = null;
-  ev.push({ t: 'move', unit: u.id, mode, path, from });
+  ev.push({ t: 'move', unit: u.id, mode, path, from, heat: moveHeat(u.turn.mode, hexes) + lava });
   if (mode !== 'still') log(state, ev, `${u.name} ${mode === 'walk' ? 'walks' : mode === 'run' ? 'runs' : 'jumps'} ${hexes} hex${hexes === 1 ? '' : 'es'}.${lava ? ` Magma adds ${lava} heat.` : ''}`, u.side ? 'en' : 'pl');
   // breakthrough exit
   const obj = state.objective;
@@ -309,7 +309,7 @@ function doStand(state, u, ev) {
     u.turn.stood = true;
     u.turn.mpUsed = 2;
     state.locked = u.id;
-    ev.push({ t: 'stand', unit: u.id });
+    ev.push({ t: 'stand', unit: u.id, heat: 1 });
     log(state, ev, `${u.name} gets back on its feet.`, u.side ? 'en' : 'pl');
   } else {
     fall(state, u, ev, 0);

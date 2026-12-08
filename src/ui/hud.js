@@ -43,6 +43,8 @@ export class Hud {
     });
     this.tagEls = new Map();
     this.heatHold = new Map(); // unit id -> { heat, build } shown while combat plays out
+    this.heatPend = new Map(); // unit id -> heat already in the rules but not yet animated (moves, shots)
+    this.declaredHeat = null; // (unit) -> heat of weapons declared but not fired yet
     this.dmgHold = new Map(); // unit id -> { pend: damage points not yet animated, shown: false while a kill is still to be animated }
     this.coolAnim = new Map(); // unit id -> { from, to, t0, ms } heat draining away in the heat phase
     this.coolOf = null; // (u) => heat removed per turn (sinks + terrain), set by the battle
@@ -178,7 +180,9 @@ export class Hud {
     }
     const hold = this.heatHold.get(u.id); // during playback: hold the pre-heat-phase value until its event plays
     const heat = hold ? hold.heat : u.heat;
-    const build = hold ? hold.build : Math.max(0, u.heatBuild);
+    // heat only shows once the thing that caused it has happened on screen
+    const pend = (this.heatPend.get(u.id) || 0) + (this.declaredHeat ? this.declaredHeat(u) : 0);
+    const build = Math.max(0, (hold ? hold.build : Math.max(0, u.heatBuild)) - pend);
     const plan = !hold && this.heatPlan && this.heatPlan.id === u.id ? this.heatPlan.add : 0;
     return { heat, build, plan, total: heat + build + plan };
   }

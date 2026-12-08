@@ -35,6 +35,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, (ms * PACE) / settings.ani
 
 export { heatEffects };
 
+// heat a shot actually adds (lock-on launchers that miss don't fire, so no heat)
+const shotHeat = (e) => { const d = WEAPONS[e.wid]; return d.streak && !e.hit ? 0 : d.heat; };
+
 export class Battle {
   constructor(app) {
     this.app = app; // { view, board, units, fx, hud, screens }
@@ -118,6 +121,8 @@ export class Battle {
     this.app.objmarks?.update(state, this.playerSide);
     this.unhookTags?.();
     hud.coolOf = (u) => (this.state ? dissipation(u) + terrainCooling(this.state, u) : 0);
+    // weapons that are declared but haven't fired yet don't heat the bar until the shooting starts
+    hud.declaredHeat = (u) => (this.state?.phase === 'weapons' ? this.state.attacks.filter((a) => a.a === u.id).reduce((n, a) => n + a.shots.reduce((m, s2) => m + WEAPONS[u.weapons[s2.i].id].heat, 0), 0) : 0);
     this.unhookTags = view.onUpdate(() => { if (this.state) hud.updateTags(this.state, view, units, this.playerSide); });
     playMusic([MUSIC.combat1, MUSIC.combat2, MUSIC.combat3][state.seed % 3]);
     this.ui = null;
@@ -819,13 +824,21 @@ export class Battle {
   // ---------------------------------------------------------------- event playback
   async playEvents(events) {
     this.playing = true;
-    try { await this.playEventsInner(events); } finally { this.playing = false; this.app.hud.heatHold.clear(); this.app.hud.dmgHold.clear(); }
+    try { await this.playEventsInner(events); } finally { this.playing = false; this.app.hud.heatHold.clear(); this.app.hud.heatPend.clear(); this.app.hud.dmgHold.clear(); }
   }
   async playEventsInner(events) {
     const { units, fx, hud, view } = this.app;
     // heat bars keep showing this turn's build-up until the heat phase actually plays
     hud.heatHold.clear();
     for (const e of events) if (e.t === 'heat') hud.heatHold.set(e.unit, { heat: e.from, build: e.gen });
+    // ...and heat from moves and shots in this batch only appears as each one animates
+    hud.heatPend.clear();
+    const pendAdd = (id, n) => { if (n > 0) hud.heatPend.set(id, (hud.heatPend.get(id) || 0) + n); };
+    for (const e of events) {
+      if ((e.t === 'move' || e.t === 'stand') && e.heat) pendAdd(e.unit, e.heat);
+      else if (e.t === 'shot') pendAdd(e.unit, shotHeat(e));
+    }
+    this.pendSub = (id, n) => { const left = (hud.heatPend.get(id) || 0) - n; if (left > 0) hud.heatPend.set(id, left); else hud.heatPend.delete(id); };
     // health bars and "DESTROYED" only change as each hit / kill is animated
     hud.dmgHold.clear();
     const holdOf = (id) => { let x = hud.dmgHold.get(id); if (!x) { x = { pend: 0, shown: true }; hud.dmgHold.set(id, x); } return x; };
@@ -890,9 +903,10 @@ export class Battle {
             else if (kind === 'jump') play('jumpStart');
             else if (kind === 'land') play('stepHeavy', { vol: 1 });
           });
+          this.pendSub(e.unit, e.heat || 0);
           break;
         }
-        case 'stand': V(e.unit)?.setProne(false); play('stand'); await wait(400); break;
+        case 'stand': V(e.unit)?.setProne(false); play('stand'); await wait(400); this.pendSub(e.unit, e.heat || 0); break;
         case 'obj': {
           this.app.objmarks?.update(st, this.playerSide);
           if (e.kind === 'score') break;
@@ -941,7 +955,7 @@ export class Battle {
           await wait(250);
           break;
         }
-        case 'shot': await this.animShot(e); break;
+        case 'shot': await this.animShot(e); this.pendSub(e.unit, shotHeat(e)); break;
         case 'dmg': {
           const dh = hud.dmgHold.get(e.unit);
           if (dh) dh.pend = Math.max(0, dh.pend - (e.armor + e.struct * 1.5));
