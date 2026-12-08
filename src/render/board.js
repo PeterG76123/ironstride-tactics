@@ -109,12 +109,13 @@ export class Board {
       // vertex colours: top face terrain tint, sides darker
       const n = g.attributes.position.count;
       const cols = new Float32Array(n * 3);
-      const base = new THREE.Color(T.water ? 0x1a2a30 : P[h.t] ?? P.clear);
+      const Ph = h.b ? palette(h.b) : P; // region maps mix biomes per hex
+      const base = new THREE.Color(T.water ? 0x1a2a30 : Ph[h.t] ?? Ph.clear);
       const jitter = (rng() - 0.5) * 0.08;
       for (let i = 0; i < n; i++) {
         const y = g.attributes.position.getY(i);
         const isTop = y > colTop - 0.001;
-        color.copy(isTop ? base : new THREE.Color(P.side)).offsetHSL(0, 0, isTop ? jitter + h.e * 0.025 : -0.02 + h.e * 0.02);
+        color.copy(isTop ? base : new THREE.Color(Ph.side)).offsetHSL(0, 0, isTop ? jitter + h.e * 0.025 : -0.02 + h.e * 0.02);
         cols[i * 3] = color.r; cols[i * 3 + 1] = color.g; cols[i * 3 + 2] = color.b;
       }
       g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
@@ -136,7 +137,7 @@ export class Board {
         }
       }
       if (h.t === 'rough') {
-        const city = map.biome === 'city';
+        const city = (h.b || map.biome) === 'city';
         for (let i = 0; i < (city ? 1 : assets.models['t-stonerocks'] ? 1 : 3); i++) {
           const a = rng() * Math.PI * 2, d = rng() * 0.5;
           (city ? ruinPos : rockPos).push({ x: p.x + Math.cos(a) * d, y: top, z: p.z + Math.sin(a) * d, s: 0.6 + rng() * 0.6, rot: rng() * 6.3 });
@@ -227,20 +228,24 @@ export class Board {
 
   // Kenney hex tiles laid on top of each column (falls back to plain columns)
   buildTiles(map, tops) {
-    const pick = TILE_CHOICE[map.biome] || TILE_CHOICE.temperate;
     const groups = new Map();
     for (const t of tops) {
       const h = map.hexes[(t.q) + (t.r + (t.q - (t.q & 1)) / 2) * map.w];
+      const b = h.b || map.biome;
+      const pick = TILE_CHOICE[b] || TILE_CHOICE.temperate;
       const k = pick[h.t] || pick.clear;
       if (!assets.models[k]) return; // assets missing: keep vertex-coloured columns
-      if (!groups.has(k)) groups.set(k, []);
-      groups.get(k).push({ t, h });
+      const gk = k + '|' + b;
+      if (!groups.has(gk)) groups.set(gk, []);
+      groups.get(gk).push({ t, h });
     }
-    const cmKey = { temperate: 'cm-verdant', desert: 'cm-desert', arctic: 'cm-snow', volcanic: 'cm-ash', city: 'cm-city' }[map.biome];
+    const CM = { temperate: 'cm-verdant', desert: 'cm-desert', arctic: 'cm-snow', volcanic: 'cm-ash', city: 'cm-city' };
     const dummy = new THREE.Object3D();
     const S = Math.sqrt(3) * 0.985;
     this.tileMeshes = [];
-    for (const [k, list] of groups) {
+    for (const [gk, list] of groups) {
+      const [k, b] = gk.split('|');
+      const cmKey = CM[b];
       const src = meshOf(k);
       let mat = src.material.clone();
       if (cmKey && assets.textures[cmKey]) mat.map = assets.textures[cmKey];

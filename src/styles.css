@@ -583,3 +583,32 @@ details summary { cursor: pointer; margin: 6px 0; }
 .initpill.hidden + .objpill { top: calc(58px + var(--safe-t)); }
 .log:not(.hidden) ~ .objpill { display: none; }
 .floater.heal { color: var(--green); font-size: 13px; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 6px; background: rgba(5, 6, 13, 0.75); border: 1px solid rgba(57, 255, 143, 0.6); text-shadow: none; }
+
+/* ---- operations map ---- */
+.screen.ops { animation: none; pointer-events: none; justify-content: space-between; padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) calc(10px + var(--safe-b)) calc(8px + var(--safe-l)); background: none; }
+.screen.ops > * { pointer-events: auto; }
+.opstop { width: 100%; max-width: 560px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; background: rgba(5, 6, 13, 0.82); }
+.opstop .seg.tabs .btn { padding: 4px 4px; font-size: 10px; }
+.ofilters { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.ofilters::-webkit-scrollbar { display: none; }
+.ochip { flex: 0 0 auto; padding: 4px 9px; border-radius: 999px; border: 1px solid rgba(46, 246, 255, 0.35); background: rgba(5, 6, 13, 0.7); color: var(--text, #cfe); font: 600 12px var(--body, sans-serif); white-space: nowrap; cursor: pointer; }
+.ochip.on { background: rgba(46, 246, 255, 0.22); border-color: var(--cyan); color: #fff; }
+.opins { position: absolute; inset: 0; pointer-events: none !important; overflow: hidden; z-index: -1; }
+.opin, .oflag { position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; align-items: center; gap: 4px; padding: 3px 7px 3px 4px; border-radius: 8px; border: 1.5px solid var(--cyan); background: rgba(5, 6, 13, 0.85); color: #fff; font: 700 12px var(--display, sans-serif); letter-spacing: 0.04em; white-space: nowrap; cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+.opin::after, .oflag::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 5px solid transparent; border-top-color: inherit; border-bottom: 0; }
+.opin .oi { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: rgba(255, 255, 255, 0.1); font-size: 12px; }
+.opin.tier-easy { border-color: var(--green); } .opin.tier-normal { border-color: var(--amber); } .opin.tier-hard { border-color: var(--red); }
+.opin.dim { opacity: 0.25; }
+.opin.sel, .oflag.sel { transform-origin: bottom center; box-shadow: 0 0 0 2px #fff, 0 0 14px rgba(255, 255, 255, 0.5); z-index: 2; }
+.oflag { padding: 3px 8px; font-size: 11px; }
+.oflag.done { border-color: var(--green); color: var(--green); }
+.oflag.next { border-color: #ffd23e; color: #ffd23e; animation: oflagPulse 1.4s ease-in-out infinite; }
+.oflag.later { border-color: #6c7488; color: #9aa3b8; }
+@keyframes oflagPulse { 50% { box-shadow: 0 0 14px rgba(255, 210, 62, 0.7); } }
+.opsfoot { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 6px; }
+.opsfoot > .row, .opsfoot > .hint { pointer-events: auto; }
+.opsfoot .hint { background: rgba(5, 6, 13, 0.7); border-radius: 8px; padding: 4px 8px; }
+.opsheet { padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; background: rgba(5, 6, 13, 0.9); animation: screenIn 0.25s ease-out; }
+.opsheet.story { border-color: rgba(255, 61, 242, 0.6); }
+.opsheet .actions { margin-top: 4px; }
+.opsheet > .row.between:first-child { flex-wrap: nowrap; align-items: flex-start; gap: 8px; } .opsheet > .row.between:first-child > .btn { flex: 0 0 auto; }

@@ -12,6 +12,7 @@ import * as K from '../career.js';
 import { prob2d6 } from '../engine/rng.js';
 import { trainingConfig } from '../tutorial.js';
 import { openAcademy } from '../lesson-coach.js';
+import { OpsMap } from './opsmap.js';
 
 const cr = (n) => `${Math.round(n).toLocaleString()} cr`;
 const TYPE_LABEL = Object.fromEntries(Object.entries(K.OBJ_TYPES).map(([k, v]) => [k, v.label]));
@@ -26,6 +27,8 @@ function oddsHTML(my, them) {
 
 export class CareerUI {
   constructor(app) { this.app = app; this.tab = 'contracts'; }
+  get ops() { return this._ops || (this._ops = new OpsMap(this.app, this)); }
+  odds(a, b) { return oddsHTML(a, b); }
   get s() { return this.app.screens; }
   get c() { return K.loadCareer(); }
 
@@ -82,6 +85,7 @@ export class CareerUI {
     this.tab = tab;
     const c = this.c;
     if (!c) return this.newCareer();
+    if (tab === 'contracts' && settings.opsView !== 'list') return this.ops.open();
     if (K.ensureLoaner(c)) this.app.hud.banner('LOANER MECH ISSUED', 'pl', 1500);
     playMusic(MUSIC.menu);
     const F = FACTIONS[c.faction];
@@ -110,6 +114,7 @@ export class CareerUI {
       hire: (kind) => this.act(() => K.hire(this.c, kind), 'Pilot hired'),
       dismiss: (pid) => this.act(() => K.dismiss(this.c, +pid), 'Pilot dismissed'),
       newboard: () => { play('ui'); K.newBoard(this.c); this.hub('contracts'); },
+      mapview: () => { settings.opsView = 'map'; saveSettings(); play('ui'); this.hub('contracts'); },
       train: () => openAcademy(this.app, () => this.hub('contracts')),
       retire: () => this.s.confirm('Retire this career?', 'Your mechs, pilots and credits will be lost. Free Battle stays unlocked if you unlocked it.', () => { K.deleteCareer(); this.s.title(); }, () => this.hub()),
     });
@@ -134,7 +139,7 @@ export class CareerUI {
       <div class="cl">${esc(k.employer)} · ${esc(BIOMES[k.biome].name)} · ${TYPE_LABEL[k.type]} · <span class="tier ${k.tier}">${k.kind === 'story' ? 'Story' : K.loadCareer() && ({ easy: 'Easy', normal: 'Standard', hard: 'Hard' })[k.tier]}</span>${k.salvage ? ' · Salvage' : ''}</div>
       ${k.limit ? `<div class="climit">⚖ ${esc(K.limitText(k.limit))}</div>` : ''}${oddsHTML(k.myPow, k.ePow)}
       <div class="lance" style="margin-top:4px">${k.enemies.map((id) => `<span class="chip"><b>${esc(MECHS[id].name.toUpperCase())}</b> ${MECHS[id].tons}t</span>`).join('')}</div></div>`;
-    return `<div class="clist">${st && !st.locked ? job(st) : ''}${c.contracts.map(job).join('')}
+    return `<div class="clist"><button class="btn small" data-go="mapview">🗺 Operations map</button>${st && !st.locked ? job(st) : ''}${c.contracts.map(job).join('')}
       <button class="btn small" data-go="newboard">↻ Look for other work</button>
       ${st && st.locked ? `<div class="hint">★ Next story contract (${esc(st.mission.title)}) unlocks when you own ${st.needs} mechs.</div>` : ''}
       <div class="actions flow" style="justify-content:space-between"><button class="btn small" data-go="train">Tutorial${c.trainingPaid ? '' : ` (+${cr(K.TRAINING_PAY)})`}</button><button class="btn small danger" data-go="retire">Retire career</button></div></div>`;
