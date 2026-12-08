@@ -17,3 +17,9 @@ export const WEAPON_ICON = {
 };
 export const CLASS_COLOR = { energy: '#39ff8f', ballistic: '#ffd23e', missile: '#ff8a3c', support: '#8fd8ff' };
 export const weaponIcon = (id, cls = '') => icon(WEAPON_ICON[id] || WEAPON_ICON[String(id).split('~')[0]], cls);
+// an icon as a nested <svg> for drawing inside other SVG graphics
+export function iconSVG(name, x, y, size, color) {
+  const s = SVG[name] || SVG[WEAPON_ICON[name]] || SVG[WEAPON_ICON[String(name).split('~')[0]]];
+  if (!s) return '';
+  return s.replace(/<svg[^>]*viewBox="([^"]+)"[^>]*>/, `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="$1" style="color:${color}">`);
+}

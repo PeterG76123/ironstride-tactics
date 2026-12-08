@@ -7,7 +7,7 @@ import { LOCS, LOC_NAMES, buildUnit, walkMP, runMP } from '../engine/unit.js';
 import { UPGRADES, analyze, refitQuote, designOf, defaultDesign, upgradeTons, upgradeSlots, ARMOR_PRICE, SINK_PRICE, JET_PRICE } from '../engine/design.js';
 import { mechPower } from '../engine/power.js';
 import { weaponInfoHTML } from './weaponinfo.js';
-import { weaponIcon, icon } from './icons.js';
+import { weaponIcon, icon, iconSVG, CLASS_COLOR } from './icons.js';
 import { play } from '../audio.js';
 import { esc } from './hud.js';
 import * as K from '../career.js';
@@ -31,6 +31,7 @@ export class MechLab {
     this.uid = uid; this.back = back;
     this.draft = JSON.parse(JSON.stringify(designOf(m)));
     this.sel = null; this.picker = null;
+    this.loc = this.draft.weapons[0]?.[1] || 'CT';
     this.fresh = true;
     this.render(false);
     this.fresh = false;
@@ -68,14 +69,18 @@ export class MechLab {
       <div class="dgrid lstats"><div><span class="k">Move</span><b>${walkMP(u)}/${runMP(u)}${u.jump ? '/' + u.jump : ''}</b></div><div><span class="k">Armor</span><b>${A.armorPts}</b>/${A.maxArmor}</div><div><span class="k">Heat</span><b class="${A.heat - A.diss > 6 ? 'bad' : A.heat - A.diss > 2 ? 'warn' : 'good'}">${A.heat}</b> vs <b>${A.diss}</b> sinks</div><div><span class="k">Strength</span><b>${powNew.toLocaleString()}</b>${powNew !== powNow ? ` <span class="${powNew > powNow ? 'good' : 'bad'}">${powNew > powNow ? '+' : ''}${(powNew - powNow).toLocaleString()}</span>` : ''}</div></div>
       ${A.errors.map((e) => `<div class="lerr">✖ ${esc(e)}</div>`).join('')}${A.warns.map((e) => `<div class="lwarn">⚠ ${esc(e)}</div>`).join('')}
       <h3>Weapons</h3>
-      <div class="hint">Tap a weapon to move it, mod it or sell it. Sections have limited slots; ammo, sinks, jets and upgrades share whatever space is left.</div>
-      ${locs.map((l) => {
+      <div class="hint">Tap a body section to see and change its weapons. Colours show how much armor each section carries.</div>
+      ${this.dollMap(M, D, A, u, locs)}
+      ${(() => {
+        const l = locs.includes(this.loc) ? this.loc : locs[0];
         const list = D.weapons.map((w, i) => [w, i]).filter(([w]) => w[1] === l);
         const freeL = A.free[l] - A.wslots[l];
-        return `<div class="lloc"><div class="row between"><span><b>${LOC_NAMES[l]}</b> <span class="k">${A.wslots[l]}/${A.free[l]} weapon slots</span></span><button class="btn small" data-go="add" data-arg="${l}" ${blocked || freeL <= 0 ? 'disabled' : ''}>+ Add</button></div>
-          ${list.map(([w, i]) => wrow(w, i)).join('') || '<div class="k" style="padding:2px 0 4px">empty</div>'}
+        const arm = (u.armor[l] || 0), rear = u.armor[l + 'R'];
+        return `<div class="lloc sel"><div class="row between"><span><b>${LOC_NAMES[l]}</b> <span class="k">${A.wslots[l]}/${A.free[l]} weapon slots · armor ${arm}${rear !== undefined ? ` + ${rear} rear` : ''}</span></span><button class="btn small" data-go="add" data-arg="${l}" ${blocked || freeL <= 0 ? 'disabled' : ''}>+ Add</button></div>
+          ${list.map(([w, i]) => wrow(w, i)).join('') || `<div class="k" style="padding:2px 0 4px">${A.free[l] ? 'No weapons here yet.' : 'This section has no free slots for weapons.'}</div>`}
           ${this.picker === l ? this.pickerHTML(l, freeL, A, c) : ''}</div>`;
-      }).join('')}
+      })()}
+      <div class="hint">Ammo, heat sinks, jump jets and upgrades share whatever slots the weapons leave free.</div>
       <h3>Armor</h3>
       <div class="lstep"><div><b>${t(D.armor)}</b> <span class="k">= ${A.armorPts} of ${A.maxArmor} points · ${cr(ARMOR_PRICE)}/t</span></div></div>
       <input class="lrange" type="range" min="0" max="${A.maxArmorTons}" step="0.5" value="${D.armor}" data-armor ${blocked ? 'disabled' : ''}>
@@ -100,9 +105,10 @@ export class MechLab {
       back: () => this.back(),
       rename: () => this.renameDialog(m),
       selw: (i) => { i = +i; this.sel = this.sel === i ? null : i; this.picker = null; play('ui'); this.render(); },
+      loc: (l) => { if (this.loc !== l) { this.loc = l; this.sel = null; this.picker = null; } play('ui'); this.render(); },
       add: (l) => { this.picker = this.picker === l ? null : l; this.sel = null; play('ui'); this.render(); },
       pick: (id) => { D.weapons.push([id, this.picker, false]); const d = WEAPONS[id]; if (d.ammo && !D.ammo[id]) D.ammo[id] = 1; this.picker = null; play('select'); this.render(); },
-      move: (arg) => { const [i, l] = arg.split('|'); D.weapons[+i][1] = l; play('select'); this.render(); },
+      move: (arg) => { const [i, l] = arg.split('|'); D.weapons[+i][1] = l; this.loc = l; play('select'); this.render(); },
       mod: (arg) => { const [i, k] = arg.split('|'); const w = D.weapons[+i]; w[0] = k ? `${baseId(w[0])}~${k}` : baseId(w[0]); play('select'); this.render(); },
       sellw: (i) => { const id = baseId(D.weapons[+i][0]); D.weapons.splice(+i, 1); if (!D.weapons.some(([x]) => baseId(x) === id)) delete D.ammo[id]; this.sel = null; play('uiBack'); this.render(); },
       winfo: (id) => this.s.weaponInfo(id, {}),
@@ -129,6 +135,50 @@ export class MechLab {
     }
     const sc2 = this.s.el.querySelector('.screen.scroll');
     if (sc2 && keep) sc2.scrollTop = keep;
+  }
+  // The mech as a diagram: body sections coloured by armor, with callout boxes
+  // listing each section's weapons. Everything is tappable to pick a section.
+  dollMap(M, D, A, u, locs) {
+    const sel = locs.includes(this.loc) ? this.loc : locs[0];
+    const ox = 106, oy = 92, k = 2; // the in-game paper doll, doubled
+    const R = { HD: [29, 2, 16, 12], CT: [25, 16, 24, 30], LT: [11, 18, 13, 26], RT: [50, 18, 13, 26], LA: [1, 20, 9, 34], RA: [64, 20, 9, 34], LL: [21, 48, 14, 42], RL: [39, 48, 14, 42] };
+    const rect = (l) => { const [x, y, w, h] = R[l]; return { x: ox + x * k, y: oy + y * k, w: w * k, h: h * k }; };
+    const maxA = (l) => (l === 'HD' ? 9 : u.structStart[l] * 2);
+    const armFrac = (l) => ((u.armor[l] || 0) + (u.armor[l + 'R'] || 0)) / Math.max(1, maxA(l));
+    const colour = (f) => (f >= 0.75 ? '#39ff8f' : f >= 0.5 ? '#b8f04a' : f >= 0.3 ? '#ffb42e' : f > 0 ? '#ff6b4a' : '#5a2030');
+    // callout boxes: [x, y] of the box, side it hangs from
+    const BOX = { HD: [129, 2, 'top'], LA: [2, 40, 'l'], LT: [2, 134, 'l'], LL: [2, 236, 'l'], RA: [256, 40, 'r'], RT: [256, 134, 'r'], RL: [256, 236, 'r'], CT: [129, 290, 'bot'] };
+    const BW = 102, LH = 14;
+    let boxes = '', lines = '', parts = '';
+    for (const l of Object.keys(R)) {
+      const live = locs.includes(l);
+      const r = rect(l);
+      const on = l === sel;
+      parts += `<g ${live ? `data-go="loc" data-arg="${l}"` : ''} class="dz"><rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="5" fill="${live ? colour(armFrac(l)) : 'rgba(255,255,255,0.05)'}" fill-opacity="${on ? 0.95 : 0.55}" stroke="${on ? '#fff' : 'rgba(5,6,13,0.9)'}" stroke-width="${on ? 2.5 : 1.5}"/>
+        ${live ? `<text x="${r.x + r.w / 2}" y="${r.y + r.h / 2 + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="#05060d">${l}</text>` : ''}</g>`;
+      if (!live) continue;
+      const ws = D.weapons.filter((w) => w[1] === l);
+      const shown = ws.slice(0, 4);
+      const h = 20 + Math.max(1, shown.length + (ws.length > 4 ? 1 : 0)) * LH + 4;
+      const [bx, by, side] = BOX[l];
+      const stroke = on ? '#2ef6ff' : 'rgba(46,246,255,0.35)';
+      boxes += `<g data-go="loc" data-arg="${l}" class="dz"><rect x="${bx}" y="${by}" width="${BW}" height="${h}" rx="6" fill="${on ? 'rgba(46,246,255,0.14)' : 'rgba(5,10,20,0.85)'}" stroke="${stroke}" stroke-width="${on ? 2 : 1}"/>
+        <text x="${bx + 6}" y="${by + 14}" font-size="10" font-weight="700" fill="#fff" letter-spacing="0.5">${LOC_NAMES[l].toUpperCase()}</text>
+        <text x="${bx + BW - 6}" y="${by + 14}" font-size="9.5" text-anchor="end" fill="${A.wslots[l] > A.free[l] ? '#ff3b5c' : '#8a93a8'}">${A.wslots[l]}/${A.free[l]}</text>
+        ${shown.map((w, j) => { const d = WEAPONS[w[0]]; const y = by + 19 + j * LH; return `${iconSVG(w[0], bx + 5, y, 11, CLASS_COLOR[d.cls])}<text x="${bx + 19}" y="${y + 9.5}" font-size="10" fill="#dfe8f5">${esc(WEAPONS[baseId(w[0])].short)}${d.wmod ? ' ' + esc(WEAPON_MODS[d.wmod].short) : ''}${w[2] ? ' (R)' : ''}</text>`; }).join('')}
+        ${ws.length > 4 ? `<text x="${bx + 19}" y="${by + 19 + 4 * LH + 9.5}" font-size="9" fill="#8a93a8">+${ws.length - 4} more</text>` : ''}
+        ${!ws.length ? `<text x="${bx + 6}" y="${by + 29}" font-size="9.5" fill="#5f6a80">${A.free[l] ? 'empty' : 'no weapon slots'}</text>` : ''}</g>`;
+      // leader line from the box to the body section
+      const bxC = side === 'l' ? bx + BW : side === 'r' ? bx : bx + BW / 2;
+      const byC = side === 'top' ? by + h : side === 'bot' ? by : by + Math.min(h, 30) / 2;
+      const tx = side === 'l' ? r.x : side === 'r' ? r.x + r.w : r.x + r.w / 2;
+      const ty = side === 'top' ? r.y : side === 'bot' ? r.y + r.h : r.y + r.h / 2;
+      lines += `<path d="M${bxC} ${byC} L${tx} ${ty}" stroke="${stroke}" stroke-width="${on ? 1.6 : 1}" fill="none"/><circle cx="${tx}" cy="${ty}" r="2.4" fill="${stroke}"/>`;
+    }
+    const ctH = 20 + Math.max(1, Math.min(5, D.weapons.filter((w) => w[1] === 'CT').length)) * LH + 4;
+    const legH = 20 + Math.max(1, Math.min(5, Math.max(...['LL', 'RL'].map((l) => D.weapons.filter((w) => w[1] === l).length)))) * LH + 4;
+    return `<svg class="ldoll" viewBox="0 0 360 ${Math.max(294 + ctH, 240 + legH)}" xmlns="http://www.w3.org/2000/svg" font-family="Rajdhani, sans-serif">${lines}${parts}${boxes}</svg>
+      <div class="llegend"><span><i style="background:#39ff8f"></i>full armor</span><span><i style="background:#ffb42e"></i>thin</span><span><i style="background:#ff6b4a"></i>very thin</span></div>`;
   }
   weaponPanel(m, w, i, A, locs) {
     const id = w[0], b = baseId(id), d = WEAPONS[id];

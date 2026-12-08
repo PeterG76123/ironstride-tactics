@@ -690,3 +690,8 @@ details summary { cursor: pointer; margin: 6px 0; }
 .crew { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 6px; }
 .crewrow { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; font-size: 13px; padding: 4px 8px; border-radius: 6px; background: rgba(46, 246, 255, 0.06); }
 .pcard .mini, .tree .mini { width: 100%; display: block; }
+.ldoll { display: block; width: 100%; max-width: 460px; height: auto; margin: 6px auto 2px; }
+.ldoll .dz { cursor: pointer; }
+.llegend { display: flex; justify-content: center; gap: 12px; font-size: 11px; color: var(--dim); margin-bottom: 6px; }
+.llegend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+.lloc.sel { border-color: rgba(46, 246, 255, 0.6); background: rgba(46, 246, 255, 0.06); }
