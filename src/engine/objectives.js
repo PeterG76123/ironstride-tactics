@@ -14,8 +14,8 @@ export const OBJ_TYPES = {
   rescue: { label: 'Rescue', icon: '✚', blurb: 'Reach your stranded mech, restart it and get it off the SOUTH edge.' },
   headhunter: { label: 'Headhunter', icon: '☠', blurb: 'Kill the enemy commander. The rest will retreat.' },
   recon: { label: 'Recon', icon: '◎', blurb: 'Scan every beacon (end a move within 2 hexes). Fighting is optional.' },
-  raid: { label: 'Raid', icon: '✸', blurb: 'Plant charges on every supply depot (end a move next to one and hold fire that turn).' },
-  zone: { label: 'Hold the zone', icon: '⬢', blurb: 'Score a point each turn for every zone only you occupy.' },
+  raid: { label: 'Raid', icon: '✸', blurb: 'Plant charges on every supply depot (end a move next to one and hold fire that round).' },
+  zone: { label: 'Hold the zone', icon: '⬢', blurb: 'Score a point each round for every zone only you occupy.' },
   salvage: { label: 'Salvage race', icon: '⚙', blurb: 'Claim wrecks by ending a move next to them. Each one you claim pays a bonus.' },
   duel: { label: 'Duel', icon: '⚔', blurb: 'One on one against a named champion.' },
 };
@@ -113,7 +113,7 @@ export function onMoveEnd(state, u, ev) {
     const d = o.depots.find((x) => !x.blown && x.planter === null && distance(u, x) <= 1 && !o.depots.some((y) => y.planter === u.id));
     if (d) {
       d.planter = u.id;
-      log(state, ev, `${u.name} starts planting charges on depot ${d.id}. It holds fire this turn.`, 'good');
+      log(state, ev, `${u.name} starts planting charges on depot ${d.id}. It holds fire this round.`, 'good');
       mark(ev, 'plant', d, 'PLANTING', 0);
     }
   } else if (o.type === 'salvage' && isOperational(u)) {
@@ -131,7 +131,7 @@ export function busyReason(state, u) {
   if (u.stranded) return { short: 'stranded', text: 'stranded and powered down until a lancemate reaches it' };
   return null;
 }
-// end of every turn
+// end of every round
 export function onTurnEnd(state, ev) {
   const o = state.objective;
   if (o.type === 'raid') {
@@ -207,7 +207,7 @@ export function objectiveResult(state, alive, endOfTurn) {
 export function objectiveStatus(state, side = 0) {
   const o = state.objective;
   const T = OBJ_TYPES[o.duel ? 'duel' : o.type] || OBJ_TYPES.destroy;
-  const turns = o.type === 'survive' ? ` · ${Math.max(0, o.turns - state.turn + 1)} turns left` : o.maxTurns ? ` · T${state.turn}/${o.maxTurns}` : '';
+  const turns = o.type === 'survive' ? ` · ${Math.max(0, o.turns - state.turn + 1)} rounds left` : o.maxTurns ? ` · R${state.turn}/${o.maxTurns}` : '';
   const lines = [T.blurb];
   let short = T.label;
   const foe = 1 - side;
@@ -223,12 +223,12 @@ export function objectiveStatus(state, side = 0) {
     }
     case 'headhunter': { const t = state.units[o.target]; short = `${T.icon} Kill ${t ? t.name : 'target'}`; if (t) lines.push(`Target: ${t.pilot.name} in the ${t.name} (red skull ring).`); break; }
     case 'recon': short = `${T.icon} Beacons ${o.beacons.filter((b) => b.scanned).length}/${o.beacons.length}`; lines.push(`Unscanned: ${o.beacons.filter((b) => !b.scanned).map((b) => b.id).join(', ') || 'none'}.`); break;
-    case 'raid': short = `${T.icon} Depots ${o.depots.filter((d) => d.blown).length}/${o.depots.length}`; lines.push('The charges go off at the end of the turn, as long as the mech is still next to the depot and running.'); break;
+    case 'raid': short = `${T.icon} Depots ${o.depots.filter((d) => d.blown).length}/${o.depots.length}`; lines.push('The charges go off at the end of the round, as long as the mech is still next to the depot and running.'); break;
     case 'zone': short = `${T.icon} Zones ${o.score[side]}–${o.score[foe]} (to ${o.target})`; lines.push('Cyan zones are yours, red are the enemy\'s. A zone with both sides in it scores for nobody.'); break;
     case 'salvage': short = `${T.icon} Wrecks ${o.wrecks.filter((w) => w.claimed === side).length}–${o.wrecks.filter((w) => w.claimed === foe).length} of ${o.wrecks.length}`; break;
     default: break;
   }
-  if (o.maxTurns && o.type !== 'survive') lines.push(`Turn ${state.turn} of ${o.maxTurns}.`);
+  if (o.maxTurns && o.type !== 'survive') lines.push(`Round ${state.turn} of ${o.maxTurns}.`);
   return { short, lines, title: T.label };
 }
 

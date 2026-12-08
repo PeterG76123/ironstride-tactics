@@ -73,7 +73,7 @@ export const LESSONS = [
       { title: 'Your record card', point: () => ({ sel: '.ucard' }),
         text: 'The bottom panel is the selected mech\'s <b>record card</b>. The little figure shows armor on each body part (green is healthy, red is nearly gone). <b>MP</b> is Walk / Run / Jump movement points.', next: true },
       { title: 'The heat bar', point: () => ({ sel: '.ucard .heatbar' }),
-        text: 'This bar is <b>heat</b>. Moving and firing build it; your heat sinks cool it at the end of every turn. Too much heat slows you, spoils your aim, and can shut the mech down. There is a whole lesson on it later.', next: true },
+        text: 'This bar is <b>heat</b>. Moving and firing build it; your heat sinks cool it at the end of every round. Too much heat slows you, spoils your aim, and can shut the mech down. There is a whole lesson on it later.', next: true },
       { title: 'Full details', point: () => ({ sel: '[data-act="details"]' }), tip: 'Tap Details',
         text: 'Tap <b>ⓘ Details</b> to open everything about this mech: armor, weapons, ranges and heat.',
         until: () => has('.olayer') },
@@ -99,7 +99,7 @@ export const LESSONS = [
       map: flatMap(7, 10, { '1,5': { t: 'lwoods' }, '2,5': { t: 'lwoods' }, '1,4': { t: 'hwoods' }, '2,6': { t: 'lwoods' }, '5,3': { t: 'rough' }, '6,6': { t: 'rough' } }) }),
     steps: [
       { when: prompt('movement'), title: 'Movement points', point: () => ({ sel: '[data-act="mode"][data-arg="walk"]' }),
-        text: (co) => `<b>WALK ${walkMP(co.me())}</b> means ${walkMP(co.me())} <b>movement points (MP)</b> this turn. Every hex costs MP: <b>clear 1</b>, <b>light woods 2</b>, <b>heavy woods 3</b>, +1 per level climbed. <b>Turning costs 1 MP per hexside.</b>`, next: true },
+        text: (co) => `<b>WALK ${walkMP(co.me())}</b> means ${walkMP(co.me())} <b>movement points (MP)</b> this round. Every hex costs MP: <b>clear 1</b>, <b>light woods 2</b>, <b>heavy woods 3</b>, +1 per level climbed. <b>Turning costs 1 MP per hexside.</b>`, next: true },
       { title: 'Walk into cover', guide: (co) => co.hex(2, 6),
         point: moveFlow('walk', (co) => co.hex(2, 6)),
         text: 'Tap <b>WALK</b>, then the <b>gold hex</b> in the light woods, then <b>MOVE ✓</b>. Woods make you harder to hit.',
@@ -113,7 +113,7 @@ export const LESSONS = [
             : { good: false, title: 'Out in the open', text: `You stopped on <b>${TERRAIN[t].name.toLowerCase()}</b> ground. Nothing there makes you harder to hit${tmm ? `, apart from <b>+${tmm}</b> for moving ${hexes} hexes` : ''}. The gold hex was in the woods: enemies would need +1 more to hit you there.` };
         } },
       { when: prompt('weapons'), title: 'No shooting yet', point: () => ({ sel: '[data-act="hold"]' }),
-        text: 'This lesson is about moving. Tap <b>DON\'T FIRE</b> to finish the turn.',
+        text: 'This lesson is about moving. Tap <b>DON\'T FIRE</b> to finish the round.',
         until: acted('attack') },
       { when: prompt('movement'), title: 'Running', guide: (co) => co.hex(5, 2),
         point: moveFlow('run', (co) => co.hex(5, 2)),
@@ -122,7 +122,7 @@ export const LESSONS = [
         judge: (ctx, co) => {
           const u = co.me(), hexes = u.turn.hexes, tmm = hexes >= 5 ? 2 : hexes >= 3 ? 1 : 0;
           return u.turn.mode === 'run'
-            ? { good: true, title: 'Covered ground', text: `You ran <b>${hexes} hexes</b>. Moving that far makes you <b>+${tmm}</b> harder to hit. The cost: your own shots are <b>+2 harder</b> this turn, and running builds <b>2 heat</b> instead of 1. Run to get somewhere; walk when you want to shoot well.` }
+            ? { good: true, title: 'Covered ground', text: `You ran <b>${hexes} hexes</b>. Moving that far makes you <b>+${tmm}</b> harder to hit. The cost: your own shots are <b>+2 harder</b> this round, and running builds <b>2 heat</b> instead of 1. Run to get somewhere; walk when you want to shoot well.` }
             : { good: false, title: 'That was a walk', text: `You walked ${hexes} hex${hexes === 1 ? '' : 'es'}. Walking can't reach the far gold hex: only <b>RUN</b> has the extra MP. Try again and tap RUN first.` };
         } },
     ],
@@ -164,27 +164,27 @@ export const LESSONS = [
   // ------------------------------------------------------------ 4
   {
     id: 'heat', title: 'Managing heat',
-    blurb: 'Weapons and movement make heat; heat sinks remove it each turn. Run too hot and you slow down, miss more, and can shut down.',
+    blurb: 'Weapons and movement make heat; heat sinks remove it each round. Run too hot and you slow down, miss more, and can shut down.',
     learn: ['Read the heat forecast', 'The heat scale and its penalties', 'Choose weapons to stay cool'],
     config: () => scenario({ id: 'heat', seed: 44, mine: 'mantis', foe: 'bastion', place: [at(3, 7, { facing: 0, heat: 6 }), at(3, 3, { facing: 3 })],
       map: flatMap(7, 10, { '1,4': { t: 'lwoods' }, '5,5': { t: 'rough' } }) }),
     steps: [
       { when: prompt('movement'), title: 'Standing still', point: () => ({ sel: '[data-act="still"]' }),
-        text: (co) => `Your <b>Mantis</b> is already warm: <b>heat ${co.me().heat}</b>. Moving adds heat too (walk +1, run +2, jump 3 or more). Tap <b>DON'T MOVE</b> to stay cool this turn.`,
+        text: (co) => `Your <b>Mantis</b> is already warm: <b>heat ${co.me().heat}</b>. Moving adds heat too (walk +1, run +2, jump 3 or more). Tap <b>DON'T MOVE</b> to stay cool this round.`,
         until: acted('move') },
       { when: prompt('weapons'), title: 'The heat forecast', enter: (co) => co.selectAllWeapons(), point: () => ({ sel: '.heatcast' }),
-        text: 'We have ticked <b>every weapon</b>. This line shows <b>heat after this turn</b>: your heat now, plus the weapons, minus your heat sinks. Under it are the penalties you would suffer next turn.', next: true },
+        text: 'We have ticked <b>every weapon</b>. This line shows <b>heat after this round</b>: your heat now, plus the weapons, minus your heat sinks. Under it are the penalties you would suffer next round.', next: true },
       { title: 'Stay under 8', point: () => ({ sel: '.ucard .heatbar' }),
-        text: 'The heat scale: <b>5+</b> slows you, <b>8+</b> spoils your aim, <b>14+</b> can <b>shut you down</b> (you lose turns), <b>19+</b> can blow up your ammo.<br><br><b>Untick weapons</b> until heat after this turn is <b>under 8</b>, then <b>FIRE ✦</b>.',
+        text: 'The heat scale: <b>5+</b> slows you, <b>8+</b> spoils your aim, <b>14+</b> can <b>shut you down</b> (you lose rounds), <b>19+</b> can blow up your ammo.<br><br><b>Untick weapons</b> until heat after this round is <b>under 8</b>, then <b>FIRE ✦</b>.',
         until: acted('attack'),
         judgeWhen: (ctx, co) => ctx.trigger === 'played' && ctx.events.some((e) => e.t === 'heat' && e.unit === co.me().id),
         judge: (ctx, co) => {
           const h = ctx.events.find((e) => e.t === 'heat' && e.unit === co.me().id);
           const dmg = ctx.events.filter((e) => e.t === 'dmg' && e.unit === co.foe().id).reduce((s, e) => s + e.armor + e.struct, 0);
           const fx = heatEffects(h.to);
-          if (h.to < 8) return { good: true, title: `Heat ${h.to}: running cool`, text: `You built ${h.gen} heat and your sinks removed ${h.diss}, so you end on <b>${h.to}</b>: <b>no penalties</b> next turn. You still did <b>${dmg} damage</b>. Steady fire beats one huge volley and a shutdown.` };
+          if (h.to < 8) return { good: true, title: `Heat ${h.to}: running cool`, text: `You built ${h.gen} heat and your sinks removed ${h.diss}, so you end on <b>${h.to}</b>: <b>no penalties</b> next round. You still did <b>${dmg} damage</b>. Steady fire beats one huge volley and a shutdown.` };
           const shut = ctx.events.some((e) => e.t === 'shutdown' && e.unit === co.me().id);
-          return { good: false, title: `Heat ${h.to}: too hot`, text: `You built ${h.gen} heat, your sinks removed ${h.diss}, leaving <b>${h.to}</b>.${shut ? ' <b>Your mech shut down</b>: it can\'t move or fire until it restarts.' : ''} Next turn: <b>${fx.join(', ') || 'penalties'}</b>. Fire fewer weapons, especially the hot ones (the <b>+H</b> number on each).` };
+          return { good: false, title: `Heat ${h.to}: too hot`, text: `You built ${h.gen} heat, your sinks removed ${h.diss}, leaving <b>${h.to}</b>.${shut ? ' <b>Your mech shut down</b>: it can\'t move or fire until it restarts.' : ''} Next round: <b>${fx.join(', ') || 'penalties'}</b>. Fire fewer weapons, especially the hot ones (the <b>+H</b> number on each).` };
         } },
     ],
     outro: 'Watch the forecast before every volley. Heat is the price of firepower.',
@@ -198,7 +198,7 @@ export const LESSONS = [
       map: flatMap(7, 10, { '0,2': { t: 'lwoods' }, '6,2': { t: 'rough' }, '1,8': { t: 'lwoods' } }) }),
     steps: [
       { when: prompt('movement'), title: 'Stand your ground', point: () => ({ sel: '[data-act="still"]' }),
-        text: 'Sometimes you don\'t want to move: you are in a good spot, or turning would cost too much. This turn, tap <b>DON\'T MOVE</b>.',
+        text: 'Sometimes you don\'t want to move: you are in a good spot, or turning would cost too much. This round, tap <b>DON\'T MOVE</b>.',
         until: acted('move') },
       { when: prompt('weapons'), title: 'Just out of reach', enter: (co) => co.untwist(), point: (co) => ({ unit: co.foe().id }),
         text: 'The <b>Vesper</b> is off to your right, outside the green lines of your front arc. Only your right-arm weapon can reach it (look at the list: the rest say <b>Out of arc</b>).', next: true },
@@ -209,7 +209,7 @@ export const LESSONS = [
         until: acted('attack'),
         judge: (ctx, co) => {
           const shots = shotsBy(ctx, co.me().id), hits = shots.filter((e) => e.hit).length;
-          if (co.myAct.attack?.twist === 1) return { good: true, title: `${shots.length} weapons fired`, text: `Twisting brought <b>${shots.length} weapons</b> onto the Vesper instead of 1: <b>${hits} hit</b> for <b>${sum(dmgTo(ctx, co.foe().id))} damage</b>. A twist lasts for this turn's shooting only, it costs nothing, and leg-mounted weapons never twist.` };
+          if (co.myAct.attack?.twist === 1) return { good: true, title: `${shots.length} weapons fired`, text: `Twisting brought <b>${shots.length} weapons</b> onto the Vesper instead of 1: <b>${hits} hit</b> for <b>${sum(dmgTo(ctx, co.foe().id))} damage</b>. A twist lasts for this round's shooting only, it costs nothing, and leg-mounted weapons never twist.` };
           return { good: false, title: 'No twist', text: `Without twisting, only <b>${shots.length}</b> weapon${shots.length === 1 ? '' : 's'} could reach. Tap <b>TWIST RIGHT</b> before firing and watch the extra weapons light up.` };
         } },
     ],
@@ -225,7 +225,7 @@ export const LESSONS = [
       map: flatMap(7, 11, { '2,8': { t: 'hwoods' }, '3,8': { t: 'hwoods' }, '4,8': { t: 'hwoods' }, '1,9': { t: 'lwoods' }, '5,9': { t: 'lwoods' }, '1,3': { t: 'rough' } }) }),
     steps: [
       { when: prompt('movement'), title: 'Jump jets', point: () => ({ sel: '[data-act="mode"][data-arg="jump"]' }),
-        text: (co) => `<b>JUMP ${jumpMP(co.me())}</b> means you can fly up to that many hexes, <b>straight over woods and hills</b>. You land facing any direction you like. The cost: <b>3+ heat</b> (1 per hex, at least 3) and <b>+3</b> to your own shots this turn. The upside: you are <b>+1 harder to hit</b> on top of the distance bonus.`, next: true },
+        text: (co) => `<b>JUMP ${jumpMP(co.me())}</b> means you can fly up to that many hexes, <b>straight over woods and hills</b>. You land facing any direction you like. The cost: <b>3+ heat</b> (1 per hex, at least 3) and <b>+3</b> to your own shots this round. The upside: you are <b>+1 harder to hit</b> on top of the distance bonus.`, next: true },
       { title: 'Get behind it', guide: (co) => co.hex(3, 5),
         point: moveFlow('jump', (co) => co.hex(3, 5)),
         text: 'The Vesper faces you across heavy woods. Its <b>rear armor</b> is a fraction of its front. Tap <b>JUMP</b>, then the <b>gold hex</b> behind it, check you will land facing it, then <b>MOVE ✓</b>.',
@@ -233,7 +233,7 @@ export const LESSONS = [
         judge: (ctx, co) => {
           const u = co.me(), e = co.foe();
           const behind = arcOf(e.facing, e, u) === 'rear', facing = arcOf(u.facing, u, e) === 'front';
-          if (u.turn.mode !== 'jump') return { good: false, title: 'That wasn\'t a jump', text: 'Walking or running has to go around (or through) the heavy woods and can\'t reach behind the Vesper this turn. Tap <b>JUMP</b> first.' };
+          if (u.turn.mode !== 'jump') return { good: false, title: 'That wasn\'t a jump', text: 'Walking or running has to go around (or through) the heavy woods and can\'t reach behind the Vesper this round. Tap <b>JUMP</b> first.' };
           if (behind && facing) return { good: true, title: 'Right behind it', text: 'You are in the Vesper\'s <b>rear arc</b>, facing it. Shots from here hit its <b>rear armor</b>. And it can\'t shoot back with anything but its rear weapons (it has none).' };
           return { good: false, title: behind ? 'Behind it, facing away' : 'Not behind it', text: behind ? 'You landed behind it, but it is not inside your front arc, so your torso weapons can\'t reach. When you jump you can land facing any way: pick the facing toward the Vesper.' : 'From there your shots hit its front or side armor. The gold hex is in its <b>rear arc</b>: land there for the weak armor.' };
         } },
@@ -243,10 +243,10 @@ export const LESSONS = [
         judge: (ctx, co) => {
           const d = dmgTo(ctx, co.foe().id);
           const hits = shotsBy(ctx, co.me().id).filter((e) => e.hit), rear = hits.filter((e) => e.dir === 'rear').length;
-          return { good: true, title: hits.length ? `${rear} of ${hits.length} hits in the back` : 'All missed', text: hits.length ? `<b>${hits.length} hit${hits.length === 1 ? '' : 's'}</b>${rear === hits.length ? ', every one' : `, ${rear}`} into its <b>rear armor</b>, for <b>${sum(d)} damage</b>. Rear armor is often a third of the front, so the same shots dig into the structure much faster.` : 'All missed this time: the +3 for jumping makes your own shots harder. The position is what matters: next turn you would still be behind it.' };
+          return { good: true, title: hits.length ? `${rear} of ${hits.length} hits in the back` : 'All missed', text: hits.length ? `<b>${hits.length} hit${hits.length === 1 ? '' : 's'}</b>${rear === hits.length ? ', every one' : `, ${rear}`} into its <b>rear armor</b>, for <b>${sum(d)} damage</b>. Rear armor is often a third of the front, so the same shots dig into the structure much faster.` : 'All missed this time: the +3 for jumping makes your own shots harder. The position is what matters: next round you would still be behind it.' };
         } },
     ],
-    outro: 'Jump to flank, then shoot the back. Watch the heat: jumping every turn adds up.',
+    outro: 'Jump to flank, then shoot the back. Watch the heat: jumping every round adds up.',
   },
 
   // ------------------------------------------------------------ 7
@@ -355,7 +355,7 @@ export const LESSONS = [
         text: 'You are standing right next to a <b>Skitter</b>. Physical attacks happen after shooting, against an enemy in the hex next to you. Tap <b>DON\'T MOVE</b>.',
         until: acted('move') },
       { when: prompt('weapons'), title: 'Save your arms', point: () => ({ sel: '[data-act="hold"]' }),
-        text: 'An arm that fires a weapon this turn <b>can\'t punch</b>. Kicks use the legs, so they are always available. This time, tap <b>DON\'T FIRE</b> to keep everything free.',
+        text: 'An arm that fires a weapon this round <b>can\'t punch</b>. Kicks use the legs, so they are always available. This time, tap <b>DON\'T FIRE</b> to keep everything free.',
         until: acted('attack') },
       { when: prompt('physical'), title: 'Kick it',
         point: firstOf('[data-act="phys"][data-arg="kick"]:not(.on)', '[data-act="physgo"]:not([disabled])'),
@@ -375,25 +375,25 @@ export const LESSONS = [
 
   // ------------------------------------------------------------ 11
   {
-    id: 'initiative', title: 'Initiative and turn order',
-    blurb: 'Each turn both sides roll for initiative. The loser moves first; the winner moves after, knowing where everyone ended up.',
+    id: 'initiative', title: 'Initiative and move order',
+    blurb: 'Each round both sides roll for initiative. The loser moves first; the winner moves after, knowing where everyone ended up.',
     learn: ['Who has initiative, at a glance', 'Why moving last is an advantage', 'Shots land at the same time'],
     config: () => scenario({ id: 'initiative', seed: 121, mine: 'halberd', foe: 'needle', foeMoves: true, place: [at(3, 9, { facing: 0 }), at(3, 2, { facing: 3 })],
       map: flatMap(7, 12, { '1,5': { t: 'lwoods' }, '5,6': { t: 'lwoods' }, '2,7': { t: 'rough' }, '4,3': { t: 'hwoods' } }) }),
     steps: [
       { when: prompt('movement'), title: 'Who has initiative?', point: () => ({ sel: '.initpill' }), tip: 'Tap it',
-        text: 'This label, under the top-right button, always shows who won this turn\'s initiative roll. <b>Tap it</b> for the details.',
+        text: 'This label, under the top-right button, always shows who won this round\'s initiative roll. <b>Tap it</b> for the details.',
         until: () => has('#reports .report') },
       { title: 'Moving last wins', point: () => ({ sel: '.phasepill' }),
         text: (co) => (co.battle.state.initiative.winner === 0
-          ? 'You won, so the <b>Needle moved first</b> (this enemy moves but won\'t shoot). Now you move <b>knowing where it is</b>: a turn to go on the attack, flank, or line up its rear.'
+          ? 'You won, so the <b>Needle moved first</b> (this enemy moves but won\'t shoot). Now you move <b>knowing where it is</b>: a round to go on the attack, flank, or line up its rear.'
           : 'You lost, so <b>you move first</b> and the Needle reacts to where you stop (this enemy moves but won\'t shoot). Play it safe: cover, and face where it can come from.') + ' The bar at the top always says whose move it is.', next: true },
       { title: 'Make your move', point: () => ({ sel: '[data-act="mode"][data-arg="walk"]' }),
         text: 'Move anywhere you like: tap <b>WALK</b>, a highlighted hex, then <b>MOVE ✓</b>.', until: acted('move') },
       { when: prompt('weapons'), title: 'Shots land together', enter: (co) => co.selectAllWeapons(), point: firstOf('[data-act="fire"]', '[data-act="hold"]'),
         text: 'Initiative only matters for <b>movement</b>. In the weapon phase everyone declares, then <b>all shots land at the same time</b>: even a mech destroyed this phase still fires back. Fire if you have a shot, or tap DON\'T FIRE.',
         until: acted('attack') },
-      { when: prompt('movement'), title: 'A new roll every turn', point: () => ({ sel: '.initpill' }),
+      { when: prompt('movement'), title: 'A new roll every round', point: () => ({ sel: '.initpill' }),
         text: (co) => `New turn, new roll: initiative is <b>${co.battle.state.initiative.winner === 0 ? 'yours' : 'the enemy\'s'}</b> this time. Check this label before every move.`, next: true },
     ],
     outro: 'Lost initiative? Play defensively. Won it? Make them regret moving first.',
@@ -405,7 +405,7 @@ export const LESSONS = [
     blurb: 'How the career works between battles: taking contracts, paying for repairs, buying mechs, hiring pilots, and unlocking Free Battle.',
     learn: ['Choosing contracts', 'Repairs and salvage', 'Mechs and pilots'],
     cards: [
-      { title: 'Contracts', text: 'The <b>Contracts</b> tab lists jobs. <b>Easy</b> jobs send light, poorly piloted enemies; <b>Standard</b> and <b>Hard</b> pay much more for tougher fights. Jobs are <b>destroy all</b>, <b>survive</b> for a number of turns, or <b>breakthrough</b> (get mechs off the north edge). Don\'t like the list? Tap <b>Look for other work</b>.' },
+      { title: 'Contracts', text: 'The <b>Contracts</b> tab lists jobs. <b>Easy</b> jobs send light, poorly piloted enemies; <b>Standard</b> and <b>Hard</b> pay much more for tougher fights. Jobs are <b>destroy all</b>, <b>survive</b> for a number of rounds, or <b>breakthrough</b> (get mechs off the north edge). Don\'t like the list? Tap <b>Look for other work</b>.' },
       { title: 'Deploying', text: 'Each mech you send needs a <b>pilot</b>, so your pilot count is your lance size (up to 4). Tap a mech card to send it or swap it. Damaged mechs fight damaged: their condition shows on the card.' },
       { title: 'Repairs and wrecks', text: 'After a battle, damage stays on your mechs until you pay in the <b>Hangar</b>: armor is cheap, internal structure costs more. A <b>wrecked</b> mech is always recovered, but rebuilding it is expensive. Repair before taking a hard job.' },
       { title: 'Salvage', text: 'Contracts with <b>salvage rights</b> let you claim one enemy wreck afterwards: <b>rebuild it</b> for your hangar at half price, or <b>sell</b> it for scrap.' },

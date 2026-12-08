@@ -471,12 +471,12 @@ export function contractBrief(k) {
   if (k.kind === 'story') return k.briefing;
   const o = k.objective, mt = o.maxTurns;
   const what = {
-    destroy: 'Destroy every hostile mech in the area.', survive: `Hold your ground for ${o.turns} turns.`, breakthrough: `Get ${o.needed} of your mechs off the NORTH edge within ${mt} turns.`,
-    rescue: `One mech you deploy starts stranded and powered down mid-map with a damaged leg. Reach it with another mech to restart it, then walk it off the SOUTH edge within ${mt} turns. If it is destroyed, the job fails.`,
-    headhunter: `Destroy the enemy commander (the heaviest mech, flown by an elite pilot) within ${mt} turns. The rest of their lance retreats once the commander falls.`,
-    recon: `Scan 3 beacons: end a move within 2 hexes of each one. The job is done the moment the last is scanned (${mt} turns). You don't have to fight.`,
-    raid: `Plant charges on 3 supply depots: end a move next to one, and that mech holds its fire that turn. The depot blows at the end of the turn. ${mt} turns.`,
-    zone: `Three zones sit across the middle of the map. At the end of every turn you score a point for each zone only you occupy. First to ${o.target}, or the leader after ${mt} turns, wins.`,
+    destroy: 'Destroy every hostile mech in the area.', survive: `Hold your ground for ${o.turns} rounds.`, breakthrough: `Get ${o.needed} of your mechs off the NORTH edge within ${mt} rounds.`,
+    rescue: `One mech you deploy starts stranded and powered down mid-map with a damaged leg. Reach it with another mech to restart it, then walk it off the SOUTH edge within ${mt} rounds. If it is destroyed, the job fails.`,
+    headhunter: `Destroy the enemy commander (the heaviest mech, flown by an elite pilot) within ${mt} rounds. The rest of their lance retreats once the commander falls.`,
+    recon: `Scan 3 beacons: end a move within 2 hexes of each one. The job is done the moment the last is scanned (${mt} rounds). You don't have to fight.`,
+    raid: `Plant charges on 3 supply depots: end a move next to one, and that mech holds its fire that round. The depot blows at the end of the round. ${mt} rounds.`,
+    zone: `Three zones sit across the middle of the map. At the end of every round you score a point for each zone only you occupy. First to ${o.target}, or the leader after ${mt} rounds, wins.`,
     salvage: `Wrecks are scattered across the field. End a move next to one to claim it. Claim more than the enemy to win; each wreck you claim pays a ${(k.bonusPer || 0).toLocaleString()} cr bonus.`,
     duel: 'One mech each. You choose who goes in. No salvage, just the purse.',
   }[k.type];

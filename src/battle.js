@@ -381,8 +381,8 @@ export class Battle {
     const me = this.playerSide, mine = ini.winner === me;
     const roll = `You rolled ${ini.rolls[me].total}${ini.rolls[me].bonus ? ' (incl. +1 Tactician)' : ''}, they rolled ${ini.rolls[1 - me].total}${ini.rolls[1 - me].bonus ? ' (incl. +1 Tactician)' : ''}.`;
     this.app.hud.report(mine ? '⚡ You have the initiative' : 'The enemy has the initiative', mine
-      ? [roll, 'They move first and you move <b>after</b>, so you see where they end up before you commit: a good turn to flank, close in or line up a rear shot.', 'Shots in the weapon phase all land at the same time, whoever has initiative.']
-      : [roll, 'You move <b>first</b> and they react to where you stop: a turn to play safe. Use cover and end facing where they can come from.', 'Shots in the weapon phase all land at the same time, whoever has initiative.'], mine ? 'pl' : 'en', 7000);
+      ? [roll, 'They move first and you move <b>after</b>, so you see where they end up before you commit: a good round to flank, close in or line up a rear shot.', 'Shots in the weapon phase all land at the same time, whoever has initiative.']
+      : [roll, 'You move <b>first</b> and they react to where you stop: a round to play safe. Use cover and end facing where they can come from.', 'Shots in the weapon phase all land at the same time, whoever has initiative.'], mine ? 'pl' : 'en', 7000);
   }
   objInfo() {
     if (!this.state) return;
@@ -395,9 +395,9 @@ export class Battle {
     const busy = busyReason(this.state, u);
     if (busy) return `It is ${busy.text}.`;
     if (u.shutdown) return 'It is shut down from heat. It may restart in the heat phase once it cools down.';
-    if (!u.pilot.conscious) return 'Its pilot is unconscious. They may wake up at the end of the turn.';
-    if (phase === 'movement') return u.turn.moved ? 'It has already moved this turn.' : 'It is not this mech\'s turn to move yet.';
-    if (phase === 'weapons') return u.turn.fired.length ? 'It has already fired this turn.' : `It has no shot: ${fireSummary(this.state, u, enemiesOf(this.state, u)).text.replace(/^no shot \(|\)$/g, '')}.`;
+    if (!u.pilot.conscious) return 'Its pilot is unconscious. They may wake up at the end of the round.';
+    if (phase === 'movement') return u.turn.moved ? 'It has already moved this round.' : 'It is not this mech\'s turn to move yet.';
+    if (phase === 'weapons') return u.turn.fired.length ? 'It has already fired this round.' : `It has no shot: ${fireSummary(this.state, u, enemiesOf(this.state, u)).text.replace(/^no shot \(|\)$/g, '')}.`;
     if (phase === 'physical') return 'It is not next to an enemy it can punch or kick.';
     return 'It cannot act right now.';
   }
@@ -711,8 +711,8 @@ export class Battle {
       this.app.hud.nextPlan = heat ? { id: u.id, add: heat } : null;
       const eff = heatEffects(proj);
       const lvl = shutdownNeed(proj) ? 'danger' : eff.length ? 'hot' : '';
-      const heatcast = `<div class="heatcast ${lvl}"><div class="hc1"><span>🔥 Heat after this turn: <b>${proj}</b>/30 <span class="k">(${u.heat} now, +${heat} weapons, +${Math.max(0, u.heatBuild)} moving, ${coolTxt})</span></span><button class="btn small q" data-act="heatinfo">?</button></div>
-        <div>${eff.length ? `Next turn: <span style="color:${lvl === 'danger' ? 'var(--red)' : 'var(--amber)'}">${eff.join(' · ')}</span>` : '<span style="color:var(--green)">No heat penalties ✓</span>'}</div></div>`;
+      const heatcast = `<div class="heatcast ${lvl}"><div class="hc1"><span>🔥 Heat after this round: <b>${proj}</b>/30 <span class="k">(${u.heat} now, +${heat} weapons, +${Math.max(0, u.heatBuild)} moving, ${coolTxt})</span></span><button class="btn small q" data-act="heatinfo">?</button></div>
+        <div>${eff.length ? `Next round: <span style="color:${lvl === 'danger' ? 'var(--red)' : 'var(--amber)'}">${eff.join(' · ')}</span>` : '<span style="color:var(--green)">No heat penalties ✓</span>'}</div></div>`;
       extra = `${chips}<div class="row between" style="margin-top:6px"><span class="label">Target</span><b class="neon-m">${esc(t.name.toUpperCase())}</b><span class="mono">range ${pv.dist}</span>${!pv.los.ok ? '<span style="color:var(--red)">NO LOS</span>' : ''}</div>
         ${this.app.hud.weaponList(u, pv, this.ui.weapons)}
         <div class="stats"><span><span class="k">EXPECTED DAMAGE</span> ${ev.toFixed(1)}</span></div>
@@ -726,7 +726,7 @@ export class Battle {
         </div>`;
     } else {
       const why = reps.find((r) => !r.ok);
-      extra = `${chips}<div class="hint" style="margin-top:8px">${reps.some((r) => r.ok) ? 'Tap a green target to aim at it.' : `This mech has no shot this turn${why ? `: the nearest enemy is ${esc(why.reason)}` : ''}. Try twisting the torso, or hold fire.`}</div>
+      extra = `${chips}<div class="hint" style="margin-top:8px">${reps.some((r) => r.ok) ? 'Tap a green target to aim at it.' : `This mech has no shot this round${why ? `: the nearest enemy is ${esc(why.reason)}` : ''}. Try twisting the torso, or hold fire.`}</div>
         ${this.twistButtons()}
         <div class="actbar" style="margin-top:8px">${this.navButtons()}<button class="btn small" data-act="hold">Don't fire</button></div>`;
     }
@@ -845,7 +845,7 @@ export class Battle {
   }
   async playEventsInner(events) {
     const { units, fx, hud, view } = this.app;
-    // heat bars keep showing this turn's build-up until the heat phase actually plays
+    // heat bars keep showing this round's build-up until the heat phase actually plays
     hud.heatHold.clear();
     for (const e of events) if (e.t === 'heat') hud.heatHold.set(e.unit, { heat: e.from, build: e.gen });
     // ...and heat from moves and shots in this batch only appears as each one animates
@@ -957,7 +957,7 @@ export class Battle {
           const u = st.units[e.unit], v = V(e.unit);
           if (u.side !== this.playerSide || !v) break;
           hud.floater(view, v.worldPoint(1.2), `NO SHOT: ${e.short.toUpperCase()}`, 'noshot', 3);
-          hud.addLog({ cls: 'warn', text: `${u.name} can't fire this turn: ${e.text.replace(/^no shot \(nearest, [^:]+: |\)$/g, '')}.` });
+          hud.addLog({ cls: 'warn', text: `${u.name} can't fire this round: ${e.text.replace(/^no shot \(nearest, [^:]+: |\)$/g, '')}.` });
           await wait(450);
           break;
         }
@@ -1033,7 +1033,7 @@ export class Battle {
           if (u.side !== this.playerSide && (e.to >= 8 || e.to - e.from >= 6)) hud.floater(view, V(e.unit).worldPoint(1.15), `HEAT ${e.to}`, 'heat');
           if (settings.combatReports && u.side === this.playerSide && e.to >= 5) {
             const fx2 = heatEffects(e.to);
-            hud.report(`🔥 ${esc(u.name.toUpperCase())} HEAT ${e.to}`, [fx2.length ? `Next turn: <span class="bad">${fx2.join(' · ')}</span>` : 'Warm, but no penalties yet', `Built ${e.gen}, sinks removed ${e.diss}`], 'en', 3600);
+            hud.report(`🔥 ${esc(u.name.toUpperCase())} HEAT ${e.to}`, [fx2.length ? `Next round: <span class="bad">${fx2.join(' · ')}</span>` : 'Warm, but no penalties yet', `Built ${e.gen}, sinks removed ${e.diss}`], 'en', 3600);
             await wait(500);
           }
           break;

@@ -206,7 +206,7 @@ export class Screens {
     const rows = state.units.map((u) => `<tr><td style="color:${u.side ? 'var(--red)' : 'var(--cyan)'}">${esc(u.name)}</td><td>${esc(u.pilot.name)}</td><td>${u.destroyed ? 'Destroyed' : u.exited ? 'Exited' : Math.round(Object.values(u.struct).reduce((a, b) => a + b, 0) / Object.values(u.structStart).reduce((a, b) => a + b, 0) * 100) + '%'}</td><td>${u.pilot.kills}</td></tr>`).join('');
     this.set(`<div class="screen scroll"><div class="sheet panel">
       <div class="result-title ${win ? 'win' : 'lose'}">${win ? 'VICTORY' : state.winner === -1 ? 'DRAW' : 'DEFEAT'}</div>
-      <div class="hint">${esc(state.overReason)} · ${state.turn} turns</div>
+      <div class="hint">${esc(state.overReason)} · ${state.turn} rounds</div>
       ${notes.length ? `<div class="panel" style="padding:10px">${notes.map((n) => `<div class="brief" style="font-size:14px">▸ ${esc(n)}</div>`).join('')}</div>` : ''}
       <table class="stats"><tr><th>Mech</th><th>Pilot</th><th>Status</th><th>Kills</th></tr>${rows}</table>
       <div class="actions"><button class="btn" data-go="menu">Main Menu</button><button class="btn primary" data-go="next">Continue ▸</button></div>
@@ -236,14 +236,14 @@ export class Screens {
   heatGuide() {
     this.set(`<div class="modal"><div class="panel" style="text-align:left;max-height:86vh;overflow-y:auto">
       <h2 class="neon" style="text-align:center">How heat works</h2>
-      <p class="brief" style="font-size:14px">Every weapon you fire and every hex you move builds <b>heat</b>. At the end of each turn your <b>heat sinks</b> remove some of it. Anything left over carries into the next turn, so firing everything every turn piles heat up fast.</p>
-      <table class="stats"><tr><th>Heat</th><th>Effect next turn</th></tr>
+      <p class="brief" style="font-size:14px">Every weapon you fire and every hex you move builds <b>heat</b>. At the end of each round your <b>heat sinks</b> remove some of it. Anything left over carries into the next round, so firing everything every round piles heat up fast.</p>
+      <table class="stats"><tr><th>Heat</th><th>Effect next round</th></tr>
         <tr><td>5+</td><td>Slower: −1 MP (−2 at 10, −3 at 15…)</td></tr>
         <tr><td>8+</td><td>Worse aim: +1 to-hit (+2 at 13, +3 at 17, +4 at 24)</td></tr>
         <tr><td>14+</td><td>Risk of <b>shutdown</b>: you can't move or shoot, fall over, and are easy to hit</td></tr>
         <tr><td>19+</td><td>Risk of an <b>ammo explosion</b> inside your own mech</td></tr>
         <tr><td>30</td><td>Automatic shutdown</td></tr></table>
-      <p class="brief" style="font-size:14px"><b>Tip:</b> fire your cool weapons (machine guns, autocannons, missiles) every turn. Save hot energy weapons for good shots. Standing in water cools you faster. The forecast under the weapon list shows exactly where you'll end up before you fire.</p>
+      <p class="brief" style="font-size:14px"><b>Tip:</b> fire your cool weapons (machine guns, autocannons, missiles) every round. Save hot energy weapons for good shots. Standing in water cools you faster. The forecast under the weapon list shows exactly where you'll end up before you fire.</p>
       <div class="actions"><button class="btn primary" data-go="close">Got it</button></div></div></div>`, { close: () => this.clear() });
   }
   confirm(title, text, yes, no) {
@@ -292,7 +292,7 @@ export class Screens {
   help(back) {
     this.set(`<div class="screen scroll"><div class="sheet panel help">
       <div class="row between"><h2 class="neon">How to Play</h2><button class="btn small" data-go="back">Back</button></div>
-      <p>Each turn has four phases. Both sides take turns acting with one mech at a time. The side that <b>loses initiative</b> moves first, so the winner gets to react.</p>
+      <p>Each round has four phases. Both sides alternate, acting with one mech at a time. The side that <b>loses initiative</b> moves first, so the winner gets to react.</p>
       <h3>1 · Movement</h3>
       <p>Choose <span class="tag">WALK</span>, <span class="tag">RUN</span> or <span class="tag">JUMP</span>, then tap a highlighted hex. Set which way you end up facing with <span class="tag">◀ TURN</span> / <span class="tag">TURN ▶</span> or <span class="tag">FACE ENEMY</span>, then <span class="tag">MOVE ✓</span>. Every hex costs MP (clear 1, rough/light woods 2, heavy woods 3, +1 per level climbed) and <b>turning costs 1 MP per hexside</b>, so save MP if you want to walk past an enemy and turn back. Running can't go backwards; jumping lands facing any way for free. Tap a hex you can't reach and the game tells you why.</p>
       <p>The arrow on each mech's ring shows its facing. The <b>green lines</b> show your firing arc: torso and leg weapons only hit targets inside it; arm weapons also reach the sides (amber).</p>
@@ -303,7 +303,7 @@ export class Screens {
       <h3>3 · Physical attacks</h3>
       <p>Mechs next to an enemy may punch (arms that did not fire) or kick (both legs). A kick hits hard, but a miss may put you on the ground.</p>
       <h3>4 · Heat</h3>
-      <p>Weapons and movement build heat, and heat sinks remove it each turn. Running hot slows you (5+), spoils your aim (8+), risks <b>shutdown</b> (14+) and can <b>cook off your ammo</b> (19+). Standing in water cools you down.</p>
+      <p>Weapons and movement build heat, and heat sinks remove it each round. Running hot slows you (5+), spoils your aim (8+), risks <b>shutdown</b> (14+) and can <b>cook off your ammo</b> (19+). Standing in water cools you down.</p>
       <h3>Falling & pilots</h3>
       <p>Taking 20+ damage in a phase, losing a leg, gyro or actuator hits and kicks all force a piloting roll. Fail it and you fall, taking damage. Head hits and falls wound your pilot. Six wounds kills them.</p>
       <h3>Camera</h3>

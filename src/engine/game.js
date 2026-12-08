@@ -140,7 +140,7 @@ function startTurn(state, ev) {
   state.initiative = { rolls, winner, loser: 1 - winner };
   ev.push({ t: 'turn', turn: state.turn });
   ev.push({ t: 'initiative', rolls, winner });
-  log(state, ev, `Turn ${state.turn}. Initiative: ${state.sides[0].name} ${rolls[0].total}, ${state.sides[1].name} ${rolls[1].total}. ${state.sides[winner].name} wins.`, 'sys');
+  log(state, ev, `Round ${state.turn}. Initiative: ${state.sides[0].name} ${rolls[0].total}, ${state.sides[1].name} ${rolls[1].total}. ${state.sides[winner].name} wins.`, 'sys');
   beginPhase(state, 'movement', ev);
 }
 
@@ -765,7 +765,7 @@ function checkVictory(state, ev, endOfTurn = false) {
     if (obj.type === 'breakthrough' && state.sides[0].exited >= obj.needed) { winner = 0; reason = 'Breakthrough achieved'; }
     else { winner = 1; reason = `${state.sides[0].name} wiped out`; }
   } else if (alive[1] === 0) { winner = 0; reason = 'All hostiles destroyed'; }
-  else if (endOfTurn && obj.type === 'survive' && state.turn >= obj.turns) { winner = 0; reason = `Held out for ${obj.turns} turns`; }
+  else if (endOfTurn && obj.type === 'survive' && state.turn >= obj.turns) { winner = 0; reason = `Held out for ${obj.turns} rounds`; }
   else if (endOfTurn && obj.maxTurns && state.turn >= obj.maxTurns && obj.type !== 'zone') {
     if (obj.type === 'breakthrough') { winner = 1; reason = 'Time ran out'; }
     else {

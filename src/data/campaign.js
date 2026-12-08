@@ -50,13 +50,13 @@ export const CAMPAIGNS = {
       },
       {
         id: 'c2', title: 'ASHFALL', location: 'The Ashen Wastes, Kiln Ridge', biome: 'volcanic', size: 'medium', seed: 3202,
-        briefing: 'Our dropship is down on Kiln Ridge with a cracked core, and an Argent strike lance is closing in. Hold the ridge until the recovery crews finish.\n\nSurvive 8 turns. The wastes run hot, so watch your heat scale and stay out of the magma flows.',
+        briefing: 'Our dropship is down on Kiln Ridge with a cracked core, and an Argent strike lance is closing in. Hold the ridge until the recovery crews finish.\n\nSurvive 8 rounds. The wastes run hot, so watch your heat scale and stay out of the magma flows.',
         objective: { type: 'survive', turns: 8 }, enemies: [e('warden', 4, 5), e('halberd', 4, 5), e('mantis', 4, 5), e('needle', 4, 4)],
         reward: 'warden',
       },
       {
         id: 'c3', title: 'COLD IRON', location: 'Hollowfrost Glacier', biome: 'arctic', size: 'medium', seed: 3303,
-        briefing: 'The Court has walled off the glacier pass. We go through it.\n\nGet at least two of your mechs off the NORTH edge of the map within 14 turns. Killing the defenders is optional. The cold keeps your heat sinks working well past their rating, so fire freely.',
+        briefing: 'The Court has walled off the glacier pass. We go through it.\n\nGet at least two of your mechs off the NORTH edge of the map within 14 rounds. Killing the defenders is optional. The cold keeps your heat sinks working well past their rating, so fire freely.',
         objective: { type: 'breakthrough', needed: 2, maxTurns: 14 }, enemies: [e('bastion', 4, 5), e('halberd', 4, 5), e('vesper', 4, 4), e('skitter', 4, 4)],
         reward: 'ravager',
       },
@@ -87,13 +87,13 @@ export const CAMPAIGNS = {
       },
       {
         id: 'a2', title: 'THE LONG WATCH', location: 'Hollowfrost Relay', biome: 'arctic', size: 'medium', seed: 4202,
-        briefing: 'The Hollowfrost relay is the Court\'s eyes on the north. A Host strike lance means to blind us. The engineers need time to finish the uplink.\n\nHold for 8 turns.',
+        briefing: 'The Hollowfrost relay is the Court\'s eyes on the north. A Host strike lance means to blind us. The engineers need time to finish the uplink.\n\nHold for 8 rounds.',
         objective: { type: 'survive', turns: 8 }, enemies: [e('ravager', 4, 5), e('halberd', 4, 5), e('needle', 4, 4), e('vesper', 4, 5)],
         reward: 'bastion',
       },
       {
         id: 'a3', title: 'RIVER OF FIRE', location: 'The Ashen Wastes', biome: 'volcanic', size: 'medium', seed: 4303,
-        briefing: 'Our forward camp has been overrun and the Host holds the only ford across the magma fields. Cut through.\n\nGet two mechs off the NORTH edge within 14 turns.',
+        briefing: 'Our forward camp has been overrun and the Host holds the only ford across the magma fields. Cut through.\n\nGet two mechs off the NORTH edge within 14 rounds.',
         objective: { type: 'breakthrough', needed: 2, maxTurns: 14 }, enemies: [e('bastion', 4, 5), e('mantis', 4, 5), e('needle', 4, 4), e('halberd', 4, 4)],
         reward: 'ravager',
       },

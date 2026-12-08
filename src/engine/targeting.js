@@ -44,8 +44,8 @@ function no(dist, short, reason) { return { ok: false, count: 0, dist, short, re
 // Summary for one of the player's mechs: { ok, targets, text, reports }
 export function fireSummary(state, u, enemies) {
   if (u.destroyed) return { ok: false, targets: 0, text: 'destroyed', short: 'destroyed', reports: [] };
-  if (u.shutdown) return { ok: false, targets: 0, text: 'shut down from heat: cannot fire this turn', short: 'shut down', reports: [] };
-  if (!u.pilot.conscious) return { ok: false, targets: 0, text: 'pilot unconscious: cannot fire this turn', short: 'pilot out', reports: [] };
+  if (u.shutdown) return { ok: false, targets: 0, text: 'shut down from heat: cannot fire this round', short: 'shut down', reports: [] };
+  if (!u.pilot.conscious) return { ok: false, targets: 0, text: 'pilot unconscious: cannot fire this round', short: 'pilot out', reports: [] };
   if (!isOperational(u)) return { ok: false, targets: 0, text: 'cannot act', short: "can't act", reports: [] };
   const reports = enemies.map((e) => ({ e, ...shotReport(state, u, e) }));
   const ok = reports.filter((r) => r.ok);

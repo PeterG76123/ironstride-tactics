@@ -90,7 +90,7 @@ export class MechLab {
         const pos = (x) => `calc(${x} * (100% - 22px) + 11px)`;
         return `<div class="lstep"><div><b data-av>${t(D.armor)}</b> <span class="k" data-ap>= ${A.armorPts} of ${A.maxArmor} points · ${cr(ARMOR_PRICE)}/t</span></div><button class="btn small" data-go="armfit" ${blocked || fit === D.armor ? 'disabled' : ''}>Max fit ${t(fit)}</button></div>
         <div class="armwrap">
-          <div class="armtrack" style="background:linear-gradient(to right, rgba(46,246,255,.55) 0, rgba(46,246,255,.55) ${pos(f)}, rgba(255,59,92,.55) ${pos(f)}, rgba(255,59,92,.55) 100%)"></div>
+          <div class="armtrack" style="background:linear-gradient(to right, rgba(196,206,216,.6) 0, rgba(196,206,216,.6) ${pos(f)}, rgba(255,59,92,.55) ${pos(f)}, rgba(255,59,92,.55) 100%)"></div>
           ${fit < A.maxArmorTons ? `<div class="armmark" style="left:${pos(f)}"><span>${t(fit)} max</span></div>` : ''}
           <input class="lrange armr" type="range" min="0" max="${A.maxArmorTons}" step="0.5" value="${D.armor}" data-armor data-fit="${fit}" ${blocked ? 'disabled' : ''}>
         </div>
@@ -205,8 +205,8 @@ export class MechLab {
       const shown = ws.slice(0, 4);
       const h = 20 + Math.max(1, shown.length + (ws.length > 4 ? 1 : 0)) * LH + 4;
       const [bx, by, side] = BOX[l];
-      const stroke = on ? '#2ef6ff' : 'rgba(46,246,255,0.35)';
-      boxes += `<g data-go="loc" data-arg="${l}" class="dz"><rect x="${bx}" y="${by}" width="${BW}" height="${h}" rx="6" fill="${on ? 'rgba(46,246,255,0.14)' : 'rgba(5,10,20,0.85)'}" stroke="${stroke}" stroke-width="${on ? 2 : 1}"/>
+      const stroke = on ? '#f2b33d' : 'rgba(196,206,216,0.45)';
+      boxes += `<g data-go="loc" data-arg="${l}" class="dz"><rect x="${bx}" y="${by}" width="${BW}" height="${h}" rx="6" fill="${on ? 'rgba(242,179,61,0.16)' : 'rgba(5,10,20,0.85)'}" stroke="${stroke}" stroke-width="${on ? 2 : 1}"/>
         <text x="${bx + 6}" y="${by + 14}" font-size="10" font-weight="700" fill="#fff" letter-spacing="0.5">${LOC_NAMES[l].toUpperCase()}</text>
         <text x="${bx + BW - 6}" y="${by + 14}" font-size="9.5" text-anchor="end" fill="${A.wslots[l] > A.free[l] ? '#ff3b5c' : '#8a93a8'}">${A.wslots[l]}/${A.free[l]}</text>
         ${shown.map((w, j) => { const d = WEAPONS[w[0]]; const y = by + 19 + j * LH; return `${iconSVG(w[0], bx + 5, y, 11, CLASS_COLOR[d.cls])}<text x="${bx + 19}" y="${y + 9.5}" font-size="10" fill="#dfe8f5">${esc(WEAPONS[baseId(w[0])].short)}${d.wmod ? ' ' + esc(WEAPON_MODS[d.wmod].short) : ''}${w[2] ? ' (R)' : ''}</text>`; }).join('')}

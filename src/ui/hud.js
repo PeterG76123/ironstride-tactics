@@ -47,7 +47,7 @@ export class Hud {
     this.declaredHeat = null; // (unit) -> heat of weapons declared but not fired yet
     this.dmgHold = new Map(); // unit id -> { pend: damage points not yet animated, shown: false while a kill is still to be animated }
     this.coolAnim = new Map(); // unit id -> { from, to, t0, ms } heat draining away in the heat phase
-    this.coolOf = null; // (u) => heat removed per turn (sinks + terrain), set by the battle
+    this.coolOf = null; // (u) => heat removed per round (sinks + terrain), set by the battle
     this.heatPlan = null; this.nextPlan = null; // { id, add } heat the player is planning
     this.logOpen = false;
   }
@@ -58,13 +58,13 @@ export class Hud {
     if (!v) { this.tags.innerHTML = ''; this.tagEls.clear(); this.floaters.innerHTML = ''; this.dice.innerHTML = ''; this.clearReports(); }
   }
   setTop(turn, phase, who, mine) {
-    $('.turn', this.el).textContent = window.innerWidth < 420 ? `T${turn}` : `TURN ${turn}`;
+    $('.turn', this.el).textContent = window.innerWidth < 420 ? `R${turn}` : `ROUND ${turn}`;
     $('.ph', this.el).textContent = PHASES[phase] || phase.toUpperCase();
     const w = $('.who', this.el);
     w.textContent = who;
     w.className = 'who ' + (mine ? 'pl' : 'en');
   }
-  // Who won initiative this turn, always visible under the top-right button
+  // Who won initiative this round, always visible under the top-right button
   setInit(ini, side) {
     const el = $('.initpill', this.el);
     if (!ini) { el.classList.add('hidden'); return; }
@@ -161,7 +161,7 @@ export class Hud {
     }).join('')}</div>`;
   }
   // ---------------------------------------------------------------- live heat
-  // What a heat bar shows: committed heat, heat already built this turn (moves made,
+  // What a heat bar shows: committed heat, heat already built this round (moves made,
   // weapons declared), plus a preview of what the player is planning right now.
   // Drain a heat bar from `from` down to `to` over `ms`, so cooling reads as cooling
   coolHeat(id, from, to, ms) {
@@ -207,7 +207,7 @@ export class Hud {
     i.style.width = a + '%';
     s.style.left = a + '%'; s.style.width = b + '%';
     p.style.left = a + b + '%'; p.style.width = c + '%';
-    // cyan tick: where heat settles once the sinks have cooled the mech at the end of the turn
+    // cyan tick: where heat settles once the sinks have cooled the mech at the end of the round
     m.style.left = `calc(${pct(after)}% - 1px)`;
     m.style.display = v.build || v.plan ? '' : 'none';
     bar.classList.toggle('cooling', !!v.cooling);

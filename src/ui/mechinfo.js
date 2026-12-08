@@ -59,7 +59,7 @@ export function verdict(id) {
     toughness: ['Heavily armored: soaks up a lot of punishment', 'Lightly armored: avoid trading shots in the open'],
     firepower: ['Devastating at close range', 'Weak punch at close range'],
     range: ['Strong long-range firepower: can hit from far away', 'Little long-range firepower: needs to close in'],
-    cooling: ['Runs cool: can fire most weapons every turn', 'Runs hot: firing everything builds heat fast'],
+    cooling: ['Runs cool: can fire most weapons every round', 'Runs hot: firing everything builds heat fast'],
     melee: ['Hits hard in melee (kicks and punches)', 'Weak in melee'],
   };
   const rt = ratings(id);
@@ -70,9 +70,9 @@ export function verdict(id) {
     else if (rk >= MECH_ORDER.length - 3 || rt[k] <= 30) cons.push(txt[k][1]);
   }
   const net = r.alphaHeat + 1 - m.sinks; // firing everything while walking
-  if (net <= 1) pros.push('Runs cool: can fire every weapon every turn');
-  else if (net >= 8) cons.push(`Runs hot: firing everything adds +${net} heat per turn, so pick your shots`);
-  else if (net >= 4) cons.push(`Builds heat (+${net}/turn) if you fire everything every turn`);
+  if (net <= 1) pros.push('Runs cool: can fire every weapon every round');
+  else if (net >= 8) cons.push(`Runs hot: firing everything adds +${net} heat per round, so pick your shots`);
+  else if (net >= 4) cons.push(`Builds heat (+${net}/round) if you fire everything every round`);
   if (m.jump) pros.push(`Jump jets (${m.jump} hexes): leaps over terrain and gets behind enemies`);
   if (!m.arms) cons.push('No arms: cannot punch, and all weapons face forward');
   if (r.explosive) cons.push('Rail gun capacitors explode if critically hit');
@@ -222,8 +222,8 @@ export function dossierHTML(id, unit = null) {
         <div><span class="k">Walk</span><b>${w}</b> MP</div><div><span class="k">Run</span><b>${r}</b> MP</div><div><span class="k">Jump</span><b>${j || '—'}</b>${j ? ' hexes' : ''}</div>
         <div><span class="k">Arms</span>${m.arms ? 'yes (can punch)' : 'none'}</div></div></div>
       <div class="panel dsec"><h3>Heat</h3><div class="dgrid">
-        <div><span class="k">Heat sinks</span><b>${sinks}</b>/turn</div><div><span class="k">Fire everything</span><b>${R.alphaHeat}</b> heat</div>
-        <div><span class="k">Net per turn (all weapons + walking)</span><b class="${R.alphaHeat + 1 - sinks > 4 ? 'bad' : 'good'}">${R.alphaHeat + 1 - sinks > 0 ? '+' : ''}${R.alphaHeat + 1 - sinks}</b></div></div></div>
+        <div><span class="k">Heat sinks</span><b>${sinks}</b>/round</div><div><span class="k">Fire everything</span><b>${R.alphaHeat}</b> heat</div>
+        <div><span class="k">Net per round (all weapons + walking)</span><b class="${R.alphaHeat + 1 - sinks > 4 ? 'bad' : 'good'}">${R.alphaHeat + 1 - sinks > 0 ? '+' : ''}${R.alphaHeat + 1 - sinks}</b></div></div></div>
     </div>
     <div class="panel dsec"><h3>Weapons</h3>${weaponTable(live ? u : null, wd)}${rangeChart(wd.weapons.map(([id2], i) => ({ id: id2, dead: live && (u.weapons[i].hit || isLocDestroyed(u, u.weapons[i].loc)) })))}</div>
     <div class="panel dsec dar"><h3>Armor${live ? ' (current / full)' : ''}</h3><div class="arow">${dollSVG(u)}${armorTable(u)}</div></div>

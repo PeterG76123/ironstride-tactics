@@ -71,7 +71,7 @@ export function weaponInfoHTML(id, ctx = {}) {
   if (d.wmod) can.push(`Mech Lab mod: ${WEAPON_MODS[d.wmod].label.toLowerCase()} (${WEAPON_MODS[d.wmod].desc}).`);
   if (d.streak) can.push('Lock-on: all missiles hit, or the launcher doesn\'t fire. A miss uses no ammo and makes no heat.');
   if (d.targetHeat) can.push(`Sets the target on fire: +${d.targetHeat} heat to the mech it hits.`);
-  if (!d.heat) can.push('Makes no heat, so you can fire it every turn.');
+  if (!d.heat) can.push('Makes no heat, so you can fire it every round.');
   else if (d.heat >= 8) cant.push(`Very hot: +${d.heat} heat per shot. Firing it with other weapons quickly overheats most mechs.`);
   if (d.min) cant.push(`Minimum range ${d.min}: at ${d.min} hexes or closer the shot gets harder (+1 at ${d.min}, +1 more for each hex closer).`);
   cant.push(`Can't reach past ${d.l} hexes.`);
@@ -104,7 +104,7 @@ export function weaponInfoHTML(id, ctx = {}) {
       if (why) body = [why];
     }
     now = `<div class="panel dsec wi-now ${r.ok ? 'ok' : 'no'}"><h3>Right now</h3><div>${head}</div>${body.map((b) => `<div class="hint">${b}</div>`).join('')}
-      ${d.heat && u ? `<div class="hint">🔥 Firing it adds +${d.heat} heat. You're at ${u.heat}${u.heatBuild > 0 ? ` (+${u.heatBuild} this turn)` : ''}; your sinks remove ${ctx.sinks} a turn.</div>` : ''}</div>`;
+      ${d.heat && u ? `<div class="hint">🔥 Firing it adds +${d.heat} heat. You're at ${u.heat}${u.heatBuild > 0 ? ` (+${u.heatBuild} this round)` : ''}; your sinks remove ${ctx.sinks} a turn.</div>` : ''}</div>`;
   } else if (u) {
     now = '<div class="panel dsec wi-now"><h3>Right now</h3><div class="hint">Pick a target to see whether this weapon can hit it, and the roll it needs.</div></div>';
   }

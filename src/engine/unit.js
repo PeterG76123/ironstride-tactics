@@ -153,7 +153,7 @@ export function heatToHit(h) { return h >= 24 ? 4 : h >= 17 ? 3 : h >= 13 ? 2 : 
 export function shutdownNeed(h) { return h >= 30 ? 99 : h >= 26 ? 10 : h >= 22 ? 8 : h >= 18 ? 6 : h >= 14 ? 4 : 0; }
 export function ammoBlowNeed(h) { return h >= 28 ? 8 : h >= 23 ? 6 : h >= 19 ? 4 : 0; }
 
-// What a given heat level does to a mech next turn (human-readable)
+// What a given heat level does to a mech next round (human-readable)
 export function heatEffects(h) {
   const out = [];
   const mp = heatMovePenalty(h), aim = heatToHit(h), sd = shutdownNeed(h), ab = ammoBlowNeed(h);
@@ -196,7 +196,7 @@ export function standBlock(u) {
   }
   const hp = heatMovePenalty(u.heat);
   if (hp) why.push(`heat ${u.heat} costs ${hp} MP`);
-  return { short: `needs 2 MP, has ${w}`, text: `Standing up takes 2 MP and this mech only has ${w}${why.length ? ' (' + why.join(', ') + ')' : ''}.${hp ? ' Let it cool down and try again next turn.' : ''}` };
+  return { short: `needs 2 MP, has ${w}`, text: `Standing up takes 2 MP and this mech only has ${w}${why.length ? ' (' + why.join(', ') + ')' : ''}.${hp ? ' Let it cool down and try again next round.' : ''}` };
 }
 export function runMP(u) {
   if (legsLost(u) > 0) return walkMP(u);
