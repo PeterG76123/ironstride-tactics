@@ -8,6 +8,7 @@ export const MECH_BODIES = {
   vesper: { model: 'george', wide: 0.95 },
   halberd: { model: 'mike', wide: 1.0 },
   bounder: { model: 'bounder', wide: 1.0 }, // built in code: render/bounder.js
+  hammerfall: { model: 'hammerfall', wide: 1.1, size: 1.15, armUp: 0.55 }, // built in code: render/hammerfall.js; stands taller than its tonnage
   glint: { model: 'glint', wide: 1.0, armUp: 0.45 }, // built in code: render/glint.js
   drifter: { model: 'drifter', wide: 1.0, armUp: 0.43 }, // built in code: render/drifter.js (wheeled)
   arbiter: { model: 'arbiter', wide: 1.0, armUp: 0.74 }, // built in code: render/arbiter.js; guns ride high on the hull

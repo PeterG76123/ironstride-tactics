@@ -87,6 +87,12 @@ export const MECHS = {
     weapons: [['RAIL', 'RT'], ['SK15', 'LT'], ['MLAS', 'LA'], ['MLAS', 'LA'], ['MPL', 'RA'], ['RKT6', 'CT'], ['PD', 'HD']], ammo: { RAIL: 2, SK15: 1, RKT6: 1, PD: 1 },
     model: { legs: 'human', torso: 'box', armL: 'hand', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.45 },
   },
+  hammerfall: {
+    name: 'Hammerfall', code: 'HMF-100', tons: 100, walk: 3, jump: 0, sinks: 19, arms: true,
+    role: 'Siege Assault', desc: 'The biggest frame on the field. Rotary cannons on both shoulders, a large and a medium laser in each gun-pod arm, two more lasers in the chest, and armour everywhere.',
+    weapons: [['AC5', 'LT'], ['AC5', 'RT'], ['LLAS', 'LA'], ['MLAS', 'LA'], ['LLAS', 'RA'], ['MLAS', 'RA'], ['MLAS', 'CT'], ['MLAS', 'CT']], ammo: { AC5: 4 },
+    model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.5 },
+  },
 };
-export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'vesper', 'glint', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'juggernaut'];
+export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'vesper', 'glint', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'juggernaut', 'hammerfall'];
 export function weightClass(tons) { return tons < 40 ? 'LIGHT' : tons < 60 ? 'MEDIUM' : tons < 80 ? 'HEAVY' : 'ASSAULT'; }

@@ -57,7 +57,8 @@ export class UnitView {
     this.id = u.id;
     this.side = u.side;
     this.tons = u.tons;
-    this.height = mechHeight(u.tons);
+    const body = MECH_BODIES[u.chassis] || {};
+    this.height = mechHeight(u.tons) * (body.size || 1); // some frames are built bigger than their tonnage
     this.root = new THREE.Group();
     this.body = new THREE.Group(); // tilts for falls
     this.root.add(this.body);
@@ -65,7 +66,6 @@ export class UnitView {
     this.actions = {};
     this.current = null;
     this.busy = false;
-    const body = MECH_BODIES[u.chassis] || {};
     this.armUp = body.armUp || 0.55; // height of the arm weapons, as a fraction of the mech's height
     const src = assets.models[body.model];
     const tint = new THREE.Color(colors?.primary ?? (u.side ? 0x8c2e1c : 0x283a6c));
