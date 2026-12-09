@@ -933,7 +933,7 @@ export class Battle {
       }
       switch (e.t) {
         case 'log': hud.addLog(e); break;
-        case 'turn': hud.banner(`TURN ${e.turn}`, 'pl', 1200); play('phase'); await wait(500); break;
+        case 'turn': hud.banner(`ROUND ${e.turn}`, 'pl', 1200); play('phase'); await wait(500); break;
         case 'initiative': {
           const w = e.winner === this.playerSide;
           const need = e.rolls[1 - this.playerSide].total + 1;

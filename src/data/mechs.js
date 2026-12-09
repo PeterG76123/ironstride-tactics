@@ -9,6 +9,12 @@ export const MECHS = {
     weapons: [['MLAS', 'LT'], ['MLAS', 'RT'], ['SLAS', 'CT']],
     model: { legs: 'bird', torso: 'round', armL: 'none', armR: 'none', shoulders: 'none', head: 'front', bulk: 0.85 },
   },
+  drifter: {
+    name: 'Drifter', code: 'DRF-25', tons: 25, walk: 7, jump: 0, sinks: 10, arms: true,
+    role: 'Wheeled Scout', desc: 'Six wheels on rocking suspension and a sensor mast that sees everything. Fast, nimble, and armed with twin lasers and a drum of homing rockets.',
+    weapons: [['MLAS', 'LA'], ['MLAS', 'RA'], ['HRKT', 'RT'], ['SLAS', 'HD']], ammo: { HRKT: 1 },
+    model: { legs: 'bird', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'R', head: 'top', bulk: 0.85 },
+  },
   needle: {
     name: 'Needle', code: 'NDL-1A', tons: 30, walk: 6, jump: 6, sinks: 10, arms: true,
     role: 'Harasser', desc: 'Gun-arms and a rocket rack on jump jets. Hits, leaps clear, and comes back from the flank.',
@@ -76,5 +82,5 @@ export const MECHS = {
     model: { legs: 'human', torso: 'box', armL: 'hand', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.45 },
   },
 };
-export const MECH_ORDER = ['skitter', 'needle', 'vesper', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'juggernaut'];
+export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'vesper', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'juggernaut'];
 export function weightClass(tons) { return tons < 40 ? 'LIGHT' : tons < 60 ? 'MEDIUM' : tons < 80 ? 'HEAVY' : 'ASSAULT'; }
