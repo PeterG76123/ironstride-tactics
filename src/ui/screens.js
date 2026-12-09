@@ -40,7 +40,8 @@ export class Screens {
       const b = e.target.closest('[data-go]');
       if (!b || b.disabled || b.closest('.olayer')) return;
       play(b.dataset.go === 'back' ? 'uiBack' : 'ui');
-      if (b.dataset.go === 'info') { e.stopPropagation(); this.mechInfo(b.dataset.arg); return; }
+      if (b.dataset.go === 'info') { e.stopPropagation(); this.mechInfo(b.dataset.arg, null, b); return; }
+      if (b.dataset.go === 'winfo') { e.stopPropagation(); const [wid, loc, rear] = b.dataset.arg.split('|'); this.weaponInfo(wid, { loc, rear: rear === '1' }, b); return; }
       if (b.dataset.go === 'compare') { this.compare(); return; }
       const f = this.actions[b.dataset.go];
       if (f) f(b.dataset.arg, b);
@@ -57,17 +58,20 @@ export class Screens {
   clear() { this.set(''); }
 
   // Overlay layer stacked on top of the current screen (or the battle HUD)
-  overlay(title, html) {
-    const layer = h(`<div class="screen scroll olayer"><div class="sheet panel"><div class="row between"><h2 class="neon">${esc(title)}</h2><button class="btn small" data-o="close">Close</button></div>${html}<div class="actions"><button class="btn primary" data-o="close">Close</button></div></div></div>`);
+  // from + to: an element on the screen underneath and a selector inside the overlay; the picture
+  // flies from one to the other as the overlay opens, and back again when it closes
+  overlay(title, html, from = null, to = null) {
+    const layer = h(`<div class="screen scroll olayer ofade"><div class="sheet panel"><div class="row between"><h2 class="neon">${esc(title)}</h2><button class="btn small" data-o="close">Close</button></div>${html}<div class="actions"><button class="btn primary" data-o="close">Close</button></div></div></div>`);
     layer.addEventListener('click', (e) => {
       const b = e.target.closest('[data-o], [data-go="info"], [data-go="winfo"]');
       if (!b) return;
-      if (b.dataset.o === 'close') { play('uiBack'); layer.remove(); return; }
-      if (b.dataset.go === 'info') { play('ui'); this.mechInfo(b.dataset.arg); }
-      if (b.dataset.go === 'winfo') { play('ui'); const [wid, loc, rear] = b.dataset.arg.split('|'); this.weaponInfo(wid, { loc, rear: rear === '1' }); }
+      if (b.dataset.o === 'close') { play('uiBack'); closeFly(layer); return; }
+      if (b.dataset.go === 'info') { play('ui'); this.mechInfo(b.dataset.arg, null, b); }
+      if (b.dataset.go === 'winfo') { play('ui'); const [wid, loc, rear] = b.dataset.arg.split('|'); this.weaponInfo(wid, { loc, rear: rear === '1' }, b); }
     });
     this.el.appendChild(layer);
     this.addGrips(layer);
+    openFly(layer, from, to);
     return layer;
   }
   // Popups over the battlefield get a grab bar so they can be tucked away
@@ -78,9 +82,16 @@ export class Screens {
       p.insertAdjacentHTML('afterbegin', gripHTML());
     });
   }
-  mechInfo(id, unit = null) { const layer = this.overlay(unit ? 'Mech status' : 'Mech dossier', dossierHTML(id, unit)); hydrateViewers(layer); }
+  mechInfo(id, unit = null, from = null) {
+    const pic = from && (from.matches('img.thumb') ? from : from.querySelector('img.thumb'));
+    const layer = this.overlay(unit ? 'Mech status' : 'Mech dossier', dossierHTML(id, unit), pic, '.dview');
+    hydrateViewers(layer);
+  }
   compare() { this.overlay('Compare mechs', compareHTML()); }
-  weaponInfo(id, ctx) { this.overlay('Weapon info', weaponInfoHTML(id, ctx)); }
+  weaponInfo(id, ctx, from = null) {
+    const pic = from && (from.querySelector('.wic') || from.closest('tr, .srow')?.querySelector('.wic'));
+    this.overlay('Weapon info', weaponInfoHTML(id, ctx), pic, '.wi-head .wic');
+  }
 
   // ---------------------------------------------------------------- title
   title() {
@@ -366,3 +377,63 @@ function typeText(el, text, cps = 4) {
   el.addEventListener('click', () => { i = text.length; }, { once: true });
 }
 export { walkMP };
+
+// ---------------------------------------------------------------- open / close transitions
+// A copy of the tapped picture (mech thumbnail, weapon icon) glides from where it was to its spot in
+// the info sheet, where the real thing (the rotating 3D mech, the big icon) fades in under it.
+// Closing runs it backwards. Without a source picture the sheet just fades.
+const FLY_MS = 420;
+const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+function flyer(src, r) {
+  const f = src.cloneNode(true);
+  f.classList.add('flyer');
+  Object.assign(f.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: 0, zIndex: 80, pointerEvents: 'none', objectFit: 'contain' });
+  document.body.appendChild(f);
+  return f;
+}
+function glide(f, r, ms) {
+  f.getBoundingClientRect(); // commit the start position before transitioning
+  f.style.transition = `left ${ms}ms cubic-bezier(.2,.75,.2,1), top ${ms}ms cubic-bezier(.2,.75,.2,1), width ${ms}ms cubic-bezier(.2,.75,.2,1), height ${ms}ms cubic-bezier(.2,.75,.2,1), opacity 180ms`;
+  Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+}
+// fit a source box's aspect inside the target box (so a square thumbnail lands square)
+function fitRect(src, dst) {
+  const a = src.width / Math.max(1, src.height), w = Math.min(dst.width, dst.height * a), h = w / a;
+  return { left: dst.left + (dst.width - w) / 2, top: dst.top + (dst.height - h) / 2, width: w, height: h };
+}
+// the part of an element that shows the picture (an object-fit: contain image sits inside its box)
+function picRect(el) {
+  const r = el.getBoundingClientRect();
+  if (!el.naturalWidth) return r;
+  return fitRect({ width: el.naturalWidth, height: el.naturalHeight }, r);
+}
+function openFly(layer, src, sel) {
+  const dst = sel && layer.querySelector(sel);
+  if (!src || !dst || !src.isConnected || reduced()) return;
+  const from = picRect(src), to = dst.getBoundingClientRect();
+  if (!from.width || !to.width) return;
+  layer._fly = { src, sel };
+  const f = flyer(src, from);
+  src.style.visibility = 'hidden';                 // it has left its card
+  dst.classList.add('fly-wait');                   // the real one appears when the copy lands
+  glide(f, fitRect(from, to), FLY_MS);
+  setTimeout(() => { dst.classList.remove('fly-wait'); f.style.opacity = '0'; setTimeout(() => f.remove(), 200); }, FLY_MS);
+}
+function closeFly(layer) {
+  if (layer._closing) return;
+  layer._closing = true;
+  const fly = layer._fly, dst = fly && layer.querySelector(fly.sel);
+  layer.classList.add('ofade-out');
+  if (!fly || !dst || !fly.src.isConnected || reduced()) {
+    if (fly) fly.src.style.visibility = '';
+    setTimeout(() => layer.remove(), reduced() ? 0 : 220);
+    return;
+  }
+  const from = dst.getBoundingClientRect(), to = picRect(fly.src);
+  const f = flyer(fly.src, fitRect(to, from));
+  f.style.visibility = 'visible';
+  dst.classList.add('fly-wait');
+  glide(f, to, FLY_MS);
+  setTimeout(() => layer.remove(), 220);
+  setTimeout(() => { fly.src.style.visibility = ''; f.remove(); }, FLY_MS);
+}

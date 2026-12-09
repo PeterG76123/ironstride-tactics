@@ -912,3 +912,16 @@ button.chip { cursor: pointer; font: inherit; color: inherit; }
 .killcam .kc-frame { aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; border: 2px solid #9aa3ad; box-shadow: 0 0 0 2px #23272d, 0 10px 28px rgba(0, 0, 0, 0.7); background: radial-gradient(ellipse at 50% 60%, #3b4048 0%, #15181c 75%); }
 .killcam .kc-frame canvas { width: 100% !important; height: 100% !important; display: block; }
 .killcam .kc-label { margin-top: 6px; text-align: center; font: 700 13px var(--display, sans-serif); letter-spacing: 0.14em; color: #ff8a5c; text-shadow: 0 1px 3px #000; }
+
+/* info screens: tap a mech card / armoury row to open; sheet fades while the picture flies */
+.tapinfo { cursor: pointer; }
+.srow.tapinfo:active { background: rgba(196, 206, 216, 0.08); }
+.srow.tapinfo > div:nth-child(2) b::after { content: ' ›'; color: var(--cyan); opacity: 0.7; }
+.olayer.ofade { animation: ofadeIn 0.24s ease-out both; }
+.olayer.ofade-out { animation: ofadeOut 0.22s ease-in both; pointer-events: none; }
+@keyframes ofadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ofadeOut { from { opacity: 1; } to { opacity: 0; } }
+.fly-wait > * { opacity: 0; }
+.dview > *, .wi-head .wic { transition: opacity 0.2s; }
+.flyer { transition: opacity 0.18s; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6)); }
+@media (prefers-reduced-motion: reduce) { .olayer.ofade, .olayer.ofade-out { animation: none; } }
