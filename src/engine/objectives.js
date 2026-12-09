@@ -178,6 +178,12 @@ export function objectiveResult(state, alive, endOfTurn) {
       return null;
     }
     case 'recon':
+      if (o.secured) { // every beacon scanned and the player chose to fight on: the win is already theirs
+        if (alive[1] === 0) return { winner: 0, reason: 'Beacons scanned and every hostile destroyed' };
+        if (alive[0] === 0) return { winner: 0, reason: 'Beacons scanned, but the lance was lost fighting on' };
+        if (timeUp) return { winner: 0, reason: 'All beacons scanned' };
+        return null;
+      }
       if (o.beacons.every((b) => b.scanned)) return { winner: 0, reason: 'All beacons scanned' };
       if (timeUp) return { winner: 1, reason: 'Ran out of time to scan' };
       return null;
@@ -222,7 +228,7 @@ export function objectiveStatus(state, side = 0) {
       break;
     }
     case 'headhunter': { const t = state.units[o.target]; short = `${T.icon} Kill ${t ? t.name : 'target'}`; if (t) lines.push(`Target: ${t.pilot.name} in the ${t.name} (red skull ring).`); break; }
-    case 'recon': short = `${T.icon} Beacons ${o.beacons.filter((b) => b.scanned).length}/${o.beacons.length}`; lines.push(`Unscanned: ${o.beacons.filter((b) => !b.scanned).map((b) => b.id).join(', ') || 'none'}.`); break;
+    case 'recon': short = o.secured ? `${T.icon} Scanned ✓ · ${state.units.filter((u) => u.side === foe && canAct(u)).length} hostiles left` : `${T.icon} Beacons ${o.beacons.filter((b) => b.scanned).length}/${o.beacons.length}`; if (o.secured) lines.push('Every beacon is scanned and the contract is won. Destroy the rest for more salvage, or pull out from the ☰ menu.'); lines.push(`Unscanned: ${o.beacons.filter((b) => !b.scanned).map((b) => b.id).join(', ') || 'none'}.`); break;
     case 'raid': short = `${T.icon} Depots ${o.depots.filter((d) => d.blown).length}/${o.depots.length}`; lines.push('The charges go off at the end of the round, as long as the mech is still next to the depot and running.'); break;
     case 'zone': short = `${T.icon} Zones ${o.score[side]}–${o.score[foe]} (to ${o.target})`; lines.push('Cyan zones are yours, red are the enemy\'s. A zone with both sides in it scores for nobody.'); break;
     case 'salvage': short = `${T.icon} Wrecks ${o.wrecks.filter((w) => w.claimed === side).length}–${o.wrecks.filter((w) => w.claimed === foe).length} of ${o.wrecks.length}`; break;

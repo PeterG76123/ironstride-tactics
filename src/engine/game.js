@@ -757,6 +757,14 @@ function checkVictory(state, ev, endOfTurn = false) {
   const alive = state.sides.map((s) => state.units.filter((u) => u.side === s.id && canAct(u)).length);
   const obj = state.objective;
   let winner = null, reason = '';
+  // recon with a human player: the last beacon offers a choice (pull out now, or fight on)
+  // instead of ending the battle straight away
+  if (obj.type === 'recon' && obj.offerContinue && !obj.secured && obj.beacons.every((b) => b.scanned) && alive[1] > 0 && alive[0] > 0) {
+    obj.secured = true;
+    ev.push({ t: 'reconDone' });
+    log(state, ev, 'All beacons scanned: the contract is won.', 'good');
+    return false;
+  }
   const res = objectiveResult(state, alive, endOfTurn);
   if (res) { winner = res.winner; reason = res.reason; }
   else if (obj.type === 'breakthrough' && state.sides[0].exited >= obj.needed) { winner = 0; reason = 'Breakthrough achieved'; }
@@ -780,6 +788,18 @@ function checkVictory(state, ev, endOfTurn = false) {
   ev.push({ t: 'gameOver', winner, reason });
   log(state, ev, `BATTLE OVER: ${reason}.`, 'sys');
   return true;
+}
+
+// The player ends a battle they have already won (recon after every beacon is scanned).
+export function pullOut(state) {
+  const ev = [];
+  if (state.phase === 'over' || !state.objective.secured) return ev;
+  state.phase = 'over';
+  state.winner = 0;
+  state.overReason = 'All beacons scanned. The lance pulled out';
+  ev.push({ t: 'gameOver', winner: 0, reason: state.overReason });
+  log(state, ev, `BATTLE OVER: ${state.overReason}.`, 'sys');
+  return ev;
 }
 
 export function rngPeek(state) { return nextRand({ rng: state.rng }); }

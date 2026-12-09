@@ -1,7 +1,7 @@
 // Battle controller: owns the game state, routes taps/buttons into engine actions,
 // runs the AI, and plays engine events back as animation + sound.
 import * as THREE from 'three';
-import { createBattle, act, prompt, enemiesOf, PHASES } from './engine/game.js';
+import { createBattle, act, prompt, enemiesOf, PHASES, pullOut } from './engine/game.js';
 import { aiDecide } from './engine/ai.js';
 import { reachable, jumpTargets, pathOf, weaponPreview, physicalOptions, tmmFor, getHex, MODE_MOD, terrainCooling, arcOf, unitAt, blockerAt } from './engine/rules.js';
 import { key, distance, neighbor, dirToward, DIRS, DIR_NAMES, wrapDir } from './engine/hex.js';
@@ -104,6 +104,8 @@ export class Battle {
     this.playerSide = opts.side ?? 0;
     this.net = opts.net || null;
     this.netSeq = state.netSeq || 0;
+    // a human playing a recon mission alone gets to choose whether to fight on after the last beacon
+    if (state.objective?.type === 'recon' && !this.net && !state.sides[0].ai && !state.meta?.lesson) state.objective.offerContinue = true;
     this.hashes = new Map();
     this.remoteQueue = Promise.resolve();
     this.playing = false;
@@ -166,6 +168,8 @@ export class Battle {
     if (!this.running) return;
     // a tutorial card is up: wait until the player has read it
     while (this.tutorial?.hold) { await this.tutorial.hold; if (!this.running) return; }
+    // pulled out of a won recon while events were still playing
+    if (this.pendingOut) { const ev = this.pendingOut; this.pendingOut = null; await this.playEvents(ev); if (!this.running) return; }
     const st = this.state;
     this.save();
     const p = prompt(st);
@@ -327,6 +331,34 @@ export class Battle {
   autoAct() {
     const a = aiDecide(this.state);
     if (a) this.doAction(a);
+  }
+  // Every beacon is scanned: the contract is won. Pull out now, or stay to finish the enemy off.
+  reconChoice() {
+    const hud = this.app.hud;
+    play('phase');
+    radio('victory', 2);
+    hud.banner('BEACONS SCANNED', 'pl', 1800);
+    const left = this.state.units.filter((u) => u.side !== this.playerSide && !u.destroyed && !u.exited).length;
+    return new Promise((done) => {
+      this.app.screens.set(`<div class="modal"><div class="panel">
+        <h2 class="neon">Recon complete</h2>
+        <p class="brief">Every beacon is scanned and the contract is won: your pay is safe. ${left} hostile mech${left === 1 ? ' is' : 's are'} still out there.</p>
+        <p class="hint" style="text-align:left">Stay and fight for kills and salvage. You can pull out at any time from the ☰ menu, and the contract stays won even if it goes badly.</p>
+        <div class="actions"><button class="btn" data-go="out">Pull out now</button><button class="btn primary" data-go="fight">Keep fighting ▸</button></div>
+      </div></div>`, {
+        out: () => { this.app.screens.clear(); this.pullOutNow(); done(); },
+        fight: () => { this.app.screens.clear(); play('confirm'); playMusic([MUSIC.combat1, MUSIC.combat2, MUSIC.combat3][this.state.seed % 3]); done(); },
+      });
+      this.app.screens.addGrips?.(this.app.screens.el);
+    });
+  }
+  async pullOutNow() {
+    const ev = pullOut(this.state);
+    if (!ev.length) return;
+    this.setUI(null);
+    this.app.hud.hideBottom();
+    if (!this.playing) { await this.playEvents(ev); this.next(); }
+    else this.pendingOut = ev;
   }
   finish() {
     this.running = false;
@@ -1073,6 +1105,7 @@ export class Battle {
           break;
         }
         case 'endTurn': break;
+        case 'reconDone': await this.reconChoice(); break;
         case 'gameOver': {
           const win = e.winner === this.playerSide;
           playMusic(win ? MUSIC.victory : MUSIC.defeat);

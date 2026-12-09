@@ -224,6 +224,7 @@ export class Screens {
       <button class="btn" data-go="opts">Options</button>
       <button class="btn" data-go="help">How to Play</button>
       <button class="btn" data-go="auto">Auto-play this unit</button>
+      ${this.app.battle.state?.objective?.secured && this.app.battle.state.phase !== 'over' ? '<button class="btn primary" data-go="pullout">Pull out: contract won</button>' : ''}
       <button class="btn danger" data-go="quit">Quit to Menu</button>
       <div class="hint">Battles are saved automatically. Continue from the title screen.</div>
       <div class="hint ver">${VERSION_TEXT}</div>
@@ -232,6 +233,7 @@ export class Screens {
       opts: () => this.options(() => this.clear(), true),
       help: () => this.help(() => this.clear()),
       auto: () => { this.clear(); this.app.battle.autoAct(); },
+      pullout: () => { this.clear(); this.app.battle.pullOutNow(); },
       quit: () => { this.app.battle.save(); if (this.app.battle.net) this.app.mp.leave(); this.title(); },
     });
   }
