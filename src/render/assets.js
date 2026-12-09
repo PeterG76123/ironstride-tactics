@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { buildBounder } from './bounder.js';
+import { tagWeatherScale } from './weather.js';
 import { buildArbiter } from './arbiter.js';
 import { buildDrifter } from './drifter.js';
 import { buildGlint } from './glint.js';
@@ -39,6 +40,7 @@ export async function loadAssets(manifest, onProgress = () => {}) {
         // normalise clip names like "RobotArmature|Walk" -> "Walk"
         for (const c of g.animations) c.name = c.name.split('|').pop();
         wrap.userData.clips = g.animations;
+        tagWeatherScale(wrap);
         assets.models[k] = wrap;
         assets.anims[k] = g.animations;
       } else {
@@ -61,6 +63,7 @@ export async function loadAssets(manifest, onProgress = () => {}) {
     root.position.set(-(box.min.x + size.x / 2), -box.min.y, -(box.min.z + size.z / 2));
     const wrap = new THREE.Group(); wrap.add(root); wrap.scale.setScalar(1 / size.y);
     wrap.userData.clips = root.userData.clips;
+    tagWeatherScale(wrap);
     assets.models[key] = wrap; assets.anims[key] = root.userData.clips;
   }
   assets.loaded = true;

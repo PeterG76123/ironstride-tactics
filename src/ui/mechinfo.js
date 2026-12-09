@@ -1,11 +1,12 @@
 // Mech dossier: design ratings vs. the roster, strengths/weaknesses, weapons
 // with a range chart, armor layout, and (in battle) live damage status.
 import * as THREE from 'three';
+import { applyWeather } from '../render/weather.js';
 import { MECHS, MECH_ORDER, weightClass } from '../data/mechs.js';
 import { WEAPONS } from '../data/weapons.js';
 import { designStats, buildUnit, LOCS, LOC_NAMES, SLOT_NAMES, walkMP, runMP, jumpMP, dissipation, heatEffects, isLocDestroyed, healthFrac } from '../engine/unit.js';
 import { assets, cloneModel } from '../render/assets.js';
-import { MECH_BODIES, ANIMATED } from '../manifest.js';
+import { MECH_BODIES, ANIMATED, weatherOf } from '../manifest.js';
 import { dollSVG, esc } from './hud.js';
 import { weaponIcon } from './icons.js';
 import { ammoKey } from '../data/weapons.js';
@@ -105,7 +106,7 @@ export function mechThumb(id) {
     const tex = assets.textures[body.model];
     model.traverse((o) => {
       if (!o.isMesh) return;
-      o.material = [].concat(o.material).map((m) => { if (m.userData?.fx || m.userData?.glow) return m; const c = m.clone(); c.transparent = false; c.opacity = 1; if (tex && ANIMATED.has(body.model)) { c.map = tex; c.color = new THREE.Color(0xffffff); } return c; });
+      o.material = [].concat(o.material).map((m) => { if (m.userData?.fx || m.userData?.glow) return m; const c = m.clone(); c.transparent = false; c.opacity = 1; if (tex && ANIMATED.has(body.model)) { c.map = tex; c.color = new THREE.Color(0xffffff); } return applyWeather(c, o.userData.wscale, weatherOf(body.model)); });
       if (o.material.length === 1) o.material = o.material[0];
     });
     const clips = src.userData.clips || [];

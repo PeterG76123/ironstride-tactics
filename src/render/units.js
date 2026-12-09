@@ -1,10 +1,11 @@
 // Mech presentation: models (downloaded GLB or procedural fallback), team rings,
 // animation clips, and scripted movement / fall / destruction sequences.
 import * as THREE from 'three';
+import { applyWeather } from './weather.js';
 import { toPixel, wrapDir } from '../engine/hex.js';
 import { assets, cloneModel } from './assets.js';
 import { buildMech } from './procmech.js';
-import { MECH_BODIES, ANIMATED } from '../manifest.js';
+import { MECH_BODIES, ANIMATED, weatherOf } from '../manifest.js';
 import { hexWorld } from './board.js';
 
 export const TEAM_COLORS = [0x2ef6ff, 0xff3b5c];
@@ -88,6 +89,7 @@ export class UnitView {
           c.color = c.color.clone().lerp(tint, 0.25).multiplyScalar(1.12);
           c.emissive = new THREE.Color(TEAM_COLORS[u.side]).multiplyScalar(0.05);
           addRimGlow(c, TEAM_COLORS[u.side]);
+          applyWeather(c, o.userData.wscale, weatherOf(body.model));
           return c;
         });
         o.material = mats.length === 1 ? mats[0] : mats;

@@ -19,6 +19,9 @@ export const MECH_BODIES = {
   monolith: { model: 'bee', wide: 1.2 },
   juggernaut: { model: 'stan', wide: 1.25 },
 };
+// how much generated grime and rust each body gets (Skitter/Vesper's textures already have it)
+export const WEATHER = { leela: 0, george: 0, mike: 0.75, stan: 0.75 };
+export const weatherOf = (model) => WEATHER[model] ?? 1;
 export const ANIMATED = new Set(['leela', 'george', 'mike', 'stan']); // use separate texture files
 
 export const MANIFEST = {

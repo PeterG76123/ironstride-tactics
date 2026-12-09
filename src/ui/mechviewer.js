@@ -2,11 +2,12 @@
 // renderer moves between the dossier's small turning view and a full-screen
 // view where the player can turn and zoom it (auto-rotating until touched).
 import * as THREE from 'three';
+import { applyWeather } from '../render/weather.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { MECHS } from '../data/mechs.js';
 import { assets, cloneModel } from '../render/assets.js';
-import { MECH_BODIES, ANIMATED } from '../manifest.js';
+import { MECH_BODIES, ANIMATED, weatherOf } from '../manifest.js';
 import { play } from '../audio.js';
 import { esc } from './hud.js';
 
@@ -64,7 +65,7 @@ function loadModel(id) {
       if (m.userData?.fx || m.userData?.glow) return m;
       const c = m.clone(); c.transparent = false; c.opacity = 1;
       if (tex && ANIMATED.has(body.model)) { c.map = tex; c.color = new THREE.Color(0xffffff); }
-      return c;
+      return applyWeather(c, o.userData.wscale, weatherOf(body.model));
     });
     if (o.material.length === 1) o.material = o.material[0];
   });
