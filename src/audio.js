@@ -143,6 +143,10 @@ const SFX = {
   whoosh(t, d) { noise(t, 0.35, d, 0.25, 'bandpass', 600, 2400, 1.5, 0.08); },
   phase(t, d) { osc('sine', 392, 392, t, 0.12, d, 0.14); osc('sine', 587, 587, t + 0.1, 0.12, d, 0.14); osc('sine', 784, 784, t + 0.2, 0.3, d, 0.16); },
   crit(t, d) { osc('square', 1400, 700, t, 0.12, d, 0.18); osc('square', 1400, 700, t + 0.14, 0.12, d, 0.18); },
+  // deep body of a big impact: falling sub-bass with harmonics phone speakers can carry
+  thump(t, d) { osc('sine', 82, 30, t, 0.6, d, 1.0); osc('triangle', 165, 55, t, 0.35, d, 0.45); noise(t, 0.35, d, 0.6, 'lowpass', 600, 60, 1, 0.004); },
+  // the ground rolling on after a mech goes up
+  rumble(t, d) { noise(t, 2.6, d, 0.75, 'lowpass', 220, 50, 0.9, 0.06); osc('sine', 48, 34, t, 2.2, d, 0.5, 0.08); },
   fallHeavy(t, d) { osc('sine', 90, 30, t, 0.7, d, 1.0); noise(t, 0.8, d, 0.7, 'lowpass', 900, 80, 1, 0.01); },
 };
 

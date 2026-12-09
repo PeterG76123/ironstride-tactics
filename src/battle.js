@@ -1051,21 +1051,27 @@ export class Battle {
         case 'cover': hud.floater(view, V(e.unit).worldPoint(0.2), 'COVER', 'miss'); break;
         case 'pd': { const v = V(e.unit); fx.sparks(v.worldPoint(0.9), 0xffff60, 16); hud.floater(view, v.worldPoint(1), 'POINT DEFENSE', 'heat'); play('mg'); break; }
         case 'crit': hud.floater(view, V(e.unit).worldPoint(0.8), `CRIT ${e.item}`, 'crit'); play('crit'); if (st.units[e.unit].side === this.playerSide) play('alarm', { vol: 0.6 }); await wait(250); break;
-        case 'locDestroyed': { const v = V(e.unit); if (st.units[e.unit].side === this.playerSide) radio('damage'); fx.explosion(v.worldPoint(0.6), 0.5); play('expS'); hud.floater(view, v.worldPoint(0.9), `${LOC_NAMES[e.loc]} DESTROYED`, 'crit'); view.rig.shake(0.1); await wait(300); break; }
-        case 'explosion': { const v = V(e.unit); fx.explosion(v.worldPoint(0.5), 1.2); play('ammoBoom'); view.rig.shake(0.35); await wait(500); break; }
+        case 'locDestroyed': { const v = V(e.unit); if (st.units[e.unit].side === this.playerSide) radio('damage'); fx.explosion(v.worldPoint(0.6), 0.9); play('expS', { vol: 1 }); play('thump', { vol: 0.55 }); hud.floater(view, v.worldPoint(0.9), `${LOC_NAMES[e.loc]} DESTROYED`, 'crit'); view.rig.quake(0.16, 0.6); await wait(350); break; }
+        case 'explosion': { const v = V(e.unit); fx.explosion(v.worldPoint(0.5), 1.9); view.flashLight(0.9, 0.6); screenFlash(0.35); play('ammoBoom', { vol: 1 }); play('thump', { vol: 0.9 }); view.rig.quake(0.5, 1.1); await wait(600); break; }
         case 'destroyed': {
           const kh = hud.dmgHold.get(e.unit);
           if (kh) kh.shown = true;
-          const v = V(e.unit);
-          fx.explosion(v.worldPoint(0.5), 1.6);
-          setTimeout(() => fx.explosion(v.worldPoint(0.7), 1), 250 / speed);
-          play('boom');
-          setTimeout(() => play('expL', { vol: 0.7 }), 220 / speed);
-          setTimeout(() => radio(st.units[e.unit].side === this.playerSide ? 'lost' : 'kill', 2), 600 / speed);
-          view.rig.shake(0.45);
+          const v = V(e.unit), du = st.units[e.unit];
+          // a chain of blasts that grows with the mech's weight, the whole field shaking and lighting up
+          const tons = du.tons || MECHS[du.chassis]?.tons || 50, big = 0.75 + tons / 100; // 0.95 (20 t) .. 1.75 (100 t)
+          const cls = { LIGHT: 'Light', MEDIUM: 'Medium', HEAVY: 'Heavy', ASSAULT: 'Assault' }[weightClass(tons)];
+          fx.explosion(v.worldPoint(0.5), 1.7 * big);
+          view.flashLight(0.8 + big * 0.4, 0.8);
+          screenFlash(0.3 + big * 0.22);
+          view.rig.quake(0.3 + tons / 100 * 0.6, 1.2 + tons / 100);
+          play('boom'); play('thump', { vol: 0.6 + big * 0.3 });
+          setTimeout(() => { fx.explosion(v.worldPoint(0.78), 1.1 * big); play('expL', { vol: 1 }); }, 230 / speed);
+          setTimeout(() => { fx.explosion(v.worldPoint(0.25), 1.3 * big); view.flashLight(0.5 * big, 0.5); play('thump', { vol: 0.7 }); play('rumble', { vol: 0.45 + big * 0.3 }); }, 480 / speed);
+          setTimeout(() => play('fall' + cls, { vol: 0.9 }), 650 / speed); // and the wreck crashes down
+          setTimeout(() => radio(du.side === this.playerSide ? 'lost' : 'kill', 2), 900 / speed);
           v.destroy();
-          hud.banner(`${st.units[e.unit].name.toUpperCase()} DESTROYED`, st.units[e.unit].side === this.playerSide ? 'en' : 'pl', 1400);
-          await wait(1100);
+          hud.banner(`${du.name.toUpperCase()} DESTROYED`, du.side === this.playerSide ? 'en' : 'pl', 1400);
+          await wait(1400);
           break;
         }
         case 'pilot': hud.floater(view, V(e.unit).worldPoint(1.1), `PILOT HIT ${e.hits}/6`, 'crit'); play('alarm'); await wait(200); break;
@@ -1184,8 +1190,8 @@ export class Battle {
     const from = a.muzzle(w.loc);
     let to = t.hitPoint();
     if (!e.hit) to = to.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2.5, (Math.random() - 0.2) * 1.2, (Math.random() - 0.5) * 2.5));
-    play(def.snd, { vol: 0.8 });
-    const flash = fx.sprite(def.color, 0.7);
+    play(def.snd, { vol: def.dmg >= 8 || def.count ? 1 : 0.85 });
+    const flash = fx.sprite(def.color, 0.7 + Math.min(0.6, def.dmg * 0.04));
     flash.position.copy(from);
     fx.add(flash, 0.15, (k) => { flash.material.opacity = 1 - k; });
     switch (def.fx) {
@@ -1206,8 +1212,14 @@ export class Battle {
       default: await fx.beam(from, to, def.color);
     }
     if (e.hit) {
-      fx.explosion(to, def.dmg >= 10 || def.count ? 0.5 : 0.3);
-      play(def.dmg >= 10 ? 'expS' : 'hit', { vol: 0.7 });
+      // impacts sized to the damage; a missile volley bursts all over the target
+      if (def.count) {
+        const n = Math.min(6, Math.max(1, e.missiles || 1));
+        for (let i = 0; i < n; i++) setTimeout(() => { fx.explosion(t.hitPoint().clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.7)), 0.3 + def.dmg * 0.06); play('hit', { vol: 0.85, rate: 0.75 + Math.random() * 0.4 }); }, (i * 70) / settings.animSpeed);
+      } else fx.explosion(to, Math.min(1.1, 0.3 + def.dmg * 0.05));
+      const total = def.dmg * (def.count ? e.missiles || 1 : 1);
+      play(def.dmg >= 10 ? 'expS' : 'hit', { vol: 1 });
+      if (total >= 10) { play('thump', { vol: Math.min(0.9, total / 25) }); view.rig.shake(Math.min(0.25, total * 0.012)); }
     } else hud.floater(view, to, 'MISS', 'miss');
     if (!rolled) hud.showDice(e.roll, e.need, def.short, e.hit, { sound: false });
     await wait(def.count ? 120 : 220);
@@ -1239,3 +1251,12 @@ function terrainKeyHTML(map) {
   <h4>Never stuck</h4><ul><li>If terrain costs more MP than you have, a walking or running mech can still take <b>one step</b> into a passable hex. It uses all your MP.</li></ul></div>`;
 }
 export { DIRS, neighbor, isOperational };
+
+// a warm full-screen flash over the battlefield (mech kills, ammo explosions)
+function screenFlash(strength = 0.5) {
+  const d = document.createElement('div');
+  d.className = 'scrflash'; d.style.opacity = String(Math.min(0.85, strength));
+  document.body.appendChild(d);
+  requestAnimationFrame(() => requestAnimationFrame(() => { d.style.opacity = '0'; }));
+  setTimeout(() => d.remove(), 800);
+}

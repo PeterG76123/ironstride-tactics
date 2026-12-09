@@ -33,7 +33,7 @@ export class Fx {
       const k = it.t / it.life;
       if (k >= 1) {
         this.group.remove(it.obj);
-        it.obj.traverse((o) => { o.geometry?.dispose?.(); if (it.ownMat) o.material?.dispose?.(); });
+        it.obj.traverse((o) => { if (!o.userData.shared) o.geometry?.dispose?.(); if (it.ownMat) o.material?.dispose?.(); });
         this.items.splice(i, 1); it.done?.(); continue;
       }
       it.tick?.(k, dt);
@@ -145,7 +145,27 @@ export class Fx {
       this.add(s, 0.5 + Math.random() * 0.3, (k, dt) => { s.position.addScaledVector(v, dt); v.y -= 12 * dt; s.material.opacity = 1 - k; });
     }
   }
+  // flying chunks of armour: dark tumbling shards that arc out and fall
+  debris(p, n = 10, power = 1) {
+    if (!this._shard) { this._shard = new THREE.BoxGeometry(0.09, 0.05, 0.13); this._shardMat = new THREE.MeshStandardMaterial({ color: 0x3a3836, roughness: 0.8, metalness: 0.5 }); this._hotMat = new THREE.MeshBasicMaterial({ color: 0xff8a30 }); }
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(this._shard, i % 4 ? this._shardMat : this._hotMat);
+      m.userData.shared = true; m.position.copy(p); m.scale.setScalar(0.6 + Math.random() * 1.2 * power);
+      const v = new THREE.Vector3((Math.random() - 0.5) * 7, 3 + Math.random() * 6, (Math.random() - 0.5) * 7).multiplyScalar(power);
+      const spin = new THREE.Vector3(Math.random() * 14, Math.random() * 14, Math.random() * 14);
+      const floor = p.y - 1.2;
+      this.add(m, 1.1 + Math.random() * 0.6, (k, dt) => {
+        if (m.position.y > floor) { m.position.addScaledVector(v, dt); v.y -= 16 * dt; m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; m.rotation.z += spin.z * dt; }
+        if (k > 0.7) m.scale.multiplyScalar(0.9);
+      }, false);
+    }
+  }
   explosion(p, size = 1) {
+    // fireball core and rising flame for the bigger bangs
+    if (size >= 0.6) {
+      for (let i = 0; i < 3 + size * 3; i++) this.puff(p.clone().add(new THREE.Vector3((Math.random() - 0.5) * size * 0.6, Math.random() * size * 0.4, (Math.random() - 0.5) * size * 0.6)), true, size * (0.9 + Math.random() * 0.6), 0.7 + Math.random() * 0.4);
+      this.debris(p, Math.round(4 + size * 5), Math.min(1.4, 0.6 + size * 0.35));
+    }
     const flash = this.sprite(0xffe2a0, size * 3);
     flash.position.copy(p);
     this.add(flash, 0.35, (k) => { flash.scale.setScalar(size * (3 + k * 4)); flash.material.opacity = 1 - k; });

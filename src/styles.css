@@ -925,3 +925,4 @@ button.chip { cursor: pointer; font: inherit; color: inherit; }
 .dview > *, .wi-head .wic { transition: opacity 0.2s; }
 .flyer { transition: opacity 0.18s; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6)); }
 @media (prefers-reduced-motion: reduce) { .olayer.ofade, .olayer.ofade-out { animation: none; } }
+.scrflash { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: radial-gradient(circle at 50% 45%, rgba(255, 236, 190, 0.95), rgba(255, 150, 50, 0.45) 55%, rgba(255, 110, 30, 0.12)); mix-blend-mode: screen; transition: opacity 0.65s ease-out; }

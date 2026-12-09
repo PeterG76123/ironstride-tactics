@@ -81,6 +81,19 @@ export class View {
   }
   add(o) { this.scene.add(o); return o; }
   onUpdate(f) { this.updaters.add(f); return () => this.updaters.delete(f); }
+  // the whole battlefield lights up for a moment (big explosions): warm boost of the sky light
+  flashLight(amount = 1, secs = 0.5) {
+    if (!this.hemi) return;
+    if (this._flashBase == null) this._flashBase = { i: this.hemi.intensity, c: this.hemi.color.clone() };
+    const B = this._flashBase, warm = new THREE.Color(0xffb060);
+    let t = 0;
+    const off = this.onUpdate((dt) => {
+      t += dt; const k = Math.max(0, 1 - t / secs), e = k * k;
+      this.hemi.intensity = B.i + amount * 1.5 * e;
+      this.hemi.color.copy(B.c).lerp(warm, Math.min(1, amount) * e);
+      if (k <= 0) { off(); this.hemi.intensity = B.i; this.hemi.color.copy(B.c); }
+    });
+  }
   // Project a world point to screen pixels (null if behind camera)
   toScreen(v) {
     const p = v.clone().project(this.camera);
@@ -123,6 +136,11 @@ export class CameraRig {
   }
   jump(x, z) { this.goal.set(x, 0, z); this.target.copy(this.goal); }
   shake(a) { this.shakeAmt = Math.max(this.shakeAmt, a); }
+  // big, rolling ground shake: smooth swaying in all directions plus a little roll, fading over secs
+  quake(amp, secs = 1.4) {
+    if (this.quake_ && this.quake_.amp * (1 - this.quake_.t / this.quake_.dur) > amp) return;
+    this.quake_ = { amp, dur: secs, t: 0, p: [Math.random() * 6, Math.random() * 6, Math.random() * 6] };
+  }
   bind() {
     const el = this.el;
     let start = null, moved = false, last = null, pinch = null;
@@ -206,7 +224,19 @@ export class CameraRig {
       c.position.y += (Math.random() - 0.5) * this.shakeAmt;
       this.shakeAmt *= Math.pow(0.02, dt);
     }
+    let roll = 0;
+    const q = this.quake_;
+    if (q) {
+      q.t += dt;
+      const k = Math.max(0, 1 - q.t / q.dur), a = q.amp * k * k, T = q.t, [p1, p2, p3] = q.p;
+      c.position.x += a * (Math.sin(T * 34 + p1) * 0.6 + Math.sin(T * 21 + p2) * 0.4);
+      c.position.y += a * (Math.sin(T * 39 + p3) * 0.6 + Math.sin(T * 17 + p1) * 0.4);
+      c.position.z += a * 0.6 * Math.sin(T * 27 + p2);
+      roll = a * 0.05 * Math.sin(T * 29 + p1);
+      if (k <= 0) this.quake_ = null;
+    }
     c.lookAt(this.target);
+    if (roll) c.rotateZ(roll);
   }
 }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

@@ -104,14 +104,14 @@ export function buildDrifter() {
     put(drum(0.03, 0.05, mats.joint), rocker);
     // front arm: down and forward to the front wheel
     const fz = 0.27, fy = AXLE - 0.26;
-    const fl = Math.hypot(fz, fy), fa = Math.atan2(fz, -fy);
+    const fl = Math.hypot(fz, fy), fa = Math.atan2(fz, fy); // tilt the arm's length (local y) onto the pivot-to-wheel line
     put(box(0.035, fl, 0.035, mats.dark), rocker, 0, fy / 2, fz / 2, fa, 0, 0);
     put(cyl(0.012, 0.012, fl * 0.8, mats.chrome), rocker, s * 0.022, fy / 2, fz / 2, fa, 0, 0);
     put(box(0.05, 0.05, 0.05, mats.gold), rocker, 0, fy, fz); // steering knuckle
     wheel('wheel' + side + '1', rocker, s * 0.04, fy, fz, s);
     // back arm to the bogie pivot
     const bz = -0.14, by = -0.07;
-    put(box(0.035, Math.hypot(bz, by), 0.035, mats.dark), rocker, 0, by / 2, bz / 2, Math.atan2(bz, -by), 0, 0);
+    put(box(0.035, Math.hypot(bz, by), 0.035, mats.dark), rocker, 0, by / 2, bz / 2, Math.atan2(bz, by), 0, 0);
     const bogie = node('bogie' + side, rocker, 0, by, bz);
     put(drum(0.026, 0.05, mats.gold), bogie);
     const wy = AXLE - (0.26 + by); // wheel centres level with the front wheel
