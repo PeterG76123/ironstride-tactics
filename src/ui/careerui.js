@@ -164,6 +164,7 @@ export class CareerUI {
     return `<div class="clist"><button class="btn small" data-go="mapview">🗺 Operations map</button>${st && !st.locked ? job(st) : ''}${c.contracts.map(job).join('')}
       <button class="btn small" data-go="newboard">↻ Look for other work</button>
       ${st && st.locked ? `<div class="hint">★ Next story contract (${esc(st.mission.title)}) unlocks when you own ${st.needs} mechs.</div>` : ''}
+      ${c.story ? `<h3>Replay story missions</h3><div class="hint">Fight a finished story mission again for half the purse. No reward mech, and the story stays where it is.</div><div class="row" style="gap:6px;flex-wrap:wrap">${CAMPAIGNS[c.faction].missions.slice(0, c.story).map((m, i) => `<button class="btn small" data-go="contract" data-arg="${K.storyReplay(c, i).id}">↻ ★${i + 1} ${esc(m.title)}</button>`).join('')}</div>` : ''}
       <div class="actions flow" style="justify-content:space-between"><button class="btn small" data-go="train">Tutorial${c.trainingPaid ? '' : ` (+${cr(K.TRAINING_PAY)})`}</button><button class="btn small danger" data-go="retire">Retire career</button></div></div>`;
   }
   hangarHTML(c) {
@@ -211,8 +212,7 @@ export class CareerUI {
   // ---------------------------------------------------------------- contract + deploy
   contractScreen(id, picked = null, opt = {}) {
     const c = this.c;
-    const st = K.storyContract(c);
-    const k = st && st.id === id ? st : c.contracts.find((x) => x.id === id);
+    const k = K.findContract(c, id);
     if (!k) return this.hub();
     const ready = c.mechs.filter((m) => !m.wrecked);
     const maxDeploy = k.type === 'duel' ? 1 : Math.min(4, c.pilots.length);
@@ -237,11 +237,13 @@ export class CareerUI {
     const T = K.OBJ_TYPES[k.type] || K.OBJ_TYPES.destroy;
     const overCap = (m) => k.limit?.maxTons && MECHS[m.chassis].tons > k.limit.maxTons;
     this.s.set(`<div class="screen scroll"><div class="sheet panel">
-      <div class="row between"><div><div class="label">${esc(k.employer)} · ${k.kind === 'story' ? 'STORY CONTRACT' : esc(({ easy: 'Easy', normal: 'Standard', hard: 'Hard' })[k.tier])}</div><h2 class="neon">${esc(k.title)}</h2><div class="label">${esc(BIOMES[k.biome].name)}</div></div><button class="btn small" data-go="back">Back</button></div>
+      <div class="row between"><div><div class="label">${esc(k.employer)} · ${k.kind === 'story' ? (k.replay ? 'STORY REPLAY' : 'STORY CONTRACT') : esc(({ easy: 'Easy', normal: 'Standard', hard: 'Hard' })[k.tier])}</div><h2 class="neon">${esc(k.title)}</h2><div class="label">${esc(BIOMES[k.biome].name)}</div></div><button class="btn small" data-go="back">Back</button></div>
       ${k.kind === 'story' ? '' : `<div class="objhead">${typeIcon(k.type)}<div><b>${esc(T.label.toUpperCase())}</b><div class="k">${esc(T.blurb)}</div></div></div>`}
       <div class="brief">${esc(K.contractBrief(k))}</div>
       <div class="panel" style="padding:10px"><div class="row between"><span class="label">Pay</span><b class="pay">${cr(k.pay)}</b></div>
         ${k.bonusPer ? `<div class="row between"><span class="label">Per wreck claimed</span><b class="pay">+${cr(k.bonusPer)}</b></div>` : ''}
+        <div class="row between"><span class="label">Salvage</span><b>${k.salvage ? 'Yes: claim one enemy mech if you win' : 'None'}</b></div>
+        ${k.replay ? '<div class="hint" style="text-align:left">Replay: half the original purse, no reward mech, and your story progress stays where it is.</div>' : ''}
         ${k.reward ? `<div class="row between"><span class="label">Bonus</span><b class="neon-m">Free ${esc(MECHS[k.reward].name)} (${MECHS[k.reward].tons}t)</b></div>` : ''}
         <div class="label" style="margin-top:6px">Hostiles · ${eTons} tons</div><div class="lance">${k.enemies.map((x) => `<span class="chip"><b>${esc(MECHS[x].name.toUpperCase())}</b> ${MECHS[x].tons}t</span>`).join('')}</div>
         ${k.ePow ? oddsHTML((K.lancePower(c, picked.map(mech)) * (k.type === 'rescue' && picked.length > 1 ? (picked.length - 1) / picked.length : 1)) | 0, k.ePow) : ''}</div>
@@ -314,17 +316,20 @@ export class CareerUI {
   debriefRender() {
     const d = this.d, c = this.c;
     const salv = d.salvage.length && !d.claimed;
+    const noSalv = d.salvageRights && !d.salvage.length ? (d.won ? 'No enemy mechs were destroyed or knocked out, so there was nothing to salvage.' : 'Salvage rights only pay out when you win.') : '';
     this.s.set(`<div class="screen scroll"><div class="sheet panel">
       <div class="result-title ${d.won ? 'win' : 'lose'}">${d.won ? 'CONTRACT COMPLETE' : 'CONTRACT FAILED'}</div>
       <div class="cstats"><div><span class="k">Paid</span><b class="neon">${cr(d.pay)}</b></div><div><span class="k">Balance</span><b>${cr(c.credits)}</b></div></div>
       ${d.unlocked ? '<div class="unlockbar good" style="justify-content:center"><b>🔓 FREE BATTLE UNLOCKED!</b> Any 4 mechs, any map, from the main menu.</div>' : ''}
       ${d.lines.length ? `<div class="panel" style="padding:10px">${d.lines.map((l) => `<div class="brief" style="font-size:14px">▸ ${esc(l)}</div>`).join('')}</div>` : ''}
       ${salv ? `<h3>Salvage: claim one wreck</h3><div class="cards">${[...new Set(d.salvage)].map((ch) => this.mechCard(ch, `<div class="row" style="gap:6px;margin-top:6px"><button class="btn small primary" data-go="keep" data-arg="${ch}" ${c.credits >= K.salvageKeepCost(ch) ? '' : 'disabled'}>Rebuild ${cr(K.salvageKeepCost(ch))}</button><button class="btn small" data-go="scrap" data-arg="${ch}">Sell +${cr(K.salvageSellValue(ch))}</button></div>`, false, '', ch)).join('')}</div>` : ''}
-      <div class="actions">${salv ? '<button class="btn" data-go="skip">Skip salvage</button>' : ''}<button class="btn primary" data-go="next" ${salv ? 'disabled' : ''}>Continue ▸</button></div>
+      ${noSalv ? `<h3>Salvage</h3><div class="hint">${noSalv}</div>` : ''}
+      <div class="actions">${salv ? '<button class="btn" data-go="skip">Skip salvage</button>' : ''}<button class="btn" data-go="replay" ${salv ? 'disabled' : ''}>↻ Replay mission</button><button class="btn primary" data-go="next" ${salv ? 'disabled' : ''}>Continue ▸</button></div>
     </div></div>`, {
       keep: (ch) => { const was = K.freeUnlocked(); const e = K.claimSalvage(this.c, ch, true); if (e) { play('error'); return; } d.claimed = true; d.lines.push(`Rebuilt a ${MECHS[ch].name} for your hangar.`); d.unlocked = d.unlocked || (!was && K.freeUnlocked()); this.debriefRender(); },
       scrap: (ch) => { K.claimSalvage(this.c, ch, false); d.claimed = true; d.lines.push(`Sold the ${MECHS[ch].name} wreck for ${cr(K.salvageSellValue(ch))}.`); this.debriefRender(); },
       skip: () => { d.claimed = true; this.debriefRender(); },
+      replay: () => { const id = K.replayAfter(this.c, d.contract); play('ui'); if (id) this.contractScreen(id); else this.hub('contracts'); },
       next: () => {
         if (d.storyDone) return this.s.story(CAMPAIGNS[c.faction].epilogue, () => this.hub('contracts'));
         this.hub(d.lines.some((l) => l.includes('repair')) ? 'hangar' : 'contracts');

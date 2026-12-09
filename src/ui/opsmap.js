@@ -204,7 +204,7 @@ export class OpsMap {
       const m = C.missions[s.flag];
       const i = s.flag;
       let status, btn = '';
-      if (i < c.story) status = '<span style="color:var(--green)">Completed ✓</span>';
+      if (i < c.story) { status = `<span style="color:var(--green)">Completed ✓</span> <span class="k">Replay it for ${cr(K.storyReplay(c, i).pay)} (half the purse, no reward mech).</span>`; btn = `<button class="btn" data-go="brief" data-arg="${K.storyReplay(c, i).id}">↻ Replay ▸</button>`; }
       else if (i > c.story) status = `<span class="k">Complete ${esc(C.missions[c.story]?.title || 'the previous mission')} first.</span>`;
       else if (st?.locked) status = `<span style="color:var(--amber)">Unlocks when you own ${st.needs} mechs (you own ${K.ownedCount(c)}). Buy or salvage more to continue the story.</span>`;
       else { status = `<span style="color:var(--amber)">Your next story contract · ${cr(st.pay)}</span>`; btn = `<button class="btn primary" data-go="brief" data-arg="${st.id}">Briefing ▸</button>`; }

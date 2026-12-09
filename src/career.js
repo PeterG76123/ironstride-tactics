@@ -3,7 +3,7 @@
 import { MECHS, MECH_ORDER } from './data/mechs.js';
 import { BIOME_ORDER } from './data/terrain.js';
 import { CAMPAIGNS, FACTIONS, ENEMY_NAMES } from './data/campaign.js';
-import { buildUnit, LOCS } from './engine/unit.js';
+import { buildUnit, LOCS, isLocDestroyed } from './engine/unit.js';
 import { makeRng } from './engine/rng.js';
 import { settings, saveSettings } from './settings.js';
 import { chassisPower, mechPower } from './engine/power.js';
@@ -460,12 +460,42 @@ export function storyContract(c) {
   const C = CAMPAIGNS[c.faction];
   if (!C || c.story >= C.missions.length) return null;
   if (ownedCount(c) < STORY_NEEDS[c.story]) return { locked: true, needs: STORY_NEEDS[c.story], mission: C.missions[c.story] };
-  const m = C.missions[c.story];
+  return storyFrom(c, c.story);
+}
+function storyFrom(c, i, replay = false) {
+  const C = CAMPAIGNS[c.faction], m = C.missions[i];
   return {
-    id: 'story-' + m.id, kind: 'story', storyIndex: c.story, tier: 'story', type: m.objective.type, title: m.title, location: m.location,
+    id: (replay ? 'replay-' : 'story-') + m.id, kind: 'story', storyIndex: i, tier: 'story', type: m.objective.type, title: m.title, location: m.location,
     biome: m.biome, size: m.size, seed: m.seed, enemies: m.enemies.map((e) => e.chassis), named: m.enemies, objective: m.objective,
-    pay: 100000 + c.story * 60000, reward: m.reward, salvage: true, briefing: m.briefing, employer: FACTIONS[c.faction].name, enemyFaction: C.enemy,
+    pay: replay ? REPLAY_PAY(i) : 100000 + i * 60000, reward: replay ? null : m.reward, salvage: true, briefing: m.briefing, employer: FACTIONS[c.faction].name, enemyFaction: C.enemy,
+    replay,
   };
+}
+// Finished story missions can be fought again: half the purse, no reward mech, and the story stays where it is.
+const REPLAY_PAY = (i) => Math.round((100000 + i * 60000) / 2 / 1000) * 1000;
+export function storyReplay(c, i) {
+  const C = CAMPAIGNS[c.faction];
+  return C && i >= 0 && i < c.story ? storyFrom(c, i, true) : null;
+}
+// Any contract the career can launch: the next story mission, a story replay, a job on the
+// board, or the last job fought again from its debrief.
+export function findContract(c, id) {
+  const st = storyContract(c);
+  if (st && !st.locked && st.id === id) return st;
+  if (String(id).startsWith('replay-')) { const C = CAMPAIGNS[c.faction]; const i = C ? C.missions.findIndex((m) => 'replay-' + m.id === id) : -1; return storyReplay(c, i); }
+  return c.contracts.find((x) => x.id === id) || (c.replayJob?.id === id ? c.replayJob : null);
+}
+// After a debrief: set up the same mission again. Returns the contract id to brief, or null.
+export function replayAfter(c, k) {
+  if (!k) return null;
+  if (k.kind === 'story') {
+    const st = storyContract(c);
+    if (st && !st.locked && st.storyIndex === k.storyIndex) return st.id; // lost it: the story mission is still next
+    return storyReplay(c, k.storyIndex)?.id || null;
+  }
+  c.replayJob = JSON.parse(JSON.stringify(k));
+  saveCareer(c);
+  return k.id;
 }
 export function contractBrief(k) {
   if (k.kind === 'story') return k.briefing;
@@ -569,21 +599,24 @@ export function settle(c, state) {
     c.credits += pay;
     c.earned += pay;
     c.won++;
-    if (k.kind === 'story') {
+    if (k.kind === 'story' && !k.replay) {
       c.story++;
       if (k.reward) { addMech(c, k.reward); lines.unshift(`${FACTIONS[c.faction].short} grants you a ${MECHS[k.reward].name} (${MECHS[k.reward].tons}t)!`); }
     }
-    if (k.salvage) salvage = state.units.filter((u) => u.side === 1 && u.destroyed).map((u) => u.chassis);
+    // salvage: every enemy mech left on the field you hold, destroyed or knocked out (shut down,
+    // pilot out cold, or both legs gone), not just the ones blown up
+    if (k.salvage) salvage = state.units.filter((u) => u.side === 1 && !u.exited && (u.destroyed || u.shutdown || !u.pilot?.conscious || (isLocDestroyed(u, 'LL') && isLocDestroyed(u, 'RL')))).map((u) => u.chassis);
   } else {
     c.lost++;
   }
   c.pending = null;
+  c.replayJob = null;
   c.contracts = genBoard(c);
   c.recruits = genRecruits(c);
   const unlocked = checkUnlock(c);
   ensureLoaner(c);
   saveCareer(c);
-  return { won, pay, lines, salvage, unlocked, story: k.kind === 'story', storyDone: k.kind === 'story' && won && c.story >= CAMPAIGNS[c.faction].missions.length };
+  return { won, pay, lines, salvage, salvageRights: !!k.salvage, contract: k, unlocked, story: k.kind === 'story', storyDone: k.kind === 'story' && !k.replay && won && c.story >= CAMPAIGNS[c.faction].missions.length };
 }
 export const salvageKeepCost = (ch) => Math.round((price(ch) * 0.5) / 1000) * 1000;
 export const salvageSellValue = (ch) => Math.round((price(ch) * 0.25) / 1000) * 1000;
