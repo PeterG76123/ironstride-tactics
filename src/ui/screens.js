@@ -20,6 +20,7 @@ import { esc } from './hud.js';
 import { OBJ_TYPES } from '../engine/objectives.js';
 import { transferMenu } from '../transfer.js';
 import { hydrateViewers } from './mechviewer.js';
+import { classTabsHTML, mechsInClass } from './mechinfo.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const PLAYER_NAMES = ['Vex', 'Rook', 'Ash', 'Nova', 'Kade', 'Juno', 'Sable', 'Tycho'];
@@ -135,7 +136,8 @@ export class Screens {
     const keepScroll = this.el.querySelector('.screen.scroll')?.scrollTop || 0; // re-render in place, don't jump to the top
     S.lance = [...new Set(S.lance)]; // one of each: tapping a card toggles it in or out
     const tons = S.lance.reduce((t, id) => t + MECHS[id].tons, 0);
-    const cards = MECH_ORDER.map((id) => {
+    const cls = S.cls || (S.lance[0] ? weightClass(MECHS[S.lance[0]].tons) : 'MEDIUM');
+    const cards = mechsInClass(cls).map((id) => {
       const on = S.lance.includes(id);
       return mechCard(id, on ? '<span class="badge">✓</span>' : '', on, 'addmech');
     }).join('');
@@ -143,7 +145,9 @@ export class Screens {
     this.set(`<div class="screen scroll"><div class="sheet panel">
       <div class="row between"><h2 class="neon">Free Battle</h2><button class="btn small" data-go="back">Back</button></div>
       <div class="row between"><h3>Your lance (${S.lance.length}/4 · ${tons} tons)</h3><button class="btn small" data-go="compare">Compare all</button></div>
-      <div class="hint" ${this.skMsg ? 'style="color:var(--amber)"' : ''}>${this.skMsg || 'Tap a mech to add it to your lance; tap it again to take it out.'}</div>
+      <div class="lance">${S.lance.length ? S.lance.map((id) => `<button class="chip" data-go="addmech" data-arg="${id}"><b>${esc(MECHS[id].name.toUpperCase())}</b> ${MECHS[id].tons}t ✕</button>`).join('') : '<span class="hint">No mechs yet</span>'}</div>
+      <div class="hint" ${this.skMsg ? 'style="color:var(--amber)"' : ''}>${this.skMsg || 'Tap a mech to add it to your lance; tap it again (or its chip above) to take it out.'}</div>
+      ${classTabsHTML(cls, 'cls', (k) => { const n = S.lance.filter((id) => mechsInClass(k).includes(id)).length; return n ? ` · ${n}✓` : ''; })}
       <div class="cards">${cards}</div>
       <h3>Opposition</h3>
       ${seg('enemy', [['match', 'Match tonnage'], ['light', 'Lighter'], ['heavy', 'Heavier'], ['random', 'Random']])}
@@ -165,6 +169,7 @@ export class Screens {
         else { play('error'); this.skMsg = 'Your lance is full (4 mechs). Tap a selected mech to take it out first.'; }
         this.skirmishSetup();
       },
+      cls: (k) => { S.cls = k; play('ui'); this.skirmishSetup(); },
       set: (arg) => { const [k, v] = arg.split(':'); S[k] = isNaN(+v) ? v : +v; if (k === 'difficulty') { settings.difficulty = v; saveSettings(); } this.skirmishSetup(); },
       start: () => this.launchSkirmish(),
     });

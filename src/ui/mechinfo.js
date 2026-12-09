@@ -129,6 +129,12 @@ export function mechThumb(id) {
     return null;
   }
 }
+// Weight-class tabs for mech lists: Light / Medium / Heavy / Assault.
+export const CLASSES = [['LIGHT', 'Light'], ['MEDIUM', 'Medium'], ['HEAVY', 'Heavy'], ['ASSAULT', 'Assault']];
+export const mechsInClass = (cls) => MECH_ORDER.filter((id) => weightClass(MECHS[id].tons) === cls);
+export function classTabsHTML(cur, go, note = () => '') {
+  return `<div class="seg ctabs">${CLASSES.map(([k, l]) => `<button class="btn small ${cur === k ? 'on' : ''}" data-go="${go}" data-arg="${k}">${l}${note(k)}</button>`).join('')}</div>`;
+}
 export function prerenderThumbs() { for (const id of MECH_ORDER) mechThumb(id); }
 
 // ---------------------------------------------------------------- pieces

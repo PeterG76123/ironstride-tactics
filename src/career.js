@@ -129,6 +129,7 @@ export function checkUnlock(c) {
 
 // ---------------------------------------------------------------- market / hangar / pilots
 export function buy(c, chassis) {
+  if (mechUnlockAt(chassis) > (c.won || 0)) return `Unlocks at ${RANK_AT[mechUnlockAt(chassis)]} rank`;
   const p = price(chassis);
   if (c.credits < p) return 'Not enough credits';
   c.credits -= p;
@@ -237,6 +238,16 @@ function cleanStore(s) { for (const k of ['w', 'a']) for (const [id, n] of Objec
 // better hardware reaches the market as your reputation grows
 const UNLOCK = [[0, ['SLAS', 'MLAS', 'SPL', 'FLAM', 'MG', 'RKT4', 'HRKT', 'AC2', 'PD']], [3, ['LLAS', 'MPL', 'RKT6', 'SK10', 'AC5']], [8, ['LPL', 'ION', 'SK15', 'AC10']], [15, ['HION', 'SK20', 'AC20']], [25, ['RAIL']]];
 export const RANK_AT = { 0: 'Recruit', 3: 'Mercenary', 8: 'Veteran', 15: 'Ace', 25: 'Legend' };
+// Mechs on sale by rank: lights and the line breaker from the start, heavier frames as you win.
+// Story rewards and salvage can still hand you a mech before its rank.
+export const MECH_UNLOCK = [
+  [0, ['skitter', 'drifter', 'needle', 'vesper', 'glint', 'halberd']],
+  [3, ['bounder', 'mantis', 'arbiter']],
+  [8, ['bastion', 'warden']],
+  [15, ['ravager', 'monolith', 'juggernaut']],
+  [25, ['hammerfall']],
+];
+export const mechUnlockAt = (id) => MECH_UNLOCK.find(([, l]) => l.includes(id))?.[0] ?? 0;
 export const weaponUnlockAt = (id) => UNLOCK.find(([, l]) => l.includes(id))?.[0] ?? 0;
 export function buyPart(c, kind, id) {
   const st = storageOf(c);

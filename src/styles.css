@@ -896,3 +896,8 @@ html, body { background: var(--bg); }
 .mv-full .mv-top { position: relative; z-index: 1; margin: calc(8px + var(--safe-t)) 8px 0; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; background: rgba(5, 6, 13, 0.7); }
 .mv-full .mv-bot { position: absolute; z-index: 1; left: 8px; right: 8px; bottom: calc(10px + var(--safe-b)); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
 .mv-full .mv-bot .hint { width: 100%; text-align: center; text-shadow: 0 1px 2px #000; }
+
+/* ---- weight-class tabs over mech card grids ---- */
+.seg.ctabs { margin: 4px 0 2px; }
+.seg.ctabs .btn { flex: 1; padding: 4px 2px; font-size: 10px; letter-spacing: 0.03em; }
+button.chip { cursor: pointer; font: inherit; color: inherit; }

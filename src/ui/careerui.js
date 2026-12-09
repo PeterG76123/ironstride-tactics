@@ -7,7 +7,7 @@ import { generateMap } from '../engine/mapgen.js';
 import { settings, saveSettings } from '../settings.js';
 import { play, playMusic, MUSIC } from '../audio.js';
 import { esc } from './hud.js';
-import { mechThumb } from './mechinfo.js';
+import { mechThumb, classTabsHTML, mechsInClass } from './mechinfo.js';
 import * as K from '../career.js';
 import { prob2d6 } from '../engine/rng.js';
 import { trainingConfig } from '../tutorial.js';
@@ -105,6 +105,7 @@ export class CareerUI {
       menu: () => this.s.title(),
       tab: (t) => this.hub(t),
       contract: (id) => this.contractScreen(id),
+      mclass: (k) => { this.mktClass = k; play('ui'); this.keepScroll(() => this.hub('market')); },
       mtab: (g) => { this.mktTab = g; play('ui'); this.keepScroll(() => this.hub('armoury')); },
       buypart: (arg) => { const [kind, id] = arg.split('|'); this.keepScroll(() => this.done(K.buyPart(this.c, kind, id), kind === 'w' ? `${WEAPONS[id].short} to the Armoury` : `+1 t ${WEAPONS[id].short} ammo`)); },
       sellpart: (arg) => { const [kind, id] = arg.split('|'); this.keepScroll(() => this.done(K.sellPart(this.c, kind, id), 'Sold')); },
@@ -201,10 +202,12 @@ export class CareerUI {
   }
   marketHTML(c) {
     return `<div class="row between"><span class="hint">Prices scale with tonnage. Selling pays up to 45% of value in good condition, and at least 25% even if damaged or wrecked.</span><button class="btn small" data-go="compare">Compare all</button></div>
-      <div class="cards">${MECH_ORDER.map((id) => {
-        const p = K.price(id), own = c.mechs.filter((m) => m.chassis === id && !m.loaner).length;
-        return this.mechCard(id, `<div class="price">${cr(p)}</div>${own ? `<div class="cl">Owned: ${own}</div>` : ''}<button class="btn small" style="margin-top:6px;width:100%" data-go="buy" data-arg="${id}" ${c.credits >= p ? '' : 'disabled'}>Buy</button>`, false, '', id);
-      }).join('')}</div>`;
+      ${classTabsHTML(this.mktClass || 'LIGHT', 'mclass', (k) => (mechsInClass(k).every((id) => K.mechUnlockAt(id) > (c.won || 0)) ? ' 🔒' : ''))}
+      <div class="cards">${mechsInClass(this.mktClass || 'LIGHT').map((id) => {
+        const p = K.price(id), own = c.mechs.filter((m) => m.chassis === id && !m.loaner).length, lockAt = K.mechUnlockAt(id), locked = lockAt > (c.won || 0);
+        return this.mechCard(id, `<div class="price">${cr(p)}</div>${own ? `<div class="cl">Owned: ${own}</div>` : ''}${locked ? `<div class="cl" style="color:var(--amber)">🔒 ${K.RANK_AT[lockAt]} rank (${lockAt} wins)</div>` : ''}<button class="btn small" style="margin-top:6px;width:100%" data-go="buy" data-arg="${id}" ${!locked && c.credits >= p ? '' : 'disabled'}>${locked ? 'Locked' : 'Buy'}</button>`, false, '', id);
+      }).join('')}</div>
+      <div class="hint">Heavier frames go on sale as your rank rises: Mercenary at 3 wins, Veteran at 8, Ace at 15, Legend at 25. Story rewards and salvage can get you one sooner.</div>`;
   }
   armouryHTML(c) { return `${this.storageHTML(c)}${this.partsHTML(c)}`; }
   pilotsHTML(c) { return pilotsHTML(c); }
