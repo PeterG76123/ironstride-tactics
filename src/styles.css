@@ -864,3 +864,14 @@ html, body { background: var(--bg); }
 .titlescr .logospace { flex: none; height: calc(min(177.8vw, 100vh) * 0.225 - 4px); }
 @media (max-height: 740px) { .titlescr .menu { gap: 8px; } .titlescr .menu .btn { min-height: 44px; } }
 .titlescr .foot { z-index: 1; text-shadow: 0 1px 2px #000; }
+
+/* ---- career: fixed menu bar (name, credits, Main Menu, five sections) over a scrolling body ---- */
+.screen.cscr { justify-content: flex-start; gap: 8px; padding: calc(8px + var(--safe-t)) calc(8px + var(--safe-r)) 0 calc(8px + var(--safe-l)); background: rgba(14, 16, 19, 0.7); }
+.cbar { flex: none; }
+.cbar .cbname { min-width: 0; font-size: 16px; letter-spacing: 0.06em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cbar .cbcr { font-size: 14px; white-space: nowrap; }
+.cbar .cbsub { margin-top: -4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.08em; }
+.cbar .seg.tabs { gap: 4px; }
+.cbar .seg.tabs .btn { padding: 4px 2px; font-size: 10px; letter-spacing: 0.02em; min-width: 0; }
+.cbody { flex: 1; min-height: 0; width: 100%; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; align-items: center; padding-bottom: calc(16px + var(--safe-b)); }
+.cbody > .sheet { flex: none; }

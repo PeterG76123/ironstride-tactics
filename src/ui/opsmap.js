@@ -156,18 +156,15 @@ export class OpsMap {
   }
   render() {
     const c = this.c;
-    const F = FACTIONS[c.faction];
     const C = CAMPAIGNS[c.faction];
     const st = K.storyContract(c);
     const types = [...new Set(c.contracts.map((k) => k.type))];
-    const tabs = [['contracts', 'Contracts'], ['hangar', 'Hangar'], ['market', 'Market'], ['pilots', 'Pilots']];
     const pin = (k) => `<button class="opin tier-${k.tier} t-${k.type} ${this.filter && this.filter !== k.type ? 'dim' : ''} ${this.sel?.id === k.id ? 'sel' : ''}" data-go="pin" data-arg="${k.id}"><span class="oi">${K.OBJ_TYPES[k.type]?.icon || '✖'}</span>${short(k.pay)}</button>`;
     const flag = (m, i) => `<button class="oflag ${i < c.story ? 'done' : i === c.story ? 'next' : 'later'} ${this.sel?.flag === i ? 'sel' : ''}" data-go="flag" data-arg="${i}">${i < c.story ? '✓' : '★'} ${i + 1}</button>`;
     const sheet = this.sheetHTML(c, st);
     this.ui.s.set(`<div class="screen ops">
-      <div class="opstop panel">
-        <div class="row between"><div><div class="label" style="color:${F.colors.css}">${esc(F.short)} · ${esc(K.rankOf(c))}</div><b class="neon">${esc(c.callsign.toUpperCase())}</b></div><div class="row" style="gap:8px"><div style="text-align:right"><b class="neon">${cr(c.credits)}</b><div class="label">${K.ownedCount(c)} mechs · ${c.won}W/${c.lost}L</div></div><button class="btn small" data-go="menu">Menu</button></div></div>
-        <div class="seg tabs">${tabs.map(([k, l]) => `<button class="btn small ${k === 'contracts' ? 'on' : ''}" data-go="tab" data-arg="${k}">${l}</button>`).join('')}</div>
+      <div class="opstop panel cbar">
+        ${this.ui.barHTML(c, 'contracts')}
         <div class="ofilters"><button class="ochip ${!this.filter ? 'on' : ''}" data-go="filter" data-arg="">All</button>${types.map((t) => `<button class="ochip t-${t} ${this.filter === t ? 'on' : ''}" data-go="filter" data-arg="${t}">${K.OBJ_TYPES[t].icon} ${esc(K.OBJ_TYPES[t].label)}</button>`).join('')}<button class="ochip" data-go="list">☰ List</button></div>
       </div>
       <div class="opins">${C.missions.map(flag).join('')}${c.contracts.map(pin).join('')}</div>

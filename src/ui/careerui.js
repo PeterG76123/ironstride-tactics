@@ -18,6 +18,7 @@ import { pilotsHTML, SkillTree } from './pilots.js';
 import { WEAPONS, WEAPON_GROUPS, weaponPrice, ammoPrice } from '../data/weapons.js';
 import { weaponIcon } from './icons.js';
 
+export const CAREER_TABS = [['contracts', 'Contracts'], ['hangar', 'Hangar'], ['market', 'Market'], ['armoury', 'Armoury'], ['pilots', 'Pilots']];
 const cr = (n) => `${Math.round(n).toLocaleString()} cr`;
 const TYPE_LABEL = Object.fromEntries(Object.entries(K.OBJ_TYPES).map(([k, v]) => [k, v.label]));
 const typeIcon = (t) => `<span class="oicon t-${t}">${K.OBJ_TYPES[t]?.icon || '✖'}</span>`;
@@ -94,22 +95,18 @@ export class CareerUI {
     if (tab === 'contracts' && settings.opsView !== 'list') return this.ops.open();
     if (K.ensureLoaner(c)) this.app.hud.banner('LOANER MECH ISSUED', 'pl', 1500);
     playMusic(MUSIC.menu);
-    const F = FACTIONS[c.faction];
     const owned = K.ownedCount(c);
-    const tabs = [['contracts', 'Contracts'], ['hangar', 'Hangar'], ['market', 'Market'], ['pilots', 'Pilots']];
-    const body = { contracts: () => this.contractsHTML(c), hangar: () => this.hangarHTML(c), market: () => this.marketHTML(c), pilots: () => this.pilotsHTML(c) }[tab]();
-    this.s.set(`<div class="screen scroll"><div class="sheet panel">
-      <div class="row between"><div><div class="label" style="color:${F.colors.css}">${esc(F.short)} contractor · ${esc(K.rankOf(c))}</div><h2 class="neon">${esc(c.callsign.toUpperCase())}</h2></div><button class="btn small" data-go="back">Menu</button></div>
-      <div class="cstats"><div><span class="k">Credits</span><b class="neon">${cr(c.credits)}</b></div><div><span class="k">Mechs</span><b>${owned}</b></div><div><span class="k">Pilots</span><b>${c.pilots.length}/${K.MAX_PILOTS}</b></div><div><span class="k">Contracts</span><b>${c.won}W / ${c.lost}L</b></div></div>
+    if (!CAREER_TABS.some(([k]) => k === tab)) tab = this.tab = 'contracts';
+    const body = { contracts: () => this.contractsHTML(c), hangar: () => this.hangarHTML(c), market: () => this.marketHTML(c), armoury: () => this.armouryHTML(c), pilots: () => this.pilotsHTML(c) }[tab]();
+    this.s.set(`<div class="screen cscr ${this.barShown() ? 'noanim' : ''}"><div class="opstop panel cbar">${this.barHTML(c, tab)}</div><div class="cbody"><div class="sheet panel">
       ${K.freeUnlocked() ? '' : `<div class="unlockbar"><span>Free Battle unlocks at ${K.FREE_UNLOCK_MECHS} mechs</span><span class="mini"><i style="width:${Math.min(100, (owned / K.FREE_UNLOCK_MECHS) * 100)}%;background:var(--amber)"></i></span><b>${Math.min(owned, K.FREE_UNLOCK_MECHS)}/${K.FREE_UNLOCK_MECHS}</b></div>`}
-      <div class="seg tabs">${tabs.map(([k, l]) => `<button class="btn small ${tab === k ? 'on' : ''}" data-go="tab" data-arg="${k}">${l}</button>`).join('')}</div>
       ${body}
-    </div></div>`, {
-      back: () => this.s.title(),
+    </div></div></div>`, {
+      menu: () => this.s.title(),
       tab: (t) => this.hub(t),
       contract: (id) => this.contractScreen(id),
-      mtab: (g) => { this.mktTab = g; play('ui'); this.keepScroll(() => this.hub('market')); },
-      buypart: (arg) => { const [kind, id] = arg.split('|'); this.keepScroll(() => this.done(K.buyPart(this.c, kind, id), kind === 'w' ? `${WEAPONS[id].short} to storage` : `+1 t ${WEAPONS[id].short} ammo`)); },
+      mtab: (g) => { this.mktTab = g; play('ui'); this.keepScroll(() => this.hub('armoury')); },
+      buypart: (arg) => { const [kind, id] = arg.split('|'); this.keepScroll(() => this.done(K.buyPart(this.c, kind, id), kind === 'w' ? `${WEAPONS[id].short} to the Armoury` : `+1 t ${WEAPONS[id].short} ammo`)); },
       sellpart: (arg) => { const [kind, id] = arg.split('|'); this.keepScroll(() => this.done(K.sellPart(this.c, kind, id), 'Sold')); },
       buy: (id) => {
         const was = K.freeUnlocked();
@@ -135,7 +132,16 @@ export class CareerUI {
   }
   act(fn, ok) { this.done(fn(), ok); }
   // re-render without jumping back to the top of a long list
-  keepScroll(fn) { const y = this.s.el.querySelector('.screen.scroll')?.scrollTop || 0; fn(); const sc = this.s.el.querySelector('.screen.scroll'); if (sc) { sc.classList.add('noanim'); sc.scrollTop = y; } }
+  keepScroll(fn) { const q = () => this.s.el.querySelector('.cbody, .screen.scroll'); const y = q()?.scrollTop || 0; fn(); const sc = q(); if (sc) { sc.classList.add('noanim'); sc.scrollTop = y; } }
+  // The career menu bar: name, credits, Main Menu and the five sections. Shared with the
+  // contracts map so it stays put while you switch sections.
+  barShown() { return !!this.s.el.querySelector('.cbar'); }
+  barHTML(c, tab) {
+    const F = FACTIONS[c.faction];
+    return `<div class="row between cbtop"><b class="neon cbname">${esc(c.callsign.toUpperCase())}</b><div class="row" style="gap:8px"><b class="neon cbcr">${cr(c.credits)}</b><button class="btn small" data-go="menu">Main Menu</button></div></div>
+      <div class="label cbsub"><span style="color:${F.colors.css}">${esc(F.short)} · ${esc(K.rankOf(c))}</span> · ${K.ownedCount(c)} mechs · ${c.pilots.length}/${K.MAX_PILOTS} pilots · ${c.won}W/${c.lost}L</div>
+      <div class="seg tabs">${CAREER_TABS.map(([k, l]) => `<button class="btn small ${tab === k ? 'on' : ''}" data-go="tab" data-arg="${k}">${l}</button>`).join('')}</div>`;
+  }
   done(err, ok) {
     if (err) { play('error'); this.app.hud.banner(err.toUpperCase(), 'en', 1600); }
     else { play('confirm'); this.app.hud.banner(ok.toUpperCase(), 'pl', 1100); }
@@ -167,28 +173,28 @@ export class CareerUI {
       return this.mechCard(m.chassis, `<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED' : `Condition ${cond}%`}${m.loaner ? ' · LOANER' : ''}</div>
         ${m.design ? '<div class="cl" style="color:var(--amber)">🔧 Custom loadout</div>' : ''}
         <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">${rc ? `<button class="btn small" data-go="repair" data-arg="${m.uid}" ${c.credits >= rc ? '' : 'disabled'}>Repair ${cr(rc)}</button>` : ''}${m.loaner ? '' : `<button class="btn small" data-go="lab" data-arg="${m.uid}">🔧 Lab</button><button class="btn small" data-go="rename" data-arg="${m.uid}">✎</button><button class="btn small" data-go="sell" data-arg="${m.uid}">Sell ${cr(K.sellValue(m))}</button>`}</div>`, false, '', m.uid, m.name ? K.variantName(m) : null);
-    }).join('')}</div>${total ? `<div class="actions"><button class="btn primary" data-go="repairall" ${c.credits >= total ? '' : 'disabled'}>Repair all · ${cr(total)}</button></div>` : '<div class="hint">All mechs fully repaired.</div>'}${this.storageHTML(c)}`;
+    }).join('')}</div>${total ? `<div class="actions"><button class="btn primary" data-go="repairall" ${c.credits >= total ? '' : 'disabled'}>Repair all · ${cr(total)}</button></div>` : '<div class="hint">All mechs fully repaired.</div>'}`;
   }
-  // Parts: buy weapons and ammo into storage, sell what's stored
+  // Armoury: buy weapons and ammo into it, sell what's in it
   partsHTML(c) {
     const won = c.won || 0;
     const tab = WEAPON_GROUPS.some((g) => g.id === this.mktTab) ? this.mktTab : WEAPON_GROUPS[0].id;
     const G = WEAPON_GROUPS.find((g) => g.id === tab);
     const st = K.storageOf(c);
-    return `<h3 style="margin-top:14px">Weapons & ammo</h3>
-      <div class="hint">Parts go into your storage. Fit them to a mech in the Mech Lab (Hangar → 🔧 Lab).</div>
+    return `<h3 style="margin-top:14px">Buy weapons & ammo</h3>
+      <div class="hint">Bought weapons and ammo go into the Armoury. Fit them to a mech in the Mech Lab (Hangar → 🔧 Lab).</div>
       <div class="ptabs">${WEAPON_GROUPS.map((g) => `<button class="ochip ${g.id === tab ? 'on' : ''}" data-go="mtab" data-arg="${g.id}">${esc(g.name)}</button>`).join('')}</div>
       <div class="panel" style="padding:4px 10px">${G.ids.map((id) => {
         const d = WEAPONS[id], lockAt = K.weaponUnlockAt(id), locked = lockAt > won, p = weaponPrice(id);
-        return `<div class="srow mk">${weaponIcon(id, 'wic c-' + d.cls)}<div style="flex:1"><b>${esc(d.name)}</b><div class="k">${d.count ? `${d.dmg}×${d.count}` : d.dmg} dmg · +${d.heat}H · ${d.l} hex · ${d.tons} t · ${d.slots} sl${st.w[id] ? ` · <span class="st">${st.w[id]} stored</span>` : ''}${d.ammo && st.a[id] ? ` · <span class="st">${st.a[id]} t ammo stored</span>` : ''}</div>${locked ? `<div class="k" style="color:var(--amber)">Unlocks at ${K.RANK_AT[lockAt]} rank (${lockAt} wins)</div>` : ''}</div>
+        return `<div class="srow mk">${weaponIcon(id, 'wic c-' + d.cls)}<div style="flex:1"><b>${esc(d.name)}</b><div class="k">${d.count ? `${d.dmg}×${d.count}` : d.dmg} dmg · +${d.heat}H · ${d.l} hex · ${d.tons} t · ${d.slots} sl${st.w[id] ? ` · <span class="st">${st.w[id]} in Armoury</span>` : ''}${d.ammo && st.a[id] ? ` · <span class="st">${st.a[id]} t ammo in Armoury</span>` : ''}</div>${locked ? `<div class="k" style="color:var(--amber)">Unlocks at ${K.RANK_AT[lockAt]} rank (${lockAt} wins)</div>` : ''}</div>
           <div class="mkb"><button class="btn small" data-go="buypart" data-arg="w|${id}" ${locked || c.credits < p ? 'disabled' : ''}>Buy ${cr(p)}</button>${d.ammo ? `<button class="btn small" data-go="buypart" data-arg="a|${id}" ${c.credits < ammoPrice(id) ? 'disabled' : ''}>+1 t ammo ${cr(ammoPrice(id))}</button>` : ''}</div></div>`;
       }).join('')}</div>`;
   }
   storageHTML(c) {
     const st = K.storageOf(c);
     const ws = Object.entries(st.w).filter(([, n]) => n > 0), as = Object.entries(st.a).filter(([, n]) => n > 0);
-    if (!ws.length && !as.length) return '<h3 style="margin-top:14px">Storage</h3><div class="hint">Empty. Weapons you take off a mech in the Mech Lab, and parts you buy in the Market, wait here until you fit them.</div>';
-    return `<h3 style="margin-top:14px">Storage</h3><div class="hint">Unfitted parts. Fit them in the Mech Lab, or sell them for half price.</div>
+    if (!ws.length && !as.length) return '<h3>In the Armoury</h3><div class="hint">Empty. Weapons you take off a mech in the Mech Lab, and weapons and ammo you buy below, wait here until you fit them.</div>';
+    return `<h3>In the Armoury</h3><div class="hint">Weapons and ammo not fitted to a mech. Fit them in the Mech Lab (Hangar → 🔧 Lab), or sell them for half price.</div>
       <div class="panel storebox" style="padding:4px 10px">${ws.map(([id, n]) => `<div class="srow">${weaponIcon(id, 'wic c-' + WEAPONS[id].cls)}<div style="flex:1"><b>${esc(WEAPONS[id].name)}</b> <span class="k">×${n}</span></div><button class="btn small" data-go="sellpart" data-arg="w|${id}">Sell 1 +${cr(weaponPrice(id) / 2)}</button></div>`).join('')}
       ${as.map(([id, n]) => `<div class="srow">${weaponIcon(id, 'wic c-' + WEAPONS[id].cls)}<div style="flex:1"><b>${esc(WEAPONS[id].short)} ammo</b> <span class="k">${n} t · ${WEAPONS[id].ammo} shots/t</span></div><button class="btn small" data-go="sellpart" data-arg="a|${id}">Sell 1 t +${cr(ammoPrice(id) / 2)}</button></div>`).join('')}</div>`;
   }
@@ -197,8 +203,9 @@ export class CareerUI {
       <div class="cards">${MECH_ORDER.map((id) => {
         const p = K.price(id), own = c.mechs.filter((m) => m.chassis === id && !m.loaner).length;
         return this.mechCard(id, `<div class="price">${cr(p)}</div>${own ? `<div class="cl">Owned: ${own}</div>` : ''}<button class="btn small" style="margin-top:6px;width:100%" data-go="buy" data-arg="${id}" ${c.credits >= p ? '' : 'disabled'}>Buy</button>`, false, '', id);
-      }).join('')}</div>${this.partsHTML(c)}`;
+      }).join('')}</div>`;
   }
+  armouryHTML(c) { return `${this.storageHTML(c)}${this.partsHTML(c)}`; }
   pilotsHTML(c) { return pilotsHTML(c); }
 
   // ---------------------------------------------------------------- contract + deploy

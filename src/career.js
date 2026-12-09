@@ -220,7 +220,7 @@ export function refit(c, uid, design, store = null) {
   if (a.errors.length) return a.errors[0];
   const cur = storageOf(c);
   const next = store || cur;
-  if ([...Object.values(next.w), ...Object.values(next.a)].some((n) => n < 0)) return 'Storage would go below zero';
+  if ([...Object.values(next.w), ...Object.values(next.a)].some((n) => n < 0)) return 'Not enough of that in the Armoury';
   const q = refitQuote(m.chassis, designOf(m), design, price(m.chassis), cur, next);
   if (q.total > c.credits) return `Not enough credits (${q.total.toLocaleString()} cr needed)`;
   c.credits -= q.total;
@@ -230,7 +230,7 @@ export function refit(c, uid, design, store = null) {
   saveCareer(c);
   return null;
 }
-// ---------------------------------------------------------------- parts storage
+// ---------------------------------------------------------------- the Armoury (weapons and ammo not fitted to a mech)
 // Weapons (by id, mods included) and ammo (tons, by weapon) that aren't fitted to a mech
 export function storageOf(c) { c.storage = c.storage || { w: {}, a: {} }; c.storage.w = c.storage.w || {}; c.storage.a = c.storage.a || {}; return c.storage; }
 function cleanStore(s) { for (const k of ['w', 'a']) for (const [id, n] of Object.entries(s[k] || {})) if (!n) delete s[k][id]; return s; }

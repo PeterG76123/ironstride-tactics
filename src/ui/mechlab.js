@@ -107,7 +107,7 @@ export class MechLab {
       <h3>Heat sinks, jump jets, ammo</h3>
       ${stepper('Heat sinks', D.sinks, 'sinks', `${Math.min(10, D.sinks)} of 10 built into the engine (stripping one saves ${t(CORE_SINK_TONS)}) · extras ${t(1)} each, ${cr(SINK_PRICE)}${D.upgrades.includes('cryo') ? ' · cryo: 2 heat, 3 slots' : ''}`, !blocked && D.sinks > 0, !blocked)}
       ${stepper('Jump jets', D.jump, 'jets', `${t(MECHS[m.chassis].tons <= 55 ? 0.5 : MECHS[m.chassis].tons <= 85 ? 1 : 2)} each, up to walk speed (${A.walk}) · ${cr(JET_PRICE)}`, !blocked && D.jump > 0, !blocked && D.jump < A.walk)}
-      ${ammoIds.map((id) => stepper(`${esc(WEAPONS[id].short)} ammo`, t(D.ammo[id] || 0), 'ammo|' + id, `${WEAPONS[id].ammo} shots per ton · ${ST.a[id] ? `<span class="st">${ST.a[id]} t in storage</span>` : `${cr(ammoPrice(id))}/t`}`, !blocked && (D.ammo[id] || 0) > 0, !blocked)).join('')}
+      ${ammoIds.map((id) => stepper(`${esc(WEAPONS[id].short)} ammo`, t(D.ammo[id] || 0), 'ammo|' + id, `${WEAPONS[id].ammo} shots per ton · ${ST.a[id] ? `<span class="st">${ST.a[id]} t in Armoury</span>` : `${cr(ammoPrice(id))}/t`}`, !blocked && (D.ammo[id] || 0) > 0, !blocked)).join('')}
       <h3>Upgrades</h3>
       <div class="lups">${Object.entries(UPGRADES).map(([k, U]) => {
         const on = D.upgrades.includes(k);
@@ -153,7 +153,7 @@ export class MechLab {
       b.onclick = (e) => {
         e.stopPropagation();
         const id = b.dataset.go.split('|')[1], d = +b.dataset.arg;
-        // adding ammo uses stored tons first; removing it puts it in storage
+        // adding ammo uses Armoury tons first; removing it puts it in the Armoury
         if (d > 0 && ST.a[id] > 0) ST.a[id]--;
         else if (d < 0 && (D.ammo[id] || 0) > 0) ST.a[id] = (ST.a[id] || 0) + 1;
         D.ammo[id] = Math.max(0, (D.ammo[id] || 0) + d);
@@ -230,20 +230,20 @@ export class MechLab {
     const moves = locs.filter((l) => l !== w[1] && A.free[l] - A.wslots[l] >= d.slots && (M.arms || (l !== 'LA' && l !== 'RA')));
     const mods = Object.entries(WEAPON_MODS).filter(([k]) => modAllowed(b, k));
     return `<div class="lwp">
-      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn small" data-go="winfo" data-arg="${id}">ⓘ Info</button><button class="btn small stbtn" data-go="stow" data-arg="${i}">⬇ To storage</button><button class="btn small danger" data-go="sellw" data-arg="${i}">Sell +${cr(weaponPrice(id) / 2)}</button></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn small" data-go="winfo" data-arg="${id}">ⓘ Info</button><button class="btn small stbtn" data-go="stow" data-arg="${i}">⬇ To Armoury</button><button class="btn small danger" data-go="sellw" data-arg="${i}">Sell +${cr(weaponPrice(id) / 2)}</button></div>
       <div class="label" style="margin-top:6px">Mod (one per weapon)</div>
       <div class="seg grid2"><button class="btn small ${!d.wmod ? 'on' : ''}" data-go="mod" data-arg="${i}|">None</button>${mods.map(([k, Mo]) => `<button class="btn small ${d.wmod === k ? 'on' : ''}" data-go="mod" data-arg="${i}|${k}">${esc(d.cls === 'energy' && Mo.energyLabel ? Mo.energyLabel : Mo.label)}<span class="k"> ${esc(Mo.desc)} · +${t(Mo.tons)} · ${cr(weaponPrice(b + '~' + k) - weaponPrice(b))}</span></button>`).join('')}</div>
       <div class="label" style="margin-top:6px">Move to</div>
       <div class="seg">${moves.map((l) => `<button class="btn small" data-go="move" data-arg="${i}|${l}">${LOC_NAMES[l]}</button>`).join('') || `<span class="k">No other section has ${d.slots} free slot${d.slots > 1 ? 's' : ''}.</span>`}</div></div>`;
   }
-  // a newly fitted weapon gets a ton of ammo: from storage if there is some
+  // a newly fitted weapon gets a ton of ammo: from the Armoury if there is some
   autoAmmo(id) {
     const D = this.draft, ST = this.store, b = baseId(id);
     if (!WEAPONS[b].ammo || D.ammo[b]) return;
     if (ST.a[b] > 0) ST.a[b]--;
     D.ammo[b] = 1;
   }
-  // take a weapon off; its ammo goes to storage once nothing else uses it
+  // take a weapon off; its ammo goes to the Armoury once nothing else uses it
   removeWeapon(i, toStore) {
     const D = this.draft, ST = this.store;
     const id = D.weapons[i][0], b = baseId(id);
@@ -265,14 +265,14 @@ export class MechLab {
       const d = WEAPONS[id], { why, over } = status(id, go === 'pickst');
       return `<div class="lpick ${why ? 'off' : ''} ${go === 'pickst' ? 'stored' : ''}" ${why ? '' : `data-go="${go}" data-arg="${id}"`}>${weaponIcon(id, 'wic c-' + d.cls)}<div style="flex:1"><b>${esc(d.name)}</b>${extra}<div class="k">${d.count ? `${d.dmg}×${d.count}` : d.dmg} dmg · +${d.heat}H · ${d.l} hex · ${t(d.tons)} · ${d.slots} sl</div>${why ? `<div class="k" style="color:var(--amber)">${esc(why)}</div>` : over ? `<div class="k" style="color:var(--amber)">${esc(over)}</div>` : ''}</div><b class="pay">${price}</b></div>`;
     };
-    // tabs: storage (if anything is stored) and only the weapon families with something you can fit
+    // tabs: Armoury (if it holds any weapons) and only the weapon families with something you can fit
     const stored = Object.keys(ST.w).filter((id) => ST.w[id] > 0);
     const groups = WEAPON_GROUPS.filter((g) => g.ids.some((id) => !status(id).why));
-    const tabs = [...(stored.length ? [{ id: 'store', name: `Storage (${stored.reduce((n, id) => n + ST.w[id], 0)})` }] : []), ...groups];
+    const tabs = [...(stored.length ? [{ id: 'store', name: `Armoury (${stored.reduce((n, id) => n + ST.w[id], 0)})` }] : []), ...groups];
     if (!tabs.length) return `<div class="lpicker"><div class="k" style="color:var(--amber)">Nothing fits: ${LOC_NAMES[l]} has ${freeL} free slot${freeL === 1 ? '' : 's'} and no unlocked weapon is that small.</div></div>`;
     const tab = tabs.some((x) => x.id === this.pickTab) ? this.pickTab : (stored.some((id) => !status(id, true).why) ? 'store' : tabs.find((x) => x.id !== 'store')?.id || tabs[0].id);
     const list = tab === 'store'
-      ? stored.map((id) => row(id, 'pickst', 'free', ` <span class="tag sttag">×${ST.w[id]} stored</span>`)).join('')
+      ? stored.map((id) => row(id, 'pickst', 'free', ` <span class="tag sttag">×${ST.w[id]} in Armoury</span>`)).join('')
       : WEAPON_GROUPS.find((g) => g.id === tab).ids.slice().sort((a, b) => (status(a).why ? 1 : 0) - (status(b).why ? 1 : 0)).map((id) => row(id, 'pick', cr(weaponPrice(id)))).join('');
     return `<div class="lpicker"><div class="label">Add to ${LOC_NAMES[l]} · ${freeL} free slot${freeL === 1 ? '' : 's'}</div>
       <div class="ptabs">${tabs.map((x) => `<button class="ochip ${x.id === 'store' ? 'stchip' : ''} ${x.id === tab ? 'on' : ''}" data-go="ptab" data-arg="${x.id}">${esc(x.name)}</button>`).join('')}</div>
