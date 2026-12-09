@@ -2,6 +2,7 @@
 // runs the AI, and plays engine events back as animation + sound.
 import * as THREE from 'three';
 import { createBattle, act, prompt, enemiesOf, PHASES, pullOut, endSim } from './engine/game.js';
+import { playKillCam } from './render/killcam.js';
 import { aiDecide } from './engine/ai.js';
 import { reachable, jumpTargets, pathOf, weaponPreview, physicalOptions, tmmFor, getHex, MODE_MOD, terrainCooling, arcOf, unitAt, blockerAt } from './engine/rules.js';
 import { key, distance, neighbor, dirToward, DIRS, DIR_NAMES, wrapDir } from './engine/hex.js';
@@ -926,8 +927,18 @@ export class Battle {
       this.combatReport(r);
       await wait(650);
     };
-    for (const e of events) {
+    const kcShown = new Set();
+    for (const [ei, e] of events.entries()) {
       if (!this.running) return;
+      // kill cam (Options): replay a part blown off or a mech destroyed, once per mech per batch
+      if (settings.killCam && (e.t === 'locDestroyed' || e.t === 'destroyed') && !kcShown.has(e.unit)) {
+        kcShown.add(e.unit);
+        const u = st.units[e.unit], rest = events.slice(ei).filter((x) => x.unit === e.unit);
+        const locs = rest.filter((x) => x.t === 'locDestroyed').map((x) => x.loc);
+        const gone = Object.keys(u.struct).filter((l) => u.struct[l] <= 0 && !locs.includes(l));
+        try { await playKillCam({ kind: rest.some((x) => x.t === 'destroyed') ? 'kill' : 'limb', chassis: u.chassis, side: u.side, name: u.name, locs, gone }); } catch (err) { console.warn('kill cam failed', err); }
+        if (!this.running) return;
+      }
       if (e.t === 'volley' || e.t === 'phys' || e.t === 'resolveEnd') await flush();
       if (e.t === 'volley') rep = { a: e.unit, t: e.target, kind: 'fire', shots: 0, hits: 0, dmg: 0, crits: [], gone: [], killed: false, boom: false };
       if (e.t === 'phys') rep = { a: e.unit, t: e.target, kind: e.kind, shots: 1, hits: e.hit ? 1 : 0, dmg: 0, crits: [], gone: [], killed: false, boom: false };

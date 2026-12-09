@@ -110,7 +110,7 @@ export const SOUNDS = {
   tick: [S + 'tick_001.ogg'],
 };
 // Radio voice lines (generated with Windows text-to-speech, radio-processed): name -> variant count
-const VOICE_COUNTS = { alpha: 1, damage: 2, defeat: 1, enemydown: 1, fire: 5, heat: 1, hold: 2, holdfire: 2, initlose: 1, initwin: 1, jump: 2, kill: 3, lost: 2, melee: 2, move: 5, run: 2, select: 4, shutdown: 1, stand: 1, training: 1, victory: 1 };
+const VOICE_COUNTS = { kclimb: 5, kckill: 5, alpha: 1, damage: 2, defeat: 1, enemydown: 1, fire: 5, heat: 1, hold: 2, holdfire: 2, initlose: 1, initwin: 1, jump: 2, kill: 3, lost: 2, melee: 2, move: 5, run: 2, select: 4, shutdown: 1, stand: 1, training: 1, victory: 1 };
 export const VOICES = Object.fromEntries(Object.entries(VOICE_COUNTS).map(([k, n]) => ['v_' + k, Array.from({ length: n }, (_, i) => `assets/voice/${k}_${i + 1}.wav`)]));
 // title and menus: Iron Menu; battles pick one of: Iron Clash, Pending Doom (battle version), Hydraulic Hiss, Pending Doom
 export const MUSIC_FILES = { 0: 'assets/music/iron-menu.m4a', 4: 'assets/music/iron-menu.m4a', 1: 'assets/music/iron-clash.m4a', 2: 'assets/music/pending-doom-battle.m4a', 3: 'assets/music/hydraulic-hiss.m4a', 7: 'assets/music/pending-doom.m4a', 5: 'assets/music/victory.ogg' };

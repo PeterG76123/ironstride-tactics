@@ -2,6 +2,7 @@
 const KEY = 'ironstride-tactics-settings';
 const DEFAULTS = {
   master: 0.8, music: 0.6, sfx: 0.85,
+  killCam: false, // replay window for limbs blown off and kills (still being tuned: off by default)
   animSpeed: 1, // 1 normal, 2 fast, 4 very fast
   showDice: true,
   combatReports: false, // per-volley summary cards (kept, off by default)

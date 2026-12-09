@@ -904,3 +904,11 @@ button.chip { cursor: pointer; font: inherit; color: inherit; }
 
 /* Mech Lab: the way out sits alone at the top right */
 .lab .labback { flex: none; align-self: flex-start; line-height: 1.15; padding: 7px 12px; background: linear-gradient(180deg, #343a42, #1b1e23); border: 1px solid var(--amber); color: var(--amber); text-shadow: none; box-shadow: 0 2px 0 #000, inset 0 1px 0 rgba(255, 255, 255, 0.08); }
+
+/* ---- kill cam: a quick replay window over the battle ---- */
+.killcam { position: absolute; z-index: 40; left: 50%; top: calc(64px + var(--safe-t)); width: min(92vw, 440px); transform: translateX(-50%) scale(0.6); opacity: 0; pointer-events: none; transition: transform 0.22s ease-out, opacity 0.22s ease-out; }
+.killcam.in { transform: translateX(-50%) scale(1); opacity: 1; }
+.killcam.out { transform: translateX(-50%) scale(0.85); opacity: 0; transition-duration: 0.26s; }
+.killcam .kc-frame { aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; border: 2px solid #9aa3ad; box-shadow: 0 0 0 2px #23272d, 0 10px 28px rgba(0, 0, 0, 0.7); background: radial-gradient(ellipse at 50% 60%, #3b4048 0%, #15181c 75%); }
+.killcam .kc-frame canvas { width: 100% !important; height: 100% !important; display: block; }
+.killcam .kc-label { margin-top: 6px; text-align: center; font: 700 13px var(--display, sans-serif); letter-spacing: 0.14em; color: #ff8a5c; text-shadow: 0 1px 3px #000; }
