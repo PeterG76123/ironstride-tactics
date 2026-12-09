@@ -210,11 +210,11 @@ export class Screens {
     const retry = !win && !!last && !this.app.battle.net;
     const rows = state.units.map((u) => `<tr><td style="color:${u.side ? 'var(--red)' : 'var(--cyan)'}">${esc(u.name)}</td><td>${esc(u.pilot.name)}</td><td>${u.destroyed ? 'Destroyed' : u.exited ? 'Exited' : Math.round(Object.values(u.struct).reduce((a, b) => a + b, 0) / Object.values(u.structStart).reduce((a, b) => a + b, 0) * 100) + '%'}</td><td>${u.pilot.kills}</td></tr>`).join('');
     this.set(`<div class="screen scroll"><div class="sheet panel">
-      <div class="result-title ${win ? 'win' : 'lose'}">${win ? 'VICTORY' : state.winner === -1 ? 'DRAW' : 'DEFEAT'}</div>
+      <div class="result-title ${win ? 'win' : 'lose'}">${state.meta?.mode === 'sim' ? (win ? 'SIMULATION WON' : state.winner === -1 ? 'SIMULATION ENDED' : 'SIMULATION LOST') : win ? 'VICTORY' : state.winner === -1 ? 'DRAW' : 'DEFEAT'}</div>
       <div class="hint">${esc(state.overReason)} · ${state.turn} rounds</div>
       ${notes.length ? `<div class="panel" style="padding:10px">${notes.map((n) => `<div class="brief" style="font-size:14px">▸ ${esc(n)}</div>`).join('')}</div>` : ''}
       <table class="stats"><tr><th>Mech</th><th>Pilot</th><th>Status</th><th>Kills</th></tr>${rows}</table>
-      <div class="actions"><button class="btn" data-go="menu">Main Menu</button>${retry ? `<button class="btn" data-go="next">Continue ▸</button><button class="btn primary" data-go="retry">↻ Retry mission</button>` : '<button class="btn primary" data-go="next">Continue ▸</button>'}</div>
+      <div class="actions"><button class="btn" data-go="menu">Main Menu</button>${retry ? `<button class="btn" data-go="next">Continue ▸</button><button class="btn primary" data-go="retry">↻ ${state.meta?.mode === 'sim' ? 'Run again' : 'Retry mission'}</button>` : '<button class="btn primary" data-go="next">Continue ▸</button>'}</div>
     </div></div>`, { menu: () => this.title(), next, retry: () => { play('ui'); this.app.startBattle(structuredClone(last.cfg), last.onEnd); } });
   }
 
@@ -228,6 +228,7 @@ export class Screens {
       <button class="btn" data-go="help">How to Play</button>
       <button class="btn" data-go="auto">Auto-play this unit</button>
       ${this.app.battle.state?.objective?.secured && this.app.battle.state.phase !== 'over' ? '<button class="btn primary" data-go="pullout">Pull out: contract won</button>' : ''}
+      ${this.app.battle.state?.objective?.type === 'sim' && this.app.battle.state.phase !== 'over' ? '<button class="btn primary" data-go="endsim">◈ End simulation</button>' : ''}
       <button class="btn danger" data-go="quit">Quit to Menu</button>
       <div class="hint">Battles are saved automatically. Continue from the title screen.</div>
       <div class="hint ver">${VERSION_TEXT}</div>
@@ -237,6 +238,7 @@ export class Screens {
       help: () => this.help(() => this.clear()),
       auto: () => { this.clear(); this.app.battle.autoAct(); },
       pullout: () => { this.clear(); this.app.battle.pullOutNow(); },
+      endsim: () => { this.clear(); this.app.battle.endSimNow(); },
       quit: () => { this.app.battle.save(); if (this.app.battle.net) this.app.mp.leave(); this.title(); },
     });
   }

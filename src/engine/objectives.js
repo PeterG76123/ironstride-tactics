@@ -9,6 +9,7 @@ import { makeRng } from './rng.js';
 
 export const OBJ_TYPES = {
   destroy: { label: 'Destroy all', icon: '✖', blurb: 'Destroy every hostile mech.' },
+  sim: { label: 'Simulator', icon: '◈', blurb: 'A practice run: nothing you do here costs anything. End it from the ☰ menu.' },
   survive: { label: 'Hold out', icon: '⛨', blurb: 'Survive until the timer runs out.' },
   breakthrough: { label: 'Breakthrough', icon: '⇡', blurb: 'Get mechs off the NORTH edge.' },
   rescue: { label: 'Rescue', icon: '✚', blurb: 'Reach your stranded mech, restart it and get it off the SOUTH edge.' },
@@ -219,6 +220,7 @@ export function objectiveStatus(state, side = 0) {
   const foe = 1 - side;
   switch (o.type) {
     case 'destroy': short = `${T.icon} Destroy ${state.units.filter((u) => u.side === foe && canAct(u)).length} left`; break;
+    case 'sim': { const n = state.units.filter((u) => u.side === foe && canAct(u)).length; short = `${T.icon} Simulator${state.units.some((u) => u.side === foe) ? ` · ${n} ${o.dummies ? 'target' : 'hostile'}${n === 1 ? '' : 's'} left` : ' · free practice'}`; break; }
     case 'survive': short = `${T.icon} Hold out${turns}`; break;
     case 'breakthrough': short = `${T.icon} Exit north ${state.sides[0].exited}/${o.needed}`; lines.push(`Move ${o.needed} mech${o.needed > 1 ? 's' : ''} onto the top (north) row to leave the map.`); break;
     case 'rescue': {

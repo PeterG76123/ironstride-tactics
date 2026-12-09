@@ -1,7 +1,7 @@
 // Battle controller: owns the game state, routes taps/buttons into engine actions,
 // runs the AI, and plays engine events back as animation + sound.
 import * as THREE from 'three';
-import { createBattle, act, prompt, enemiesOf, PHASES, pullOut } from './engine/game.js';
+import { createBattle, act, prompt, enemiesOf, PHASES, pullOut, endSim } from './engine/game.js';
 import { aiDecide } from './engine/ai.js';
 import { reachable, jumpTargets, pathOf, weaponPreview, physicalOptions, tmmFor, getHex, MODE_MOD, terrainCooling, arcOf, unitAt, blockerAt } from './engine/rules.js';
 import { key, distance, neighbor, dirToward, DIRS, DIR_NAMES, wrapDir } from './engine/hex.js';
@@ -156,7 +156,7 @@ export class Battle {
   save() {
     if (!this.state || !this.running) return;
     if (this.net) { if (this.state.phase !== 'over') { this.state.netSeq = this.netSeq; saveMp(this.state); } return; }
-    if (this.state.meta?.lesson) return; // lessons restart from the academy, never "Continue battle"
+    if (this.state.meta?.lesson || this.state.meta?.mode === 'sim') return; // lessons and simulator runs are never "Continue battle"
     if (this.state.phase === 'over') { localStorage.removeItem(SAVE_KEY); return; }
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.state)); } catch { /* quota */ }
   }
@@ -351,6 +351,14 @@ export class Battle {
       });
       this.app.screens.addGrips?.(this.app.screens.el);
     });
+  }
+  async endSimNow() {
+    const ev = endSim(this.state);
+    if (!ev.length) return;
+    this.setUI(null);
+    this.app.hud.hideBottom();
+    if (!this.playing) { await this.playEvents(ev); this.next(); }
+    else this.pendingOut = ev;
   }
   async pullOutNow() {
     const ev = pullOut(this.state);

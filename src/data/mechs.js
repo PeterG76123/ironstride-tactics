@@ -27,6 +27,12 @@ export const MECHS = {
     weapons: [['MLAS', 'LA'], ['MLAS', 'RA'], ['MLAS', 'CT'], ['HRKT', 'LT'], ['HRKT', 'RT']], ammo: { HRKT: 1 },
     model: { legs: 'bird', torso: 'wedge', armL: 'pod', armR: 'pod', shoulders: 'none', head: 'front', bulk: 0.9 },
   },
+  glint: {
+    name: 'Glint', code: 'GLT-35', tons: 35, walk: 6, jump: 4, sinks: 10, arms: true,
+    role: 'Striker', desc: 'A quick, canopied striker. Twin-barrel lasers on long gun-arms, a rocket cell in each side of the chest, and jets to hop over trouble.',
+    weapons: [['MLAS', 'LA'], ['MLAS', 'RA'], ['RKT4', 'LT'], ['RKT4', 'RT']], ammo: { RKT4: 1 },
+    model: { legs: 'human', torso: 'wedge', armL: 'gun', armR: 'gun', shoulders: 'none', head: 'flush', bulk: 0.9 },
+  },
   halberd: {
     name: 'Halberd', code: 'HLB-4K', tons: 45, walk: 5, jump: 4, sinks: 11, arms: true,
     role: 'Line Breaker', desc: 'A jump-capable line breaker. The large laser reaches out; the rockets finish the job.',
@@ -82,5 +88,5 @@ export const MECHS = {
     model: { legs: 'human', torso: 'box', armL: 'hand', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.45 },
   },
 };
-export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'vesper', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'juggernaut'];
+export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'vesper', 'glint', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'juggernaut'];
 export function weightClass(tons) { return tons < 40 ? 'LIGHT' : tons < 60 ? 'MEDIUM' : tons < 80 ? 'HEAVY' : 'ASSAULT'; }

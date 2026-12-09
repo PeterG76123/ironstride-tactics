@@ -12,6 +12,7 @@ import { weaponIcon, icon, iconSVG, CLASS_COLOR } from './icons.js';
 import { play } from '../audio.js';
 import { esc } from './hud.js';
 import * as K from '../career.js';
+import { openSimulator } from './simulator.js';
 
 const cr = (n) => `${Math.round(n).toLocaleString()} cr`;
 const t = (n) => `${Math.round(n * 2) / 2} t`;
@@ -63,7 +64,7 @@ export class MechLab {
     const stepper = (label, val, go, sub = '', minus = true, plus = true) => `<div class="lstep"><div><b>${label}</b>${sub ? `<div class="k">${sub}</div>` : ''}</div><div class="row" style="gap:6px"><button class="btn small" data-go="${go}" data-arg="-1" ${minus ? '' : 'disabled'}>−</button><b class="lnum">${val}</b><button class="btn small" data-go="${go}" data-arg="1" ${plus ? '' : 'disabled'}>+</button></div></div>`;
     const ammoIds = [...new Set(D.weapons.map(([id]) => baseId(id)).filter((id) => WEAPONS[id].ammo))];
     this.s.set(`<div class="screen scroll ${this.fresh ? '' : 'noanim'}"><div class="sheet panel lab">
-      <div class="row between"><div><div class="label">MECH LAB · ${esc(M.code)} · ${weightClass(M.tons)} ${M.tons}t</div><h2 class="neon">${esc(M.name.toUpperCase())}</h2>${m.name ? `<div class="k" style="color:var(--cyan)">Variant: ${esc(K.variantName(m))}</div>` : ''}</div><div class="row" style="gap:6px"><button class="btn small" data-go="rename">✎ Variant</button><button class="btn small" data-go="back">Back</button></div></div>
+      <div class="row between"><div><div class="label">MECH LAB · ${esc(M.code)} · ${weightClass(M.tons)} ${M.tons}t</div><h2 class="neon">${esc(M.name.toUpperCase())}</h2>${m.name ? `<div class="k" style="color:var(--cyan)">Variant: ${esc(K.variantName(m))}</div>` : ''}</div><div class="row" style="gap:6px"><button class="btn small" data-go="sim">🎯 Simulator</button><button class="btn small" data-go="rename">✎ Variant</button><button class="btn small" data-go="back">Back</button></div></div>
       ${blocked ? `<div class="climit big" style="color:var(--red);border-color:rgba(255,59,92,.5)">${esc(blocked)}</div>` : ''}
       <div class="lbar"><div class="row between"><span class="label">Weight</span><b class="${A.used > A.max ? 'bad' : ''}">${t(A.used)} / ${A.max} t${A.spare > 0.01 ? ` <span class="k">(${t(A.spare)} free)</span>` : ''}</b></div><div class="mini big"><i style="width:${pct}%;background:${A.used > A.max ? 'var(--red)' : 'var(--cyan)'}"></i></div>
         <div class="row between" style="margin-top:4px"><span class="label">Free slots</span><b class="${A.flexNeed > A.flexFree ? 'bad' : ''}">${A.flexNeed} / ${A.flexFree}</b></div></div>
@@ -123,6 +124,15 @@ export class MechLab {
     </div></div>`, {
       back: () => this.back(),
       rename: () => this.renameDialog(m),
+      sim: () => {
+        if (A.errors[0]) { play('error'); this.app.hud.banner(`FIX THE BUILD FIRST: ${A.errors[0]}`.toUpperCase().slice(0, 60), 'en', 2400); return; }
+        const p = this.c.pilots[0];
+        openSimulator(this.app, {
+          chassis: m.chassis, design: JSON.parse(JSON.stringify(D)), name: m.name ? K.variantName(m) : undefined,
+          pilot: p && { name: p.name, gunnery: p.gunnery, piloting: p.piloting, skills: [...(p.skills || [])] },
+          back: () => { this.app.showBackdrop(true); this.render(false); },
+        });
+      },
       selw: (i) => { i = +i; this.sel = this.sel === i ? null : i; this.picker = null; play('ui'); this.render(); },
       loc: (l) => { if (this.loc !== l) { this.loc = l; this.sel = null; this.picker = null; } play('ui'); this.render(); },
       add: (l) => { this.picker = this.picker === l ? null : l; this.sel = null; play('ui'); this.render(); },

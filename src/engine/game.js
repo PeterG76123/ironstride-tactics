@@ -765,6 +765,17 @@ function checkVictory(state, ev, endOfTurn = false) {
     log(state, ev, 'All beacons scanned: the contract is won.', 'good');
     return false;
   }
+  // simulator: no time limit and nothing to win; it ends when one side is gone, or when the player ends it
+  if (obj.type === 'sim') {
+    const foes = state.units.some((u) => u.side === 1);
+    if (alive[0] === 0) { winner = 1; reason = 'Your mech was destroyed in the simulation'; }
+    else if (foes && alive[1] === 0) { winner = 0; reason = obj.dummies ? 'Every target destroyed' : 'Every hostile destroyed'; }
+    else return false;
+    state.phase = 'over'; state.winner = winner; state.overReason = reason;
+    ev.push({ t: 'gameOver', winner, reason });
+    log(state, ev, `SIMULATION OVER: ${reason}.`, 'sys');
+    return true;
+  }
   const res = objectiveResult(state, alive, endOfTurn);
   if (res) { winner = res.winner; reason = res.reason; }
   else if (obj.type === 'breakthrough' && state.sides[0].exited >= obj.needed) { winner = 0; reason = 'Breakthrough achieved'; }
@@ -788,6 +799,18 @@ function checkVictory(state, ev, endOfTurn = false) {
   ev.push({ t: 'gameOver', winner, reason });
   log(state, ev, `BATTLE OVER: ${reason}.`, 'sys');
   return true;
+}
+
+// The player stops a simulator run.
+export function endSim(state) {
+  const ev = [];
+  if (state.phase === 'over' || state.objective.type !== 'sim') return ev;
+  state.phase = 'over';
+  state.winner = -1;
+  state.overReason = 'Simulation ended';
+  ev.push({ t: 'gameOver', winner: -1, reason: state.overReason });
+  log(state, ev, 'SIMULATION ENDED.', 'sys');
+  return ev;
 }
 
 // The player ends a battle they have already won (recon after every beacon is scanned).

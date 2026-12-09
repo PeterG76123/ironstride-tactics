@@ -6,7 +6,8 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { buildBounder } from './bounder.js';
 import { buildArbiter } from './arbiter.js';
 import { buildDrifter } from './drifter.js';
-const BUILT = { bounder: buildBounder, arbiter: buildArbiter, drifter: buildDrifter };
+import { buildGlint } from './glint.js';
+const BUILT = { bounder: buildBounder, arbiter: buildArbiter, drifter: buildDrifter, glint: buildGlint };
 
 export const assets = { models: {}, anims: {}, textures: {}, loaded: false };
 const BASE = import.meta.env.BASE_URL + 'assets/';
