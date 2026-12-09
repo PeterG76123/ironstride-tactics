@@ -73,10 +73,13 @@ function loadModel(id) {
   const mixer = idle ? new THREE.AnimationMixer(model) : null;
   if (mixer) { mixer.clipAction(idle).play(); mixer.update(0.5); }
   const pivot = new THREE.Group(); pivot.add(model);
+  // skinned models: pose the bones before measuring, or the box comes out in raw file units
+  pivot.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(model, true);
   const size = box.getSize(new THREE.Vector3());
   // feet on the deck, centred over it
   model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+  pivot.updateMatrixWorld(true);
   return { pivot, model, mixer, size, centre: new THREE.Vector3(0, size.y * 0.5, 0) };
 }
 
