@@ -104,6 +104,10 @@ const unlock = async () => {
     return [k, Array.isArray(spec) ? urls : { ...spec, urls }];
   })));
 };
+// The title song starts on the intro straight away where autoplay is allowed (the Android app);
+// in a browser it starts with the first tap.
+setMusicFiles(Object.fromEntries(Object.entries(MUSIC_FILES).map(([k, v]) => [k, BASE + v])));
+playMusic(MUSIC.title);
 window.addEventListener('pointerdown', unlock, { capture: true });
 window.addEventListener('keydown', unlock, { capture: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) app.battle.save(); suspendAudio(document.hidden); });

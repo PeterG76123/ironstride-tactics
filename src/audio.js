@@ -432,8 +432,8 @@ export function playMusic(idx) {
   seq = st;
 }
 function playFileMusic(idx) {
-  if (seq && seq.idx === idx) return;
-  if (fileEl && seq?.file && fileEl.dataset.src === FILE_MUSIC[idx]) { seq.idx = idx; return; }
+  // same file (title and menus share one song): keep it going, and start it if autoplay blocked it earlier
+  if (fileEl && seq?.file && fileEl.dataset.src === FILE_MUSIC[idx]) { seq.idx = idx; if (fileEl.paused && !document.hidden) fileEl.play().catch(() => {}); return; }
   stopMusic();
   fileEl = new Audio(FILE_MUSIC[idx]);
   fileEl.dataset.src = FILE_MUSIC[idx];
