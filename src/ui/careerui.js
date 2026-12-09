@@ -260,6 +260,9 @@ export class CareerUI {
     const why = !picked.length ? 'Pick at least one mech.' : limitErr || (k.type === 'rescue' && picked.length < 2 ? 'A rescue needs at least 2 mechs: one starts stranded, the others go and get it.' : null);
     const T = K.OBJ_TYPES[k.type] || K.OBJ_TYPES.destroy;
     const overCap = (m) => k.limit?.maxTons && MECHS[m.chassis].tons > k.limit.maxTons;
+    // repairs can be done right here (e.g. before retrying a lost mission)
+    const fixable = c.mechs.filter((m) => !m.loaner && K.repairCost(m) > 0);
+    const fixTotal = fixable.reduce((t, m) => t + K.repairCost(m), 0), fixCount = fixable.length;
     this.s.set(`<div class="screen scroll"><div class="sheet panel">
       <div class="row between"><div><div class="label">${esc(k.employer)} · ${k.kind === 'story' ? (k.replay ? 'STORY REPLAY' : 'STORY CONTRACT') : esc(({ easy: 'Easy', normal: 'Standard', hard: 'Hard' })[k.tier])}</div><h2 class="neon">${esc(k.title)}</h2><div class="label">${esc(BIOMES[k.biome].name)}</div></div><button class="btn small" data-go="back">Back</button></div>
       ${k.kind === 'story' ? '' : `<div class="objhead">${typeIcon(k.type)}<div><b>${esc(T.label.toUpperCase())}</b><div class="k">${esc(T.blurb)}</div></div></div>`}
@@ -274,10 +277,11 @@ export class CareerUI {
       ${k.limit ? `<div class="climit big">⚖ ${esc(K.limitText(k.limit))}${k.limit.tons ? ` · you have ${myTons}t picked` : ''}</div>` : ''}
       <div class="row between"><h3>Deploy (${picked.length}/${maxDeploy} · ${myTons} tons)</h3></div>
       <div class="hint">${k.type === 'duel' ? 'A duel is one mech against one: pick the mech and the pilot.' : `Each mech needs a pilot. You have <b>${c.pilots.length} pilot${c.pilots.length > 1 ? 's' : ''}</b>, so you can deploy up to <b>${maxDeploy} mech${maxDeploy > 1 ? 's' : ''}</b>.${maxDeploy < 4 ? ` Hire more in the Pilots tab (from ${cr(cheapHire)}).` : ''}`}</div>
+      ${fixTotal ? `<div class="fixbar panel"><div><b>${fixCount} mech${fixCount > 1 ? 's' : ''} need${fixCount > 1 ? '' : 's'} repairs</b><div class="k">You have ${cr(c.credits)}</div></div><button class="btn small primary" data-go="fixall" ${c.credits >= fixTotal ? '' : 'disabled'}>Repair all · ${cr(fixTotal)}</button></div>` : ''}
       <div class="cards">${c.mechs.map((m) => {
-        const on = picked.includes(m.uid), cond = Math.round(K.conditionFrac(m) * 100);
+        const on = picked.includes(m.uid), cond = Math.round(K.conditionFrac(m) * 100), rc = K.repairCost(m);
         const note = m.wrecked ? '' : overCap(m) ? `<div class="cl" style="color:var(--red)">Too heavy for this job (${k.limit.maxTons}t max)</div>` : !on && picked.length >= maxDeploy ? '<div class="cl" style="color:var(--cyan)">Tap to swap in</div>' : '';
-        return this.mechCard(m.chassis, `${on ? `<span class="badge">${k.type === 'rescue' && m.uid === strand ? 'SOS' : 'GO'}</span>` : ''}<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED: repair first' : `Condition ${cond}%`}</div>${note}`, on, m.wrecked ? '' : 'pick', m.uid, m.name ? K.variantName(m) : null);
+        return this.mechCard(m.chassis, `${on ? `<span class="badge">${k.type === 'rescue' && m.uid === strand ? 'SOS' : 'GO'}</span>` : ''}<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED: repair first' : `Condition ${cond}%`}</div>${note}${rc && !m.loaner ? `<button class="btn small" style="margin-top:6px;width:100%" data-go="fix" data-arg="${m.uid}" ${c.credits >= rc ? '' : 'disabled'}>🔧 Repair ${cr(rc)}</button>` : ''}`, on, m.wrecked ? '' : 'pick', m.uid, m.name ? K.variantName(m) : null);
       }).join('')}</div>
       ${k.type === 'rescue' && picked.length >= 2 ? `<h3>Stranded mech</h3><div class="hint">This one starts powered down mid-map with a damaged leg. The rest of the lance has to reach it.</div><div class="seg">${picked.map((u) => `<button class="btn small ${u === strand ? 'on' : ''}" data-go="strand" data-arg="${u}">${esc(K.mechName(mech(u)))}</button>`).join('')}</div>` : ''}
       ${picked.length && c.pilots.length > 1 ? `<h3>Crew</h3><div class="hint">${c.pilots.length > picked.length ? `Tap a pilot to swap them in for the last one picked.` : 'Every pilot is going.'} Pilots fly the mechs in the order shown.</div>
@@ -287,6 +291,20 @@ export class CareerUI {
       <div class="actions">${why ? `<span class="why">${esc(why)}</span>` : ''}<button class="btn primary" data-go="launch" ${why ? 'disabled' : ''}>Accept & deploy ▸</button></div>
     </div></div>`, {
       back: () => this.hub('contracts'),
+      fix: (uid) => {
+        const err = K.repair(this.c, +uid);
+        if (err) { play('error'); this.app.hud.banner(err.toUpperCase(), 'en', 1400); return; }
+        play('confirm');
+        const m = mech(+uid); // a mech that was wrecked can go now: add it if there's room
+        if (!picked.includes(m.uid) && picked.length < maxDeploy && !overCap(m)) picked.push(m.uid);
+        this.keepScroll(() => this.contractScreen(id, picked, { strand, crew }));
+      },
+      fixall: () => {
+        let err = null;
+        for (const m of fixable) err = K.repair(this.c, m.uid) || err;
+        if (err) { play('error'); this.app.hud.banner(err.toUpperCase(), 'en', 1400); } else play('confirm');
+        this.keepScroll(() => this.contractScreen(id, picked, { strand, crew }));
+      },
       strand: (u) => { play('select'); this.contractScreen(id, picked, { strand: +u, crew }); },
       crewin: (pid) => { play('select'); const next = crew.slice(0, -1).concat(+pid); this.contractScreen(id, picked, { strand, crew: next }); },
       pick: (uid) => {

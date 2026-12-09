@@ -274,11 +274,12 @@ export class Hud {
         this.tags.appendChild(el);
         this.tagEls.set(u.id, el);
       }
+      const hvw = this.healthView(u), hp = hvw.hp, dead = hvw.dead;
+      if (dead) { el.style.display = 'none'; continue; } // wrecks lose their name tag: the kill banner already said it
       const p = view.toScreen(v.worldPoint(1.12));
       if (!p) { el.style.display = 'none'; continue; }
       el.style.display = '';
       el.style.left = p.x + 'px'; el.style.top = p.y + 'px';
-      const hvw = this.healthView(u), hp = hvw.hp, dead = hvw.dead;
       const heatBar = el.querySelector('.bar.heat');
       if (heatBar) this.paintHeat(heatBar, u);
       const hv = this.heatView(u);
