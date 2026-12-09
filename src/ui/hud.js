@@ -35,7 +35,10 @@ export class Hud {
     this.floaters = h('<div id="floaters"></div>'); app.appendChild(this.floaters);
     this.dice = h('<div id="dice"></div>'); app.appendChild(this.dice);
     this.bannerEl = h('<div class="banner hidden"><span></span></div>'); app.appendChild(this.bannerEl);
-    this.handlers = {};
+    // tap a mech: a small card above it with its name and condition (closes itself)
+    this.pop = h('<div class="mpop panel hidden"></div>'); this.el.appendChild(this.pop);
+    this.popId = null;
+    this.handlers = { popclose: () => this.popUnit(null) };
     this.el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]');
       if (!b || b.disabled) return;
@@ -53,6 +56,22 @@ export class Hud {
     this.logOpen = false;
   }
   on(act, fn) { this.handlers[act] = fn; }
+  popUnit(id) {
+    this.popId = id ?? null; this.popAt = performance.now(); this.pop.dataset.k = '';
+    if (this.popId == null) this.pop.classList.add('hidden');
+  }
+  popHTML(u, playerSide) {
+    const hv = this.healthView(u), hp = Math.round(hv.hp * 100), mine = u.side === playerSide;
+    const cls = u.tons < 40 ? 'Light' : u.tons < 60 ? 'Medium' : u.tons < 80 ? 'Heavy' : 'Assault';
+    const flags = [u.prone ? 'PRONE' : '', u.stranded ? 'STRANDED' : u.shutdown ? 'SHUT DOWN' : '', !u.pilot.conscious ? 'PILOT OUT' : '', u.gyroHits >= 2 ? 'NO GYRO' : ''].filter(Boolean);
+    return `<div class="row between"><b class="${mine ? 'neon' : 'neon-m'}">${esc(u.name.toUpperCase())}</b><button class="mpx" data-act="popclose" aria-label="Close">✕</button></div>
+      <div class="k">${esc(u.code)} · ${cls} ${u.tons}t · ${mine ? 'Your lance' : 'Hostile'}</div>
+      <div class="k">Pilot ${esc(u.pilot.name)} · G${u.pilot.gunnery}/P${u.pilot.piloting}${u.pilot.hits ? ` · wounds ${u.pilot.hits}/6` : ''}</div>
+      <div class="mpbar"><i style="width:${hp}%;background:${hpColor(hv.hp)}"></i></div>
+      <div class="row between k"><span>Condition ${hp}%</span><span>Heat ${u.heat}</span><span>MP ${walkMP(u)}/${runMP(u)}${jumpMP(u) ? '/' + jumpMP(u) : ''}</span></div>
+      ${flags.length ? `<div class="mpflags">${flags.join(' · ')}</div>` : ''}
+      <button class="btn small" data-act="details" data-arg="${u.id}">ⓘ Details</button>`;
+  }
   show(v) {
     this.el.classList.toggle('hidden', !v);
     this.tags.classList.toggle('hidden', !v);
@@ -270,7 +289,7 @@ export class Hud {
       const v = units.get(u.id);
       if (!v || u.exited || !v.root.visible) { if (el) el.style.display = 'none'; continue; }
       if (!el) {
-        el = h(`<div class="utag ${u.side === playerSide ? 'pl' : 'en'}"><div class="nm"></div><div class="bar"><i></i></div>${u.side === playerSide ? `<div class="bar heat">${this.heatBarHTML()}</div>` : ''}<div class="st"></div></div>`);
+        el = h(`<div class="utag ${u.side === playerSide ? 'pl' : 'en'}"><div class="bar"><i></i></div>${u.side === playerSide ? `<div class="bar heat">${this.heatBarHTML()}</div>` : ''}</div>`);
         this.tags.appendChild(el);
         this.tagEls.set(u.id, el);
       }
@@ -286,12 +305,30 @@ export class Hud {
       const key = `${u.name}|${hp.toFixed(2)}|${hv.total}|${!!hv.cooling}|${u.prone}|${u.shutdown}|${u.stranded}|${dead}|${u.pilot.conscious}`;
       if (el.dataset.k !== key) {
         el.dataset.k = key;
-        el.querySelector('.nm').textContent = u.name.toUpperCase();
         const hb = el.querySelector('.bar:not(.heat) > i');
         hb.style.width = hp * 100 + '%';
         hb.style.background = hpColor(hp);
-        el.querySelector('.st').textContent = dead ? '✖ DESTROYED' : [u.side === playerSide && hv.cooling ? `❄ ${hv.total}` : u.side === playerSide && hv.total >= 5 ? `🔥${hv.total}` : '', u.prone ? 'PRONE' : '', u.stranded ? 'STRANDED' : u.shutdown ? 'SHUTDOWN' : '', !u.pilot.conscious ? 'KO' : ''].filter(Boolean).join(' ');
         el.classList.toggle('dead', dead);
+      }
+    }
+    // the tap card follows its mech, refreshes as things change, and closes after a few seconds
+    if (this.popId != null) {
+      const u = state.units[this.popId], v = u && units.get(u.id);
+      const gone = !u || u.exited || this.healthView(u).dead || !v || performance.now() - this.popAt > 6000;
+      const p = !gone && view.toScreen(v.worldPoint(1.12));
+      if (gone || !p) { if (gone) this.popId = null; this.pop.classList.add('hidden'); }
+      else {
+        const k = `${u.id}|${u.heat}|${u.prone}|${u.shutdown}|${u.pilot.conscious}|${u.pilot.hits}|${this.healthView(u).hp.toFixed(2)}`;
+        if (this.pop.dataset.k !== k) { this.pop.dataset.k = k; this.pop.innerHTML = this.popHTML(u, playerSide); }
+        this.pop.classList.remove('hidden');
+        const w = this.pop.offsetWidth, hgt = this.pop.offsetHeight, W = window.innerWidth;
+        this.pop.style.left = Math.max(6, Math.min(W - w - 6, p.x - w / 2)) + 'px';
+        // above the mech if it fits, otherwise just below its feet
+        const above = p.y - hgt - 26, feet = view.toScreen(v.worldPoint(0)), H = window.innerHeight;
+        const off = (feet ? feet.y : p.y) < 40 || p.y > H; // its mech is off screen (camera still panning): wait
+        this.pop.style.visibility = off ? 'hidden' : '';
+        const top = above >= 96 || !feet ? above : feet.y + 10;
+        this.pop.style.top = Math.max(50, Math.min(H - hgt - 6, top)) + 'px';
       }
     }
   }

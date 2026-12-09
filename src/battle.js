@@ -402,6 +402,7 @@ export class Battle {
   }
   tapUnit(id) {
     if (this.playing) return;
+    this.app.hud.popUnit(id); // name and condition card above the mech
     const p = prompt(this.state);
     const u = this.state.units[id];
     if (this.ui && p && this.ui.phase === 'weapons' && u.side !== this.playerSide && !u.destroyed) return this.setTarget(id);
@@ -866,6 +867,7 @@ export class Battle {
       }
     }
     if (occupant) { this.tapUnit(occupant.id); return; }
+    this.app.hud.popUnit(null);
     if (myTurn && this.ui.phase === 'movement' && this.ui.mode) { this.explain("Can't move there", [this.unreachableReason(hx)]); return; }
     this.app.hud.floater(this.app.view, hexWorld(st.map, hx.q, hx.r), terrainLabel(st, hx), 'miss');
   }
