@@ -45,8 +45,12 @@ export class ObjMarks {
     }
   }
   add(o, at, y = 0.05) { o.position.copy(at).y += y; this.group.add(o); return o; }
-  // rebuild only when something visible changed
+  // rebuild only when something visible changed. Markers are decoration: a problem drawing
+  // one must never stop the battle, so failures are logged and skipped.
   update(state, side = 0) {
+    try { this.rebuild(state, side); } catch (e) { console.warn('objective markers failed', e); }
+  }
+  rebuild(state, side = 0) {
     const o = state?.objective;
     if (!o || !state.map) return this.clear();
     const sig = JSON.stringify([o, o.type === 'rescue' || o.type === 'headhunter' ? state.units.map((u) => [u.q, u.r, u.destroyed, u.exited]) : 0]);
@@ -96,7 +100,7 @@ export class ObjMarks {
           if (!d.blown) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 0.52), basic(C.orange, { opacity: 1 })); st.position.set(0, 0.3, 0); g.add(st); }
           g.scale.setScalar(1.45);
           this.add(g, W(d), 0);
-          if (d.planter !== null && !d.blown) { const r = this.add(ring(0.75, 0.95, C.red)); r.position.copy(W(d)).y += 0.06; r.userData.pulse = 8; }
+          if (d.planter != null && !d.blown) { const r = this.add(ring(0.75, 0.95, C.red), W(d), 0.06); r.userData.pulse = 8; } // charges being planted
           this.add(label(d.blown ? '✓' : d.id, d.blown ? C.green : C.orange), W(d), 1.3);
         }
         break;
