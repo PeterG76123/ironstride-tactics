@@ -311,6 +311,8 @@ export class Hud {
         el.classList.toggle('dead', dead);
       }
     }
+    // dice stay clear of the shooter and target while the camera settles
+    if (this.diceAvoid && this.dice.firstChild && performance.now() - (this._dpAt || 0) > 120) { this._dpAt = performance.now(); this.placeDice(); }
     // the tap card follows its mech, refreshes as things change, and closes after a few seconds
     if (this.popId != null) {
       const u = state.units[this.popId], v = u && units.get(u.id);
@@ -352,6 +354,7 @@ export class Hud {
     const box = h(`<div class="dicebox panel"><span class="label">${esc(label)}</span><span class="die">?</span><span class="die">?</span><span class="res">need ${need}+</span></div>`);
     this.dice.innerHTML = '';
     this.dice.appendChild(box);
+    this.placeDice();
     clearTimeout(this._dt);
     const dice = box.querySelectorAll('.die');
     const tumble = (opts.tumble ?? (manual ? 0.6 : 0.25)) * 1000 / Math.sqrt(settings.animSpeed);
@@ -373,6 +376,26 @@ export class Hud {
       }, 60);
     });
   }
+  // Put the dice where they don't cover the mechs in the exchange: the usual spot (22% down) if it's
+  // clear, else just under the top bar or just above the bottom panel, whichever is furthest from them.
+  placeDice() {
+    const pts = (this.diceAvoid && this.diceAvoid()) || [];
+    if (!pts.length) { this.dice.style.top = ''; return; }
+    const H = window.innerHeight, W = window.innerWidth;
+    const bh = this.dice.offsetHeight || 60, bw = Math.min(W, this.dice.offsetWidth || 260), x0 = (W - bw) / 2, x1 = x0 + bw;
+    const panel = this.el.querySelector('.bottom');
+    const floor = panel && panel.offsetHeight ? panel.getBoundingClientRect().top : H * 0.7;
+    const clear = (top) => Math.min(...pts.map((p) => { // distance from the nearest mech point to the dice box
+      const dx = Math.max(x0 - p.x, 0, p.x - x1), dy = Math.max(top - p.y, 0, p.y - (top + bh));
+      return Math.hypot(dx, dy);
+    }));
+    const usual = 0.22 * H;
+    if (clear(usual) > 50) { this.dice.style.top = ''; return; }
+    const slots = [usual, 58, floor - bh - 10].filter((t) => t >= 54 && t + bh <= Math.max(floor, H * 0.5));
+    let best = usual, bs = -1;
+    for (const t of slots) { const c = clear(t); if (c > bs) { bs = c; best = t; } }
+    this.dice.style.top = best + 'px';
+  }
   // Manual dice: wait for the player to tap ROLL (or shake the phone). Resolves 'roll' or 'auto'.
   rollPrompt(label, need, opts = {}) {
     clearTimeout(this._dt);
@@ -380,6 +403,7 @@ export class Hud {
       <button class="btn primary rollbtn">🎲 Roll</button>${opts.volley ? '<button class="btn small autobtn">Auto-roll rest</button>' : ''}</div>`);
     this.dice.innerHTML = '';
     this.dice.appendChild(box);
+    this.placeDice();
     play('tick');
     return new Promise((res) => {
       const done = (v) => { this._rollResolve = null; res(v); };

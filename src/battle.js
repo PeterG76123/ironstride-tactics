@@ -892,9 +892,18 @@ export class Battle {
   }
 
   // ---------------------------------------------------------------- event playback
+  // are these unit views on screen, clear of the top bar and the bottom panel?
+  bothInView(views) {
+    const H = window.innerHeight, W = window.innerWidth;
+    const panel = this.app.hud.el.querySelector('.bottom');
+    const floor = panel && panel.offsetHeight ? panel.getBoundingClientRect().top : H;
+    return views.every((v) => [v.worldPoint(0.05), v.worldPoint(1.0)].every((wp) => { const p = this.app.view.toScreen(wp); return p && p.x > 16 && p.x < W - 16 && p.y > 56 && p.y < floor - 8; }));
+  }
   async playEvents(events) {
     this.playing = true;
-    try { await this.playEventsInner(events); } finally { this.playing = false; this.app.hud.heatHold.clear(); this.app.hud.heatPend.clear(); this.app.hud.dmgHold.clear(); }
+    try { await this.playEventsInner(events); } finally {
+      this.playing = false; this.app.hud.diceAvoid = null;
+      if (this._camDist != null) { this.app.view.rig.distGoal = this._camDist; this._camDist = null; } this.app.hud.heatHold.clear(); this.app.hud.heatPend.clear(); this.app.hud.dmgHold.clear(); }
   }
   async playEventsInner(events) {
     const { units, fx, hud, view } = this.app;
@@ -1028,7 +1037,16 @@ export class Battle {
         case 'volley': {
           const a = st.units[e.unit], t = st.units[e.target];
           const pa = hexWorld(st.map, a.q, a.r), pt = hexWorld(st.map, t.q, t.r);
-          view.rig.focus((pa.x + pt.x) / 2, (pa.z + pt.z) / 2 + 1.5 * this.flip);
+          // the dice keep clear of these two while they trade fire
+          const ends = [e.unit, e.target].map((id) => V(id)).filter(Boolean);
+          hud.diceAvoid = () => ends.flatMap((v) => [v.worldPoint(0.05), v.worldPoint(0.55), v.worldPoint(1.05)]).map((p) => view.toScreen(p)).filter(Boolean);
+          // only move the camera if one of them is off screen or hidden under the panels; otherwise hold still
+          if (!this.bothInView(ends)) {
+            const apart = Math.hypot(pa.x - pt.x, pa.z - pt.z), rig = view.rig;
+            const fit = Math.min(rig.maxDist, Math.max(rig.distGoal, apart * 1.5 + 8)); // pull back far enough to see both
+            if (fit > rig.distGoal && this._camDist == null) this._camDist = rig.distGoal; // zoom back in afterwards
+            rig.focus((pa.x + pt.x) / 2, (pa.z + pt.z) / 2 + 1.5 * this.flip, fit);
+          }
           V(e.unit)?.twist(e.twist);
           this.autoVolley = false;
           units.shootPose(e.unit);

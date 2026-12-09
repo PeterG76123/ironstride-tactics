@@ -944,3 +944,4 @@ button.chip { cursor: pointer; font: inherit; color: inherit; }
 .mpop .mpflags { color: var(--amber); font-family: var(--display); font-size: 10px; letter-spacing: 0.08em; margin-top: 3px; }
 .mpop .btn { margin-top: 6px; width: 100%; }
 .mpop .mpx { background: none; border: 0; color: #cfd6de; font-size: 14px; padding: 0 2px; cursor: pointer; }
+#dice { transition: top 0.22s ease-out; }
