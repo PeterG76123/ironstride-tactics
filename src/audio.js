@@ -451,8 +451,38 @@ let suspended = false;
 const musicLevel = () => settings.music * settings.master;
 function routeFile(el) {
   if (el.routed || !ctx || !fileGain) return;
-  try { ctx.createMediaElementSource(el).connect(fileGain); el.routed = true; } catch { /* stays on element volume */ }
+  try { el.srcNode = ctx.createMediaElementSource(el); el.srcNode.connect(fileGain); el.routed = true; } catch { /* stays on element volume */ }
 }
+// Watchdog: if the song errors or stops advancing while it should be playing (a dropped
+// stream on some phones), rebuild the player and carry on from the same point.
+let lastT = -1, stuckFor = 0;
+function rebuildFile(why) {
+  const old = fileEl, at = old.currentTime || 0;
+  console.warn('[music] restarting song:', why, 'at', at.toFixed(1));
+  try { old.pause(); old.srcNode?.disconnect(); old.removeAttribute('src'); old.load(); } catch { /* */ }
+  const el = new Audio(old.dataset.src);
+  el.dataset.src = old.dataset.src;
+  el.loop = old.loop;
+  el.addEventListener('loadedmetadata', () => { try { if (at < el.duration - 1) el.currentTime = at; } catch { /* */ } }, { once: true });
+  fileEl = el;
+  if (ctx) routeFile(el);
+  lastT = -1; stuckFor = 0;
+  syncFile();
+}
+setInterval(() => {
+  if (!fileEl || !seq?.file || suspended || document.hidden || musicLevel() < 0.005 || fileEl.ended) { stuckFor = 0; lastT = -1; return; }
+  if (fileEl.error) return rebuildFile('error ' + fileEl.error.code);
+  if (fileEl.paused) {
+    // before the first tap a browser may block autoplay (the tap starts it); after that, a pause we
+    // didn't ask for (the system took the audio away) gets a nudge, then a fresh player
+    if (!ctx) { lastT = -1; stuckFor = 0; return; }
+    fileEl.play().catch(() => {});
+    stuckFor += 2; if (stuckFor >= 6) rebuildFile('paused');
+    return;
+  }
+  if (fileEl.currentTime === lastT) { stuckFor += 2; if (stuckFor >= 6) return rebuildFile('stalled'); }
+  else { stuckFor = 0; lastT = fileEl.currentTime; }
+}, 2000);
 // Apply the Music/Master sliders to the streamed song: volume through the gain node where
 // possible, and pause it outright at zero so "off" is really off on every device.
 function syncFile() {

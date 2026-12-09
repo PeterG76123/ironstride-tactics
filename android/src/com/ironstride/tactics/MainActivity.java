@@ -3,6 +3,7 @@ package com.ironstride.tactics;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -19,6 +20,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.io.IOException;
+import java.io.FilterInputStream;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
@@ -52,7 +54,7 @@ public class MainActivity extends Activity {
     web.setWebViewClient(new WebViewClient() {
       @Override
       public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
-        return serve(req.getUrl());
+        return serve(req);
       }
 
       @Override
@@ -76,7 +78,8 @@ public class MainActivity extends Activity {
     else web.loadUrl(START);
   }
 
-  private WebResourceResponse serve(Uri u) {
+  private WebResourceResponse serve(WebResourceRequest req) {
+    Uri u = req.getUrl();
     if (u == null || !HOST.equals(u.getHost())) return null;
     String path = u.getPath();
     if (path == null || path.isEmpty() || path.equals("/")) path = "/index.html";
@@ -86,6 +89,9 @@ public class MainActivity extends Activity {
     try {
       InputStream in = getAssets().open("www" + path);
       String mime = mime(path);
+      // Songs stream: the media player asks for byte ranges as it plays and seeks, and
+      // gives up part-way through if it gets the whole file back instead.
+      if (mime.startsWith("audio/") || mime.startsWith("video/")) { in.close(); return media(req, "www" + path, mime, headers); }
       boolean text = mime.startsWith("text/") || mime.contains("json") || mime.contains("javascript") || mime.contains("svg");
       WebResourceResponse res = new WebResourceResponse(mime, text ? "utf-8" : null, in);
       res.setResponseHeaders(headers);
@@ -93,6 +99,63 @@ public class MainActivity extends Activity {
     } catch (IOException e) {
       return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, null);
     }
+  }
+
+  private final Map<String, Long> sizes = new HashMap<>();
+
+  private long assetSize(String asset) throws IOException {
+    Long known = sizes.get(asset);
+    if (known != null) return known;
+    long len;
+    try (AssetFileDescriptor fd = getAssets().openFd(asset)) { len = fd.getLength(); }
+    catch (IOException compressed) {
+      len = 0;
+      try (InputStream in = getAssets().open(asset)) { byte[] b = new byte[65536]; int r; while ((r = in.read(b)) > 0) len += r; }
+    }
+    sizes.put(asset, len);
+    return len;
+  }
+
+  private WebResourceResponse media(WebResourceRequest req, String asset, String mime, Map<String, String> headers) throws IOException {
+    long total = assetSize(asset);
+    headers.put("Accept-Ranges", "bytes");
+    String range = null;
+    for (Map.Entry<String, String> h : req.getRequestHeaders().entrySet()) if ("range".equalsIgnoreCase(h.getKey())) range = h.getValue();
+    long start = 0, end = total - 1;
+    boolean partial = false;
+    if (range != null && range.startsWith("bytes=")) {
+      try {
+        String[] se = range.substring(6).split(",")[0].trim().split("-", -1);
+        if (se[0].isEmpty()) { start = Math.max(0, total - Long.parseLong(se[1])); }
+        else { start = Long.parseLong(se[0]); if (se.length > 1 && !se[1].isEmpty()) end = Math.min(end, Long.parseLong(se[1])); }
+        partial = true;
+      } catch (NumberFormatException ignored) { start = 0; end = total - 1; }
+    }
+    if (start > end || start >= total) {
+      headers.put("Content-Range", "bytes */" + total);
+      return new WebResourceResponse(mime, null, 416, "Range Not Satisfiable", headers, null);
+    }
+    InputStream in = getAssets().open(asset);
+    long skip = start;
+    while (skip > 0) { long n = in.skip(skip); if (n <= 0) { if (in.read() < 0) break; n = 1; } skip -= n; }
+    long len = end - start + 1;
+    headers.put("Content-Length", String.valueOf(len));
+    if (partial) headers.put("Content-Range", "bytes " + start + "-" + end + "/" + total);
+    return new WebResourceResponse(mime, null, partial ? 206 : 200, partial ? "Partial Content" : "OK", headers, new Bounded(in, len));
+  }
+
+  // an asset stream cut off after a set number of bytes (the requested range)
+  private static final class Bounded extends FilterInputStream {
+    private long left;
+    Bounded(InputStream in, long n) { super(in); left = n; }
+    @Override public int read() throws IOException { if (left <= 0) return -1; int b = super.read(); if (b >= 0) left--; return b; }
+    @Override public int read(byte[] b, int off, int len) throws IOException {
+      if (left <= 0) return -1;
+      int n = super.read(b, off, (int) Math.min(len, left));
+      if (n > 0) left -= n;
+      return n;
+    }
+    @Override public int available() throws IOException { return (int) Math.min(super.available(), left); }
   }
 
   private static String mime(String path) {

@@ -18,6 +18,7 @@ import { gripHTML } from './drag.js';
 import { pickForce, loadCareer, ownedCount, freeUnlocked, FREE_UNLOCK_MECHS, rankOf } from '../career.js';
 import { esc } from './hud.js';
 import { OBJ_TYPES } from '../engine/objectives.js';
+import { transferMenu } from '../transfer.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const PLAYER_NAMES = ['Vex', 'Rook', 'Ash', 'Nova', 'Kade', 'Juno', 'Sable', 'Tycho'];
@@ -270,6 +271,7 @@ export class Screens {
       ${seg('quality', 'Quality', [['auto', 'Auto'], ['low', 'Low'], ['high', 'High']])}
       ${tog('glow', 'Neon glow')}${tog('shadows', 'Shadows')}${tog('scanlines', 'CRT lines')}
       <div class="hint">Quality changes apply after reloading the page.</div>
+      ${inBattle ? '' : `<h3>Progress</h3><div class="opt"><span class="label">Transfer progress</span><button class="btn small" style="grid-column: span 2" data-go="transfer">⇄ Website ↔ app</button></div><div class="hint">Move your career between the website and the Android app with a code.</div>`}
       <div class="actions"><button class="btn danger" data-go="reset">Reset defaults</button></div>
     </div></div>`, {
       back: () => { saveSettings(); back(); },
@@ -281,6 +283,7 @@ export class Screens {
         this.options(back, inBattle);
       },
       reset: () => { resetSettings(); this.app.applySettings(); this.options(back, inBattle); },
+      transfer: () => { saveSettings(); play('ui'); transferMenu(this); },
     });
     this.el.querySelectorAll('input[type=range]').forEach((inp) => inp.addEventListener('input', () => {
       settings[inp.dataset.k] = +inp.value;
