@@ -106,8 +106,8 @@ export const SOUNDS = {
 // Radio voice lines (generated with Windows text-to-speech, radio-processed): name -> variant count
 const VOICE_COUNTS = { alpha: 1, damage: 2, defeat: 1, enemydown: 1, fire: 5, heat: 1, hold: 2, holdfire: 2, initlose: 1, initwin: 1, jump: 2, kill: 3, lost: 2, melee: 2, move: 5, run: 2, select: 4, shutdown: 1, stand: 1, training: 1, victory: 1 };
 export const VOICES = Object.fromEntries(Object.entries(VOICE_COUNTS).map(([k, n]) => ['v_' + k, Array.from({ length: n }, (_, i) => `assets/voice/${k}_${i + 1}.wav`)]));
-// title and menus: Pending Doom; battles take turns: Iron Clash, Pending Doom (battle version), Hydraulic Hiss
-export const MUSIC_FILES = { 0: 'assets/music/pending-doom.m4a', 4: 'assets/music/pending-doom.m4a', 1: 'assets/music/iron-clash.m4a', 2: 'assets/music/pending-doom-battle.m4a', 3: 'assets/music/hydraulic-hiss.m4a', 5: 'assets/music/victory.ogg' };
+// title and menus: Iron Menu; battles pick one of: Iron Clash, Pending Doom (battle version), Hydraulic Hiss, Pending Doom
+export const MUSIC_FILES = { 0: 'assets/music/iron-menu.m4a', 4: 'assets/music/iron-menu.m4a', 1: 'assets/music/iron-clash.m4a', 2: 'assets/music/pending-doom-battle.m4a', 3: 'assets/music/hydraulic-hiss.m4a', 7: 'assets/music/pending-doom.m4a', 5: 'assets/music/victory.ogg' };
 
 export const CREDITS = [
   { what: 'Weapon, upgrade and skill icons (game-icons.net)', who: 'Lorc, Delapouite & contributors', lic: 'CC-BY 3.0', url: 'https://game-icons.net' },
@@ -131,7 +131,7 @@ export const CREDITS = [
   { what: 'Boost / thruster', who: 'EZduzziteh', lic: 'CC0', url: 'https://opengameart.org/content/boost-or-launch-or-thruster-sound-effect' },
   { what: 'Casino Audio (dice)', who: 'Kenney', lic: 'CC0', url: 'https://kenney.nl' },
   { what: 'Blowtorch, evacuation alarm, falling steel bars', who: 'Joseph Sardin (BigSoundBank)', lic: 'CC0', url: 'https://bigsoundbank.com' },
-  { what: 'Music: "Pending Doom" (title and menus); "Iron Clash", "Pending Doom" (battle version) and "Hydraulic Hiss" (battles)', who: 'IRONSTRIDE TACTICS', lic: '', url: '' },
+  { what: 'Music: "Iron Menu" (title and menus); "Iron Clash", "Pending Doom", "Pending Doom" (battle version) and "Hydraulic Hiss" (battles)', who: 'IRONSTRIDE TACTICS', lic: '', url: '' },
   { what: 'Radio voice lines (generated with Windows text-to-speech voices David, Hazel and Zira, radio-processed)', who: 'IRONSTRIDE TACTICS', lic: '', url: '' },
   { what: 'QR code libraries: qrcode, jsQR', who: 'Ryan Day; Cosmo Wolfe', lic: 'MIT; Apache-2.0', url: 'https://www.npmjs.com/package/jsqr' },
   { what: 'Orbitron and Rajdhani fonts', who: 'Matt McInerney / Indian Type Foundry', lic: 'SIL OFL 1.1', url: 'https://fonts.google.com' },

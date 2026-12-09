@@ -15,7 +15,7 @@ import { CareerUI } from './ui/careerui.js';
 import { prerenderThumbs } from './ui/mechinfo.js';
 import { installDrag } from './ui/drag.js';
 installDrag();
-import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, audioReady, suspendAudio } from './audio.js';
+import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, BATTLE_MUSIC, audioReady, suspendAudio } from './audio.js';
 import { MANIFEST, SOUNDS, MUSIC_FILES, VOICES } from './manifest.js';
 import { settings } from './settings.js';
 import { createBattle } from './engine/game.js';
@@ -102,7 +102,7 @@ const unlock = async () => {
   initAudio();
   applyVolumes();
   setMusicFiles(Object.fromEntries(Object.entries(MUSIC_FILES).map(([k, v]) => [k, BASE + v])));
-  playMusic(app.battle.running ? MUSIC.combat1 : MUSIC.title);
+  playMusic(app.battle.running ? BATTLE_MUSIC[(app.battle.state?.seed || 0) % BATTLE_MUSIC.length] : MUSIC.title);
   await loadSamples(Object.fromEntries(Object.entries({ ...SOUNDS, ...VOICES }).map(([k, spec]) => {
     const urls = (Array.isArray(spec) ? spec : spec.urls).map((u) => BASE + u);
     return [k, Array.isArray(spec) ? urls : { ...spec, urls }];

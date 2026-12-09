@@ -10,7 +10,7 @@ import { prob2d6 } from './engine/rng.js';
 import { WEAPONS } from './data/weapons.js';
 import { TERRAIN } from './data/terrain.js';
 import { hexWorld } from './render/board.js';
-import { play, playMusic, MUSIC, radio } from './audio.js';
+import { play, playMusic, MUSIC, BATTLE_MUSIC, radio } from './audio.js';
 import { settings, saveSettings } from './settings.js';
 import { esc } from './ui/hud.js';
 import { Tutorial } from './tutorial.js';
@@ -134,7 +134,7 @@ export class Battle {
     // weapons that are declared but haven't fired yet don't heat the bar until the shooting starts
     hud.declaredHeat = (u) => (this.state?.phase === 'weapons' ? this.state.attacks.filter((a) => a.a === u.id).reduce((n, a) => n + a.shots.reduce((m, s2) => m + WEAPONS[u.weapons[s2.i].id].heat, 0), 0) : 0);
     this.unhookTags = view.onUpdate(() => { if (this.state) hud.updateTags(this.state, view, units, this.playerSide); });
-    playMusic([MUSIC.combat1, MUSIC.combat2, MUSIC.combat3][state.seed % 3]);
+    playMusic(BATTLE_MUSIC[state.seed % BATTLE_MUSIC.length]);
     this.ui = null;
     this.running = true;
     this.tutorial?.destroy();
@@ -347,7 +347,7 @@ export class Battle {
         <div class="actions"><button class="btn" data-go="out">Pull out now</button><button class="btn primary" data-go="fight">Keep fighting ▸</button></div>
       </div></div>`, {
         out: () => { this.app.screens.clear(); this.pullOutNow(); done(); },
-        fight: () => { this.app.screens.clear(); play('confirm'); playMusic([MUSIC.combat1, MUSIC.combat2, MUSIC.combat3][this.state.seed % 3]); done(); },
+        fight: () => { this.app.screens.clear(); play('confirm'); playMusic(BATTLE_MUSIC[this.state.seed % BATTLE_MUSIC.length]); done(); },
       });
       this.app.screens.addGrips?.(this.app.screens.el);
     });

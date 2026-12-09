@@ -289,7 +289,9 @@ const TRACKS = [
   { name: 'Victory', bpm: 100, root: 43, scale: MAJOR, prog: [0, 3, 4, 0], style: 'fanfare', seed: 66, once: true },
   { name: 'Defeat', bpm: 66, root: 38, scale: MINOR, prog: [0, 5, 3, 4], style: 'somber', seed: 77, once: true },
 ];
-export const MUSIC = { title: 0, combat1: 1, combat2: 2, combat3: 3, menu: 4, victory: 5, defeat: 6 };
+export const MUSIC = { title: 0, combat1: 1, combat2: 2, combat3: 3, menu: 4, victory: 5, defeat: 6, combat4: 7 };
+// battle songs, one picked per battle
+export const BATTLE_MUSIC = [MUSIC.combat1, MUSIC.combat2, MUSIC.combat3, MUSIC.combat4];
 export const TRACK_NAMES = TRACKS.map((t) => t.name);
 
 let seq = null;
@@ -423,7 +425,7 @@ export function playMusic(idx) {
   if (!ctx) return;
   if (seq && seq.idx === idx) return;
   stopMusic();
-  const tr = TRACKS[idx];
+  const tr = TRACKS[idx] || TRACKS[MUSIC.combat1]; // tracks that only exist as files fall back to a synth battle tune
   const st = { idx, step: 0, next: ctx.currentTime + 0.1, rng: makeRng(tr.seed), motif: [] };
   const sd = 60 / tr.bpm / 4;
   st.timer = setInterval(() => {
