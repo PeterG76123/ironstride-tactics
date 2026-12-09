@@ -49,7 +49,7 @@ Two phones on the same Wi-Fi, or one phone's hotspot. One taps **Local Multiplay
 | Robotic mechanic step sounds | Lee Barkovich (submitted by qubodup) | CC-BY 3.0 |
 | Doomsday Laser Cannon (TAD), Laser weapon burst fire (celestialghost8), Electricity Game Sound Pack (faxcorp), 25 bang SFX + 75 breaking/falling/hit SFX (rubberduck), Naval Battle Sounds / Rocket launch / Impact / Metal Clang (qubodup), Mechanical Explosion (Spring Spring), Machine shutting down (Cough-E), Boost (EZduzziteh) | various (OpenGameArt) | CC0 |
 | Blowtorch, evacuation alarm, falling steel bars | Joseph Sardin (BigSoundBank) | CC0 |
-| Music: "Pending Doom" (title and menus), "Iron Clash" (battles) | IRONSTRIDE TACTICS | own tracks |
+| Music: "Pending Doom" (title and menus); "Iron Clash", "Pending Doom" (battle version), "Hydraulic Hiss" (battles) | IRONSTRIDE TACTICS | own tracks |
 | qrcode (npm) / jsQR (npm) | Ryan Day / Cosmo Wolfe | MIT / Apache-2.0 |
 | Orbitron, Rajdhani fonts | Matt McInerney; Indian Type Foundry | SIL OFL 1.1 (see `public/assets/fonts/`) |
 
