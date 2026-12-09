@@ -10,6 +10,7 @@ import { applyWeather } from './weather.js';
 import { radio, play } from '../audio.js';
 import { MECHS } from '../data/mechs.js';
 import { LOC_NAMES } from '../engine/unit.js';
+import { addLabels } from './labels.js';
 
 const DUR = 2.6; // seconds the window is up (plus a short open/close)
 const TEAM = [0x283a6c, 0x8c2e1c];
@@ -67,6 +68,7 @@ function prepModel(chassis, side) {
     });
     if (o.material.length === 1) o.material = o.material[0];
   });
+  addLabels(model, chassis);
   const clips = Object.fromEntries((src.userData.clips || []).map((c) => [c.name, c]));
   const holder = new THREE.Group(); holder.add(model);
   const mixer = new THREE.AnimationMixer(model);

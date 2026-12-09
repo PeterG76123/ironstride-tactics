@@ -10,6 +10,7 @@ import { MECH_BODIES, ANIMATED, weatherOf } from '../manifest.js';
 import { dollSVG, esc } from './hud.js';
 import { weaponIcon } from './icons.js';
 import { ammoKey } from '../data/weapons.js';
+import { addLabels } from '../render/labels.js';
 
 const CLUSTER_AVG = 0.62;
 const avgDmg = (d) => (d.count ? d.count * d.dmg * (d.streak ? 1 : CLUSTER_AVG) : d.dmg);
@@ -109,6 +110,7 @@ export function mechThumb(id) {
       o.material = [].concat(o.material).map((m) => { if (m.userData?.fx || m.userData?.glow) return m; const c = m.clone(); c.transparent = false; c.opacity = 1; if (tex && ANIMATED.has(body.model)) { c.map = tex; c.color = new THREE.Color(0xffffff); } return applyWeather(c, o.userData.wscale, weatherOf(body.model)); });
       if (o.material.length === 1) o.material = o.material[0];
     });
+    addLabels(model, id);
     const clips = src.userData.clips || [];
     const idle = clips.find((c) => c.name === 'Idle');
     if (idle) { const mx = new THREE.AnimationMixer(model); mx.clipAction(idle).play(); mx.update(0.6); }

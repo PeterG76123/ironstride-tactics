@@ -6,6 +6,7 @@ import { toPixel, wrapDir } from '../engine/hex.js';
 import { assets, cloneModel } from './assets.js';
 import { buildMech } from './procmech.js';
 import { MECH_BODIES, ANIMATED, weatherOf } from '../manifest.js';
+import { addLabels } from './labels.js';
 import { hexWorld } from './board.js';
 
 export const TEAM_COLORS = [0x2ef6ff, 0xff3b5c];
@@ -96,6 +97,7 @@ export class UnitView {
         o.frustumCulled = false;
         o.renderOrder = 2; // after the hex highlight rings, so rings never show through mechs
       });
+      addLabels(this.model, u.chassis);
       const clips = src.userData.clips || [];
       if (clips.length) {
         this.mixer = new THREE.AnimationMixer(this.model);

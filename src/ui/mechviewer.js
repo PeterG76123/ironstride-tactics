@@ -10,6 +10,7 @@ import { assets, cloneModel } from '../render/assets.js';
 import { MECH_BODIES, ANIMATED, weatherOf } from '../manifest.js';
 import { play } from '../audio.js';
 import { esc } from './hud.js';
+import { addLabels } from '../render/labels.js';
 
 let R = null; // shared renderer, scene, camera, controls
 let cur = null; // { id, model, mixer, slot, full, centre, size }
@@ -69,6 +70,7 @@ function loadModel(id) {
     });
     if (o.material.length === 1) o.material = o.material[0];
   });
+  addLabels(model, id);
   const clips = src.userData.clips || [];
   const idle = clips.find((c) => c.name === 'Idle');
   const mixer = idle ? new THREE.AnimationMixer(model) : null;
