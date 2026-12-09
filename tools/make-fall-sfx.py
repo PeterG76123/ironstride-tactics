@@ -4,7 +4,7 @@
 # Timing matches units.animateFall: teeter 0-0.55 s, topple 0.55-1.1 s, impact at 1.1 s (normal speed).
 # usage: python tools/make-fall-sfx.py   (metal clatter sources live in tools/sfx-src/metal_*.wav)
 import wave, numpy as np
-from scipy.signal import butter, sosfilt, resample_poly, lfilter
+from scipy.signal import butter, sosfilt, resample_poly, lfilter, fftconvolve
 D = 'public/assets/sfx2/'
 SR = 32000
 
@@ -49,19 +49,20 @@ stand, servo = load('stand_1'), [load('servo_%d' % i) for i in (1, 2, 3)]
 
 # per class: pitch factor, length, sub-bass Hz, secondary thuds, debris pieces, rumble decay
 CLASSES = {
-    'Light':   dict(p=1.00, dur=2.0, f0=54, thuds=2, debris=14, rum=3.4, big=0),
-    'Medium':  dict(p=0.86, dur=2.5, f0=46, thuds=3, debris=22, rum=2.8, big=0),
-    'Heavy':   dict(p=0.74, dur=3.0, f0=39, thuds=3, debris=30, rum=2.2, big=1),
-    'Assault': dict(p=0.62, dur=3.6, f0=33, thuds=4, debris=42, rum=1.7, big=2),
+    # deliberately far apart: a light mech clatters, an assault mech is a building coming down
+    'Light':   dict(p=1.30, dur=1.3, f0=72, thuds=1, debris=8,  rum=6.0, big=-1, drive=1.0, verb=0.0),
+    'Medium':  dict(p=0.95, dur=2.2, f0=52, thuds=2, debris=16, rum=3.5, big=0,  drive=1.3, verb=0.6),
+    'Heavy':   dict(p=0.68, dur=3.4, f0=38, thuds=3, debris=32, rum=2.0, big=1,  drive=1.8, verb=1.1),
+    'Assault': dict(p=0.48, dur=4.8, f0=28, thuds=5, debris=50, rum=1.2, big=2,  drive=2.4, verb=1.8),
 }
 
 def crash(c, seed):
     r = np.random.default_rng(seed); p = c['p']
     out = np.zeros(int(c['dur'] * SR)); tt = np.arange(len(out)) / SR
     # 1. main impact
-    place(out, sub_slam(c['f0'] + r.uniform(-3, 3), 0.6 + 1.5 * (1 - p), 6.5 * p), 0.0, 0.75)
+    place(out, sub_slam(c['f0'] + r.uniform(-3, 3), max(0.35, 0.6 + 1.5 * (1 - p)), 6.5 * p), 0.0, 0.45 if c['big'] < 0 else 0.75)
     place(out, lp(pitch(stomp, 0.62 * p), 900), 0.0, 0.9)
-    e = pitch(expL, 0.8 * p); place(out, decay(lp(e, 400), 2.5 * p), 0.0, 0.6 + 0.15 * c['big'])
+    if c['big'] >= 0: e = pitch(expL, 0.8 * p); place(out, decay(lp(e, 400), 2.5 * p), 0.0, 0.6 + 0.2 * c['big'])
     place(out, hp(pitch(bang, 0.85 * p), 100), 0.0, 0.8)
     # 2. heavy metal crash, pitched down further for bigger mechs
     v = seed % 2
@@ -70,10 +71,15 @@ def crash(c, seed):
     place(out, lp(pitch(boom, 0.7 * p), 2500), 0.02, 0.45)
     if c['big'] >= 1:   # heavies: armour plates buckling a beat later
         place(out, lp(pitch(metal[1 - v], 0.45 * p), 3000), 0.09, 0.7)
-    if c['big'] >= 2:   # assaults: a second body slam as the torso settles
-        place(out, sub_slam(c['f0'] * 1.15, 0.7, 5), 0.32, 0.6)
-        place(out, lp(pitch(stomp, 0.55 * p), 800), 0.32, 0.7)
-        place(out, lp(pitch(metal[2], 0.4), 2500), 0.33, 0.6)
+        place(out, sub_slam(c['f0'] * 1.15, 0.7, 5), 0.38, 0.55)          # and the torso bounces once
+        place(out, lp(pitch(stomp, 0.6 * p), 800), 0.38, 0.6)
+    if c['big'] >= 2:   # assaults: third slam as the hull rolls and settles, then steel groaning under its own weight
+        place(out, sub_slam(c['f0'] * 1.05, 0.9, 4), 0.85, 0.7)
+        place(out, lp(pitch(stomp, 0.5 * p), 700), 0.85, 0.8)
+        place(out, lp(pitch(metal[2], 0.35), 2000), 0.86, 0.7)
+        place(out, lp(pitch(bang, 0.6 * p), 1500), 0.85, 0.5)
+        g = lp(pitch(metal[v], 0.28), 1200); g = g * np.linspace(0, 1, len(g)) ** 0.5 * np.exp(-np.arange(len(g)) / SR * 1.2)
+        place(out, g, 1.3, 0.8)
     # 3. secondary impacts: arm / shoulder / head hitting the ground after the torso
     t = 0.02 * c['big']
     for k in range(c['thuds']):
@@ -89,9 +95,14 @@ def crash(c, seed):
         place(out, hp(pitch(hits[r.integers(6)], r.uniform(0.5, 0.85) * (0.6 + 0.4 * p)), 220), td, 0.28 * np.exp(-td * 2.8 / c['dur']) * r.uniform(0.5, 1))
     # 5. ground rumble tail
     rumble = lp(r.normal(0, 1, len(out)), 140, 4); rumble /= np.max(np.abs(rumble))
-    out += rumble * 0.4 * np.exp(-tt * c['rum']) * np.minimum(1, tt * 60)
+    out += rumble * (0.25 + 0.15 * (c['big'] + 1)) * np.exp(-tt * c['rum']) * np.minimum(1, tt * 60)
+    # size of the space: bigger crashes ring on longer
+    if c['verb']:
+        ir = r.normal(0, 1, int(c['verb'] * SR)) * np.exp(-np.arange(int(c['verb'] * SR)) / SR * (5 / c['verb']))
+        wet = fftconvolve(lp(out, 2500), ir)[:len(out)]; out = out + wet / (np.max(np.abs(wet)) + 1e-9) * np.max(np.abs(out)) * 0.35
     # glue: saturation, settle, fade, normalise
-    out = np.tanh(out * 1.3) * np.exp(-np.maximum(0, tt - 0.25) * 1.2 * (2.4 / c['dur']))
+    out = out / np.max(np.abs(out))
+    out = np.tanh(out * c['drive'] * 1.6) * np.exp(-np.maximum(0, tt - 0.25) * 1.2 * (2.4 / c['dur']))
     fade = int(0.45 * SR); out[-fade:] *= np.linspace(1, 0, fade)
     return out / np.max(np.abs(out)) * 0.95
 
