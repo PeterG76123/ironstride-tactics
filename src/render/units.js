@@ -66,6 +66,7 @@ export class UnitView {
     this.current = null;
     this.busy = false;
     const body = MECH_BODIES[u.chassis] || {};
+    this.armUp = body.armUp || 0.55; // height of the arm weapons, as a fraction of the mech's height
     const src = assets.models[body.model];
     const tint = new THREE.Color(colors?.primary ?? (u.side ? 0x8c2e1c : 0x283a6c));
     if (src) {
@@ -181,7 +182,7 @@ export class UnitView {
   worldPoint(h = 0.6) { return this.root.position.clone().add(new THREE.Vector3(0, this.height * h * (this.prone ? 0.35 : 1), 0)); }
   muzzle(loc) {
     const side = loc === 'LA' || loc === 'LT' ? -1 : loc === 'RA' || loc === 'RT' ? 1 : 0;
-    const up = loc === 'HD' ? 0.92 : loc === 'LA' || loc === 'RA' ? 0.55 : loc === 'LL' || loc === 'RL' ? 0.25 : 0.72;
+    const up = loc === 'HD' ? 0.92 : loc === 'LA' || loc === 'RA' ? this.armUp : loc === 'LL' || loc === 'RL' ? 0.25 : 0.72;
     const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.root.rotation.y + (this.model.rotation.y || 0));
     const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.root.rotation.y + (this.model.rotation.y || 0));
     return this.root.position.clone().addScaledVector(fwd, 0.3).addScaledVector(right, side * -0.28 * this.height).add(new THREE.Vector3(0, this.height * up * (this.prone ? 0.3 : 1), 0));

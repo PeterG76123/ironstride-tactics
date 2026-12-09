@@ -8,6 +8,7 @@ export const MECH_BODIES = {
   vesper: { model: 'george', wide: 0.95 },
   halberd: { model: 'mike', wide: 1.0 },
   bounder: { model: 'bounder', wide: 1.0 }, // built in code: render/bounder.js
+  arbiter: { model: 'arbiter', wide: 1.0, armUp: 0.74 }, // built in code: render/arbiter.js; guns ride high on the hull
   mantis: { model: 'flamingo', wide: 1.0 },
   bastion: { model: 'stan', wide: 1.05 },
   warden: { model: 'frog', wide: 1.1 },

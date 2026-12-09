@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { buildBounder } from './bounder.js';
-const BUILT = { bounder: buildBounder };
+import { buildArbiter } from './arbiter.js';
+const BUILT = { bounder: buildBounder, arbiter: buildArbiter };
 
 export const assets = { models: {}, anims: {}, textures: {}, loaded: false };
 const BASE = import.meta.env.BASE_URL + 'assets/';

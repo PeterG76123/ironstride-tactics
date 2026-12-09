@@ -39,6 +39,12 @@ export const MECHS = {
     weapons: [['ION', 'RA'], ['MLAS', 'LA'], ['MLAS', 'LA'], ['SK10', 'LT']], ammo: { SK10: 1 },
     model: { legs: 'bird', torso: 'round', armL: 'gun', armR: 'gun', shoulders: 'L', head: 'front', bulk: 1.0 },
   },
+  arbiter: {
+    name: 'Arbiter', code: 'ARB-55', tons: 55, walk: 4, jump: 0, sinks: 10, arms: true,
+    role: 'Gun Platform', desc: 'A squat gun platform on bird legs. Rotary autocannons chip away from long range, then both rocket pods unload when the enemy closes in.',
+    weapons: [['AC2', 'LA'], ['RKT6', 'LA'], ['AC2', 'RA'], ['RKT6', 'RA'], ['MLAS', 'CT']], ammo: { AC2: 2, RKT6: 1 },
+    model: { legs: 'bird', torso: 'round', armL: 'gun', armR: 'gun', shoulders: 'none', head: 'front', bulk: 1.05 },
+  },
   bastion: {
     name: 'Bastion', code: 'BST-2C', tons: 65, walk: 4, jump: 0, sinks: 14, arms: true,
     role: 'Fire Support', desc: 'A fire-support platform. Twin shoulder seeker racks rain missiles from beyond the ridge.',
@@ -70,5 +76,5 @@ export const MECHS = {
     model: { legs: 'human', torso: 'box', armL: 'hand', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.45 },
   },
 };
-export const MECH_ORDER = ['skitter', 'needle', 'vesper', 'halberd', 'bounder', 'mantis', 'bastion', 'warden', 'ravager', 'monolith', 'juggernaut'];
+export const MECH_ORDER = ['skitter', 'needle', 'vesper', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'juggernaut'];
 export function weightClass(tons) { return tons < 40 ? 'LIGHT' : tons < 60 ? 'MEDIUM' : tons < 80 ? 'HEAVY' : 'ASSAULT'; }
