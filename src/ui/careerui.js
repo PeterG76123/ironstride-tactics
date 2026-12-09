@@ -31,7 +31,26 @@ function oddsHTML(my, them) {
 }
 
 export class CareerUI {
-  constructor(app) { this.app = app; this.tab = 'contracts'; }
+  constructor(app) {
+    this.app = app; this.tab = 'contracts';
+    // TEST CHEAT (remove before release): tap your callsign in the career bar 5 times
+    // within 3 seconds for +1,000,000 cr.
+    let taps = [];
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest?.('.cbar .cbname')) return;
+      const now = Date.now();
+      taps = taps.filter((t) => now - t < 3000).concat(now);
+      if (taps.length < 5) return;
+      taps = [];
+      const c = this.c;
+      if (!c) return;
+      c.credits += 1000000;
+      K.saveCareer(c);
+      play('confirm');
+      this.app.hud.banner('+1,000,000 CR (TEST)', 'pl', 1600);
+      if (this.app.screens.el.querySelector('.screen.ops')) this.ops.render(); else this.hub(this.tab);
+    });
+  }
   get ops() { return this._ops || (this._ops = new OpsMap(this.app, this)); }
   get lab() { return this._lab || (this._lab = new MechLab(this.app, this)); }
   get tree() { return this._tree || (this._tree = new SkillTree(this.app, this)); }
