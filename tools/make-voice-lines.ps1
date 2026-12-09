@@ -12,7 +12,12 @@ $lines = @(
   @('kckill_2', 'Microsoft Zira Desktop', "Scratch one mech."),
   @('kckill_3', 'Microsoft Hazel Desktop', "That one's not getting back up."),
   @('kckill_4', 'Microsoft David Desktop', "Yeah, that won't buff out."),
-  @('kckill_5', 'Microsoft Zira Desktop', "Mech down! Mech down!")
+  @('kckill_5', 'Microsoft Zira Desktop', "Mech down! Mech down!"),
+  @('kclimb_6', 'Microsoft Hazel Desktop', "They'll probably be fine."),
+  @('kclimb_7', 'Microsoft David Desktop', "They probably didn't need that bit."),
+  @('kclimb_8', 'Microsoft Zira Desktop', "Hope you've got a spare."),
+  @('kckill_6', 'Microsoft David Desktop', "Eat my shorts!"),
+  @('kckill_7', 'Microsoft Hazel Desktop', "Sorry. My bad.")
 )
 New-Item -ItemType Directory -Force $out | Out-Null
 foreach ($l in $lines) {
