@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { buildBounder } from './bounder.js';
-import { tagWeatherScale } from './weather.js';
+import { tagWeatherScale, tagPilotMask } from './weather.js';
 import { buildArbiter } from './arbiter.js';
 import { buildDrifter } from './drifter.js';
 import { buildGlint } from './glint.js';
@@ -41,6 +41,7 @@ export async function loadAssets(manifest, onProgress = () => {}) {
         for (const c of g.animations) c.name = c.name.split('|').pop();
         wrap.userData.clips = g.animations;
         tagWeatherScale(wrap);
+        tagPilotMask(wrap, k);
         assets.models[k] = wrap;
         assets.anims[k] = g.animations;
       } else {

@@ -30,6 +30,8 @@ export function buildBounder() {
   };
   // the game tints mech paint toward the team colour; these keep their own glow / transparency
   for (const k of ['glass', 'lens', 'vent']) mats[k].userData.glow = true;
+  // moving joints, polished rods, tyres and cells don't collect dirt or rust: only the armour does
+  for (const k of ['joint', 'chrome', 'tyre', 'rim', 'solar']) if (mats[k]) mats[k].userData.clean = true;
   mats.flame.userData.fx = true;
   // hard edges only: square boxes, eight-sided drums, flat shading
   const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);

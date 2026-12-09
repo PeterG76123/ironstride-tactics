@@ -31,6 +31,8 @@ export function buildGlint() {
     flame: new THREE.MeshBasicMaterial({ color: C.flame, transparent: true, opacity: 0.85, depthWrite: false }),
   };
   for (const k of ['glass', 'lens', 'vent', 'canopy']) mats[k].userData.glow = true;
+  // moving joints, polished rods, tyres and cells don't collect dirt or rust: only the armour does
+  for (const k of ['joint', 'chrome', 'tyre', 'rim', 'solar']) if (mats[k]) mats[k].userData.clean = true;
   mats.flame.userData.fx = true;
 
   const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);

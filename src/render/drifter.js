@@ -30,6 +30,8 @@ export function buildDrifter() {
     vent: M(0x1a1416, { emissive: C.heat, emissiveIntensity: 0.6 }),
   };
   for (const k of ['glass', 'lens', 'vent']) mats[k].userData.glow = true;
+  // moving joints, polished rods, tyres and cells don't collect dirt or rust: only the armour does
+  for (const k of ['joint', 'chrome', 'tyre', 'rim', 'solar']) if (mats[k]) mats[k].userData.clean = true;
 
   const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
   const cyl = (rt, rb, h, m, seg = 8) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m);
