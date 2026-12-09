@@ -16,7 +16,7 @@ import { OpsMap } from './opsmap.js';
 import { MechLab } from './mechlab.js';
 import { pilotsHTML, SkillTree } from './pilots.js';
 import { WEAPONS, WEAPON_GROUPS, weaponPrice, ammoPrice } from '../data/weapons.js';
-import { weaponIcon } from './icons.js';
+import { weaponThumb } from './weaponart.js';
 
 export const CAREER_TABS = [['contracts', 'Contracts'], ['hangar', 'Hangar'], ['market', 'Market'], ['armoury', 'Armoury'], ['pilots', 'Pilots']];
 const cr = (n) => `${Math.round(n).toLocaleString()} cr`;
@@ -209,7 +209,7 @@ export class CareerUI {
       <div class="ptabs">${WEAPON_GROUPS.map((g) => `<button class="ochip ${g.id === tab ? 'on' : ''}" data-go="mtab" data-arg="${g.id}">${esc(g.name)}</button>`).join('')}</div>
       <div class="panel" style="padding:4px 10px">${G.ids.map((id) => {
         const d = WEAPONS[id], lockAt = K.weaponUnlockAt(id), locked = lockAt > won, p = weaponPrice(id);
-        return `<div class="srow mk tapinfo" data-go="winfo" data-arg="${id}">${weaponIcon(id, 'wic c-' + d.cls)}<div style="flex:1"><b>${esc(d.name)}</b><div class="k">${d.count ? `${d.dmg}×${d.count}` : d.dmg} dmg · +${d.heat}H · ${d.l} hex · ${d.tons} t · ${d.slots} sl${st.w[id] ? ` · <span class="st">${st.w[id]} in Armoury</span>` : ''}${d.ammo && st.a[id] ? ` · <span class="st">${st.a[id]} t ammo in Armoury</span>` : ''}</div>${locked ? `<div class="k" style="color:var(--amber)">Unlocks at ${K.RANK_AT[lockAt]} rank (${lockAt} wins)</div>` : ''}</div>
+        return `<div class="srow mk tapinfo" data-go="winfo" data-arg="${id}">${weaponThumb(id)}<div style="flex:1"><b>${esc(d.name)}</b><div class="k">${d.count ? `${d.dmg}×${d.count}` : d.dmg} dmg · +${d.heat}H · ${d.l} hex · ${d.tons} t · ${d.slots} sl${st.w[id] ? ` · <span class="st">${st.w[id]} in Armoury</span>` : ''}${d.ammo && st.a[id] ? ` · <span class="st">${st.a[id]} t ammo in Armoury</span>` : ''}</div>${locked ? `<div class="k" style="color:var(--amber)">Unlocks at ${K.RANK_AT[lockAt]} rank (${lockAt} wins)</div>` : ''}</div>
           <div class="mkb"><button class="btn small" data-go="buypart" data-arg="w|${id}" ${locked || c.credits < p ? 'disabled' : ''}>Buy ${cr(p)}</button>${d.ammo ? `<button class="btn small" data-go="buypart" data-arg="a|${id}" ${c.credits < ammoPrice(id) ? 'disabled' : ''}>+1 t ammo ${cr(ammoPrice(id))}</button>` : ''}</div></div>`;
       }).join('')}</div>`;
   }
@@ -218,8 +218,8 @@ export class CareerUI {
     const ws = Object.entries(st.w).filter(([, n]) => n > 0), as = Object.entries(st.a).filter(([, n]) => n > 0);
     if (!ws.length && !as.length) return '<h3>In the Armoury</h3><div class="hint">Empty. Weapons you take off a mech in the Mech Lab, and weapons and ammo you buy below, wait here until you fit them.</div>';
     return `<h3>In the Armoury</h3><div class="hint">Weapons and ammo not fitted to a mech. Fit them in the Mech Lab (Hangar → 🔧 Lab), or sell them for half price.</div>
-      <div class="panel storebox" style="padding:4px 10px">${ws.map(([id, n]) => `<div class="srow tapinfo" data-go="winfo" data-arg="${id}">${weaponIcon(id, 'wic c-' + WEAPONS[id].cls)}<div style="flex:1"><b>${esc(WEAPONS[id].name)}</b> <span class="k">×${n}</span></div><button class="btn small" data-go="sellpart" data-arg="w|${id}">Sell 1 +${cr(weaponPrice(id) / 2)}</button></div>`).join('')}
-      ${as.map(([id, n]) => `<div class="srow tapinfo" data-go="winfo" data-arg="${id}">${weaponIcon(id, 'wic c-' + WEAPONS[id].cls)}<div style="flex:1"><b>${esc(WEAPONS[id].short)} ammo</b> <span class="k">${n} t · ${WEAPONS[id].ammo} shots/t</span></div><button class="btn small" data-go="sellpart" data-arg="a|${id}">Sell 1 t +${cr(ammoPrice(id) / 2)}</button></div>`).join('')}</div>`;
+      <div class="panel storebox" style="padding:4px 10px">${ws.map(([id, n]) => `<div class="srow tapinfo" data-go="winfo" data-arg="${id}">${weaponThumb(id)}<div style="flex:1"><b>${esc(WEAPONS[id].name)}</b> <span class="k">×${n}</span></div><button class="btn small" data-go="sellpart" data-arg="w|${id}">Sell 1 +${cr(weaponPrice(id) / 2)}</button></div>`).join('')}
+      ${as.map(([id, n]) => `<div class="srow tapinfo" data-go="winfo" data-arg="${id}">${weaponThumb(id)}<div style="flex:1"><b>${esc(WEAPONS[id].short)} ammo</b> <span class="k">${n} t · ${WEAPONS[id].ammo} shots/t</span></div><button class="btn small" data-go="sellpart" data-arg="a|${id}">Sell 1 t +${cr(ammoPrice(id) / 2)}</button></div>`).join('')}</div>`;
   }
   marketHTML(c) {
     return `<div class="row between"><span class="hint">Prices scale with tonnage. Selling pays up to 45% of value in good condition, and at least 25% even if damaged or wrecked.</span><button class="btn small" data-go="compare">Compare all</button></div>

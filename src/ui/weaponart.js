@@ -5,12 +5,13 @@ import { WEAPONS } from '../data/weapons.js';
 import { CLASS_COLOR } from './icons.js';
 
 const W = 320, H = 132;
-let uid = 0;
+let uid = 0, MINI = false; // MINI: just the weapon, no callouts or text (list thumbnails)
 
 function frame(id, c, body, labels, dims) {
   const g = `bp${++uid}`;
   const d = WEAPONS[id];
-  return `<svg class="wart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${d.name} schematic">
+  if (MINI) labels = [], dims = null;
+  return `<svg class="wart${MINI ? ' mini' : ''}" viewBox="${MINI ? '18 26 284 80' : `0 0 ${W} ${H}`}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${d.name} schematic">
     <defs>
       <pattern id="${g}g" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="${c}" stroke-opacity="0.09" stroke-width="1"/></pattern>
       <radialGradient id="${g}r"><stop offset="0" stop-color="#fff" stop-opacity="0.95"/><stop offset="0.35" stop-color="${c}" stop-opacity="0.8"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>
@@ -20,8 +21,8 @@ function frame(id, c, body, labels, dims) {
     <g fill="url(#${g}m)" stroke="${c}" stroke-width="1.4" stroke-linejoin="round">${body.replace(/GLOW/g, `url(#${g}r)`)}</g>
     <g font-family="monospace" font-size="8" fill="${c}" fill-opacity="0.85">${labels.map(([x, y, tx, ty, t]) => `<path d="M${x} ${y}L${tx} ${ty}" stroke="${c}" stroke-opacity="0.6" stroke-width="0.8" fill="none"/><circle cx="${x}" cy="${y}" r="1.6"/><text x="${tx + (tx > x ? 2 : -2)}" y="${ty + 3}" text-anchor="${tx > x ? 'start' : 'end'}">${t}</text>`).join('')}</g>
     ${dims ? `<g stroke="${c}" stroke-opacity="0.55" stroke-width="0.8" fill="none"><path d="M${dims[0]} 118V112M${dims[1]} 118V112M${dims[0]} 115H${dims[1]}"/></g><text x="${(dims[0] + dims[1]) / 2}" y="126" font-family="monospace" font-size="8" fill="${c}" fill-opacity="0.7" text-anchor="middle">${dims[2]}</text>` : ''}
-    <text x="10" y="14" font-family="monospace" font-size="8" fill="${c}" fill-opacity="0.6">SPEC // ${id}</text>
-    <text x="${W - 10}" y="14" font-family="monospace" font-size="8" fill="${c}" fill-opacity="0.6" text-anchor="end">${d.tons} T · ${d.slots} SLOT${d.slots > 1 ? 'S' : ''}</text>
+    ${MINI ? '' : `<text x="10" y="14" font-family="monospace" font-size="8" fill="${c}" fill-opacity="0.6">SPEC // ${id}</text>
+    <text x="${W - 10}" y="14" font-family="monospace" font-size="8" fill="${c}" fill-opacity="0.6" text-anchor="end">${d.tons} T · ${d.slots} SLOT${d.slots > 1 ? 'S' : ''}</text>`}
   </svg>`;
 }
 const rect = (x, y, w, h, r = 2) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}"/>`;
@@ -110,6 +111,11 @@ function pd(id, d, c) {
   return frame(id, c, b, [[180, 40, 214, 26, 'TRACKING RADAR'], [230, 66, 244, 50, 'TWIN GUNS'], [160, 104, 120, 118, 'MOUNT']], null);
 }
 
+// small picture of the weapon itself, for lists (same drawing as the info sheet, minus the callouts)
+export function weaponThumb(id) {
+  MINI = true;
+  try { return `<span class="wthumb">${weaponArt(id)}</span>`; } finally { MINI = false; }
+}
 export function weaponArt(id0) {
   const d = WEAPONS[id0];
   if (!d) return '';

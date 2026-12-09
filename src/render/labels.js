@@ -134,17 +134,50 @@ function vertexWorld(mesh, i, out) {
   return out.applyMatrix4(mesh.matrixWorld);
 }
 
+// A skinned mesh posed once into a plain mesh in world space: ray tests against it are cheap
+// (testing the skinned mesh itself re-skins every triangle for every ray, which took ~0.5 s a mech)
+function bakedProxy(sm) {
+  const pos = sm.geometry.attributes.position, arr = new Float32Array(pos.count * 3), v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) { sm.getVertexPosition(i, v).applyMatrix4(sm.matrixWorld); arr[i * 3] = v.x; arr[i * 3 + 1] = v.y; arr[i * 3 + 2] = v.z; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+  if (sm.geometry.index) g.setIndex(sm.geometry.index);
+  for (const gr of sm.geometry.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
+  g.computeBoundingSphere(); g.computeBoundingBox();
+  const p = new THREE.Mesh(g, sm.material); p.userData.src = sm; p.updateMatrixWorld(true);
+  return p;
+}
+const pathTo = (root, node) => { const p = []; while (node && node !== root) { p.unshift(node.parent.children.indexOf(node)); node = node.parent; } return p; };
+const follow = (root, path) => path.reduce((n, i) => n?.children[i], root);
+const PLACED = {}; // chassis -> placements worked out once, reused for every later copy of that mech
+
+function makeLabel(sym, w, ht) {
+  const q = new THREE.Mesh(new THREE.PlaneGeometry(w, ht), material(sym).clone()); // own copy: wrecks darken their materials
+  q.userData.isLabel = true; q.castShadow = false; q.receiveShadow = true; q.renderOrder = 3; q.frustumCulled = false;
+  return q;
+}
+
 // Stick labels onto a freshly cloned model (call before it is added to a scene / animated).
 export function addLabels(model, chassis) {
   const specs = MECH_LABELS[chassis] || MECH_LABELS[D];
   if (!specs?.length) return;
+  const known = PLACED[chassis];
+  if (known) { // same mech again: rebuild the stickers on the same parts, same local spots
+    for (const k of known) {
+      const parent = follow(model, k.path);
+      if (!parent) continue;
+      const q = makeLabel(k.sym, k.w, k.ht); q.position.copy(k.pos); q.quaternion.copy(k.quat); q.scale.copy(k.scale);
+      parent.add(q);
+    }
+    return;
+  }
+  const placed = (PLACED[chassis] = []);
   model.updateMatrixWorld(true);
   const meshes = [];
   model.traverse((o) => {
     if (!o.isMesh || o.userData.isLabel) return;
     if ([].concat(o.material).every((m) => m.userData?.fx || m.userData?.glow)) return;
-    if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingSphere(); o.computeBoundingBox?.(); }
-    meshes.push(o);
+    if (o.isSkinnedMesh) { o.skeleton.update(); meshes.push(bakedProxy(o)); } else meshes.push(o);
   });
   const box = new THREE.Box3().setFromObject(model, true), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
   const H = size.y, rc = new THREE.Raycaster();
@@ -164,7 +197,7 @@ export function addLabels(model, chassis) {
       return h.face && !(mt?.userData?.fx || mt?.userData?.glow || mt?.userData?.label);
     });
     if (!hit || !hit.face) continue;
-    const m = hit.object;
+    const m = hit.object, src = m.userData.src || m;
     const n = new THREE.Vector3().subVectors(vertexWorld(m, hit.face.b, _b), vertexWorld(m, hit.face.a, _a)).cross(_c.subVectors(vertexWorld(m, hit.face.c, _c), _a)).normalize();
     if (n.dot(out) < 0) n.negate();
     if (!(n.lengthSq() > 0.5) || n.dot(out) < 0.35) n.lerp(out, 0.6).normalize(); // keep it facing outwards on odd faces
@@ -203,18 +236,33 @@ export function addLabels(model, chassis) {
     }
     if (!best) continue;
     const { w, ht, lift } = best;
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(w, ht), material(sym).clone()); // own copy: wrecks darken their materials
-    q.userData.isLabel = true; q.castShadow = false; q.receiveShadow = true; q.renderOrder = 3; q.frustumCulled = false;
+    const q = makeLabel(sym, w, ht);
     q.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, yA, n));
     q.position.copy(best.ctr).addScaledVector(n, lift);
     // parent to whatever carries that surface: the bone with the most weight, or the mesh's own node
-    let parent = m;
-    if (m.isSkinnedMesh) {
-      const si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight;
+    let parent = src;
+    if (src.isSkinnedMesh) {
+      const si = src.geometry.attributes.skinIndex, sw = src.geometry.attributes.skinWeight;
       let best = -1, bw = -1;
       for (let k = 0; k < 4; k++) { const wgt = sw.getComponent(hit.face.a, k); if (wgt > bw) { bw = wgt; best = si.getComponent(hit.face.a, k); } }
-      parent = m.skeleton.bones[best] || m;
+      parent = src.skeleton.bones[best] || src;
     }
     parent.attach(q); // q's transform is in world space; attach converts it into the part's own space
+    placed.push({ sym, w, ht, path: pathTo(model, parent), pos: q.position.clone(), quat: q.quaternion.clone(), scale: q.scale.clone() });
   }
+  for (const p of meshes) if (p.userData.src) p.geometry.dispose();
+}
+
+// Work out every mech's label spots in the background (one mech per idle moment), so the first
+// battle or dossier doesn't pause for it. make(id) returns a fresh copy of that mech, or null.
+export function warmLabels(ids, make) {
+  const queue = ids.filter((id) => !PLACED[id]);
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 60));
+  const next = () => {
+    const id = queue.shift();
+    if (!id) return;
+    if (!PLACED[id]) { try { const m = make(id); if (m) addLabels(m, id); } catch (e) { console.warn('labels', id, e); } }
+    idle(next, { timeout: 500 });
+  };
+  idle(next, { timeout: 1500 });
 }

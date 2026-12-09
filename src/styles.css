@@ -926,3 +926,7 @@ button.chip { cursor: pointer; font: inherit; color: inherit; }
 .flyer { transition: opacity 0.18s; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.6)); }
 @media (prefers-reduced-motion: reduce) { .olayer.ofade, .olayer.ofade-out { animation: none; } }
 .scrflash { position: fixed; inset: 0; z-index: 30; pointer-events: none; background: radial-gradient(circle at 50% 45%, rgba(255, 236, 190, 0.95), rgba(255, 150, 50, 0.45) 55%, rgba(255, 110, 30, 0.12)); mix-blend-mode: screen; transition: opacity 0.65s ease-out; }
+/* weapon pictures in armoury / shop rows */
+.wthumb { flex: 0 0 auto; width: 88px; display: block; }
+.wthumb .wart.mini { margin: 0; border-radius: 6px; border-color: rgba(196, 206, 216, 0.18); }
+.srow.mk .mkb { padding-left: 96px; }

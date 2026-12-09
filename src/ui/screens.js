@@ -85,12 +85,16 @@ export class Screens {
   mechInfo(id, unit = null, from = null) {
     const pic = from && (from.matches('img.thumb') ? from : from.querySelector('img.thumb'));
     const layer = this.overlay(unit ? 'Mech status' : 'Mech dossier', dossierHTML(id, unit), pic, '.dview');
-    hydrateViewers(layer);
+    // the 3D viewer takes a moment to build: start it once the picture has landed, so the glide stays smooth
+    setTimeout(() => { if (layer.isConnected) hydrateViewers(layer); }, layer._fly ? FLY_MS + 20 : 0);
   }
   compare() { this.overlay('Compare mechs', compareHTML()); }
   weaponInfo(id, ctx, from = null) {
-    const pic = from && (from.querySelector('.wic') || from.closest('tr, .srow')?.querySelector('.wic'));
-    this.overlay('Weapon info', weaponInfoHTML(id, ctx), pic, '.wi-head .wic');
+    // the weapon's picture glides up into the big blueprint; elsewhere (no picture) the icon goes to the header
+    const row = from && (from.matches('.srow, tr') ? from : from.closest('tr, .srow'));
+    const art = row?.querySelector('.wthumb svg');
+    const pic = art || row?.querySelector('.wic') || from?.querySelector?.('.wic');
+    this.overlay('Weapon info', weaponInfoHTML(id, ctx), pic, art ? '.wi .wart' : '.wi-head .wic');
   }
 
   // ---------------------------------------------------------------- title
