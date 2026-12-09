@@ -203,7 +203,7 @@ export function dossierHTML(id, unit = null) {
   }
   return `<div class="dossier">
     <div class="dhead">
-      ${img ? `<img class="dimg" src="${img}" alt="">` : ''}
+      <div class="dview dimg" data-mech="${id}" title="Tap to view full screen">${img ? `<img src="${img}" alt="">` : ''}<span class="dzoom">⤢</span></div>
       <div>
         <div class="label">${m.code} · ${weightClass(m.tons)} · ${m.tons} tons</div>
         <h2 class="neon">${esc(m.name.toUpperCase())}</h2>${live && (u.name !== m.name || Object.keys(u.upgrades || {}).length || u.weapons.some((x) => x.id.includes('~'))) ? `<div class="k" style="color:var(--cyan)">${u.name !== m.name ? `Variant: ${esc(u.name.replace(/^.*\((.*)\)$/, '$1'))}` : 'Custom'}${Object.keys(u.upgrades || {}).length || u.weapons.some((x) => x.id.includes('~')) ? ' · custom loadout' : ''}</div>` : ''}

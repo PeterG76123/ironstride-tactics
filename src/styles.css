@@ -883,3 +883,16 @@ html, body { background: var(--bg); }
 .xsteps, .xsum { margin: 6px 0; padding-left: 20px; line-height: 1.5; font-size: 13px; }
 .xsum { color: var(--dim); }
 .xmsg { margin-top: 6px; }
+
+/* ---- live 3D mech view: dossier box and full screen ---- */
+.dview { position: relative; overflow: hidden; cursor: zoom-in; display: grid; place-items: center; }
+.dview > img { width: 100%; height: 100%; object-fit: contain; }
+.dview.live > img { display: none; }
+.dview .mv-canvas { width: 100% !important; height: 100% !important; display: block; touch-action: none; }
+.dview .dzoom { position: absolute; right: 6px; bottom: 4px; font-size: 14px; color: #dfe6ec; opacity: 0.75; text-shadow: 0 1px 2px #000; pointer-events: none; }
+.mv-full { position: fixed; inset: 0; z-index: 60; background: radial-gradient(ellipse at 50% 55%, #2a3038 0%, #12151a 70%); display: flex; flex-direction: column; animation: screenIn 0.25s ease-out; }
+.mv-full .mv-stage { position: absolute; inset: 0; }
+.mv-full .mv-stage .mv-canvas { width: 100% !important; height: 100% !important; display: block; touch-action: none; }
+.mv-full .mv-top { position: relative; z-index: 1; margin: calc(8px + var(--safe-t)) 8px 0; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; background: rgba(5, 6, 13, 0.7); }
+.mv-full .mv-bot { position: absolute; z-index: 1; left: 8px; right: 8px; bottom: calc(10px + var(--safe-b)); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.mv-full .mv-bot .hint { width: 100%; text-align: center; text-shadow: 0 1px 2px #000; }

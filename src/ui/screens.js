@@ -19,6 +19,7 @@ import { pickForce, loadCareer, ownedCount, freeUnlocked, FREE_UNLOCK_MECHS, ran
 import { esc } from './hud.js';
 import { OBJ_TYPES } from '../engine/objectives.js';
 import { transferMenu } from '../transfer.js';
+import { hydrateViewers } from './mechviewer.js';
 
 const h = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const PLAYER_NAMES = ['Vex', 'Rook', 'Ash', 'Nova', 'Kade', 'Juno', 'Sable', 'Tycho'];
@@ -76,7 +77,7 @@ export class Screens {
       p.insertAdjacentHTML('afterbegin', gripHTML());
     });
   }
-  mechInfo(id, unit = null) { this.overlay(unit ? 'Mech status' : 'Mech dossier', dossierHTML(id, unit)); }
+  mechInfo(id, unit = null) { const layer = this.overlay(unit ? 'Mech status' : 'Mech dossier', dossierHTML(id, unit)); hydrateViewers(layer); }
   compare() { this.overlay('Compare mechs', compareHTML()); }
   weaponInfo(id, ctx) { this.overlay('Weapon info', weaponInfoHTML(id, ctx)); }
 
