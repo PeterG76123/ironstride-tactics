@@ -901,3 +901,6 @@ html, body { background: var(--bg); }
 .seg.ctabs { margin: 4px 0 2px; }
 .seg.ctabs .btn { flex: 1; padding: 4px 2px; font-size: 10px; letter-spacing: 0.03em; }
 button.chip { cursor: pointer; font: inherit; color: inherit; }
+
+/* Mech Lab: the way out sits alone at the top right */
+.lab .labback { flex: none; align-self: flex-start; line-height: 1.15; padding: 7px 12px; background: linear-gradient(180deg, #343a42, #1b1e23); border: 1px solid var(--amber); color: var(--amber); text-shadow: none; box-shadow: 0 2px 0 #000, inset 0 1px 0 rgba(255, 255, 255, 0.08); }
