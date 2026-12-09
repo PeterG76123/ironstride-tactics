@@ -244,7 +244,7 @@ export const MECH_UNLOCK = [
   [0, ['skitter', 'drifter', 'needle', 'vesper', 'glint', 'halberd']],
   [3, ['bounder', 'mantis', 'arbiter']],
   [8, ['bastion', 'warden']],
-  [15, ['ravager', 'monolith', 'juggernaut']],
+  [15, ['ravager', 'monolith', 'rampart', 'juggernaut']],
   [25, ['hammerfall']],
 ];
 export const mechUnlockAt = (id) => MECH_UNLOCK.find(([, l]) => l.includes(id))?.[0] ?? 0;

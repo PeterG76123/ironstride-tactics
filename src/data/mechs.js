@@ -81,6 +81,12 @@ export const MECHS = {
     weapons: [['HION', 'RA'], ['ION', 'LA'], ['SK10', 'LT'], ['MLAS', 'RT'], ['MLAS', 'RT'], ['MLAS', 'CT']], ammo: { SK10: 1 },
     model: { legs: 'human', torso: 'tall', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'top', bulk: 1.25 },
   },
+  rampart: {
+    name: 'Rampart', code: 'RMP-95', tons: 95, walk: 3, jump: 0, sinks: 14, arms: true,
+    role: 'Siege Tank', desc: 'A gun turret on two armoured tracks. A siege autocannon for anything that comes close, rotary cannons on both arms and a seeker battery over each shoulder for everything else.',
+    weapons: [['AC20', 'RT'], ['AC2', 'LA'], ['SK10', 'LA'], ['AC2', 'RA'], ['SK10', 'RA']], ammo: { AC20: 2, AC2: 1, SK10: 2 },
+    model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.4 },
+  },
   juggernaut: {
     name: 'Juggernaut', code: 'JGN-100', tons: 100, walk: 3, jump: 0, sinks: 19, arms: true,
     role: 'Assault', desc: 'The heaviest frame in service. A rail gun, a seeker battery and enough armor to walk through a city.',
@@ -94,5 +100,5 @@ export const MECHS = {
     model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.5 },
   },
 };
-export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'vesper', 'glint', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'juggernaut', 'hammerfall'];
+export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'vesper', 'glint', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'rampart', 'juggernaut', 'hammerfall'];
 export function weightClass(tons) { return tons < 40 ? 'LIGHT' : tons < 60 ? 'MEDIUM' : tons < 80 ? 'HEAVY' : 'ASSAULT'; }

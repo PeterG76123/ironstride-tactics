@@ -9,7 +9,8 @@ import { buildArbiter } from './arbiter.js';
 import { buildDrifter } from './drifter.js';
 import { buildGlint } from './glint.js';
 import { buildHammerfall } from './hammerfall.js';
-const BUILT = { bounder: buildBounder, arbiter: buildArbiter, drifter: buildDrifter, glint: buildGlint, hammerfall: buildHammerfall };
+import { buildRampart } from './rampart.js';
+const BUILT = { rampart: buildRampart, bounder: buildBounder, arbiter: buildArbiter, drifter: buildDrifter, glint: buildGlint, hammerfall: buildHammerfall };
 
 export const assets = { models: {}, anims: {}, textures: {}, loaded: false };
 const BASE = import.meta.env.BASE_URL + 'assets/';
