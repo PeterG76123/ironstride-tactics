@@ -2,7 +2,7 @@
 import { settings } from './settings.js';
 import { makeRng } from './engine/rng.js';
 
-let ctx = null, master, sfxBus, musicBus, voiceBus, noiseBuf, comp, delaySend;
+let ctx = null, master, sfxBus, musicBus, voiceBus, noiseBuf, comp, delaySend, fileGain;
 let active = 0;
 const MAX_VOICES = 28;
 
@@ -24,6 +24,9 @@ export function initAudio() {
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
   d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(musicBus);
   delaySend = d;
+  // streamed songs go through their own gain: phone browsers ignore <audio>.volume
+  fileGain = ctx.createGain(); fileGain.gain.value = Math.min(1, settings.music * settings.master); fileGain.connect(ctx.destination);
+  if (fileEl) routeFile(fileEl);
   noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const data = noiseBuf.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -32,6 +35,7 @@ export function initAudio() {
   try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch { /* */ }
 }
 export function applyVolumes() {
+  syncFile();
   if (!ctx) return;
   master.gain.value = settings.master;
   sfxBus.gain.value = settings.sfx;
@@ -40,7 +44,8 @@ export function applyVolumes() {
 }
 // pause everything while the game is in the background (tab hidden or Android app paused)
 export function suspendAudio(s) {
-  if (fileEl) { if (s) fileEl.pause(); else fileEl.play().catch(() => {}); }
+  suspended = s;
+  if (fileEl) { if (s) fileEl.pause(); else syncFile(); }
   if (!ctx) return;
   if (s) ctx.suspend(); else ctx.resume();
 }
@@ -433,16 +438,32 @@ export function playMusic(idx) {
 }
 function playFileMusic(idx) {
   // same file (title and menus share one song): keep it going, and start it if autoplay blocked it earlier
-  if (fileEl && seq?.file && fileEl.dataset.src === FILE_MUSIC[idx]) { seq.idx = idx; if (fileEl.paused && !document.hidden) fileEl.play().catch(() => {}); return; }
+  if (fileEl && seq?.file && fileEl.dataset.src === FILE_MUSIC[idx]) { seq.idx = idx; syncFile(); return; }
   stopMusic();
   fileEl = new Audio(FILE_MUSIC[idx]);
   fileEl.dataset.src = FILE_MUSIC[idx];
   fileEl.loop = !TRACKS[idx]?.once;
-  fileEl.volume = Math.min(1, settings.music * settings.master);
-  fileEl.play().catch(() => {});
   seq = { idx, file: true, timer: null };
+  if (ctx) routeFile(fileEl);
+  syncFile();
 }
-export function updateMusicVolume() { if (fileEl) fileEl.volume = Math.min(1, settings.music * settings.master); applyVolumes(); }
+let suspended = false;
+const musicLevel = () => settings.music * settings.master;
+function routeFile(el) {
+  if (el.routed || !ctx || !fileGain) return;
+  try { ctx.createMediaElementSource(el).connect(fileGain); el.routed = true; } catch { /* stays on element volume */ }
+}
+// Apply the Music/Master sliders to the streamed song: volume through the gain node where
+// possible, and pause it outright at zero so "off" is really off on every device.
+function syncFile() {
+  if (!fileEl) return;
+  const lvl = Math.min(1, musicLevel());
+  if (fileEl.routed) { fileEl.volume = 1; fileGain.gain.setTargetAtTime(lvl, ctx.currentTime, 0.03); }
+  else fileEl.volume = lvl;
+  if (lvl < 0.005) { if (!fileEl.paused) fileEl.pause(); }
+  else if (fileEl.paused && !fileEl.ended && !suspended && !document.hidden) fileEl.play().catch(() => {});
+}
+export function updateMusicVolume() { syncFile(); applyVolumes(); }
 export function stopMusic() {
   if (seq) { if (seq.timer) clearInterval(seq.timer); seq = null; }
   if (fileEl) { fileEl.pause(); fileEl = null; }

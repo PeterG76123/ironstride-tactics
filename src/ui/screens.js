@@ -253,7 +253,7 @@ export class Screens {
 
   // ---------------------------------------------------------------- options
   options(back, inBattle = false) {
-    const slider = (k, label) => `<div class="opt"><span class="label">${label}</span><input type="range" min="0" max="1" step="0.05" value="${settings[k]}" data-k="${k}"><span class="v">${Math.round(settings[k] * 100)}</span></div>`;
+    const slider = (k, label) => `<div class="opt"><span class="label">${label}</span><input type="range" min="0" max="1" step="0.05" value="${settings[k]}" data-k="${k}"><span class="v">${settings[k] > 0 ? Math.round(settings[k] * 100) : 'Off'}</span></div>`;
     const seg = (k, label, opts) => `<div class="opt"><span class="label">${label}</span><div class="seg" style="grid-column: span 2">${opts.map(([v, l]) => `<button class="btn small ${settings[k] === v ? 'on' : ''}" data-go="set" data-arg="${k}:${v}">${l}</button>`).join('')}</div></div>`;
     const tog = (k, label) => seg(k, label, [[true, 'On'], [false, 'Off']]);
     this.set(`<div class="screen scroll ${inBattle ? '' : ''}" style="${inBattle ? 'background:rgba(0,0,0,.6)' : ''}"><div class="sheet panel">
@@ -284,7 +284,7 @@ export class Screens {
     });
     this.el.querySelectorAll('input[type=range]').forEach((inp) => inp.addEventListener('input', () => {
       settings[inp.dataset.k] = +inp.value;
-      inp.nextElementSibling.textContent = Math.round(inp.value * 100);
+      inp.nextElementSibling.textContent = +inp.value > 0 ? Math.round(inp.value * 100) : 'Off';
       applyVolumes(); updateMusicVolume();
     }));
   }
