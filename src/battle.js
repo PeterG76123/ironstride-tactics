@@ -9,6 +9,7 @@ import { key, distance, neighbor, dirToward, DIRS, DIR_NAMES, wrapDir } from './
 import { walkMP, runMP, jumpMP, isOperational, dissipation, LOC_NAMES, shutdownNeed, healthFrac, heatEffects, heatMovePenalty, legsLost, slotHit, standBlock } from './engine/unit.js';
 import { prob2d6 } from './engine/rng.js';
 import { WEAPONS } from './data/weapons.js';
+import { MECHS, weightClass } from './data/mechs.js';
 import { TERRAIN } from './data/terrain.js';
 import { hexWorld } from './render/board.js';
 import { play, playMusic, MUSIC, BATTLE_MUSIC, radio } from './audio.js';
@@ -1075,7 +1076,10 @@ export class Battle {
           break;
         case 'fall': {
           const u = st.units[e.unit];
-          await units.animateFall(e.unit, e.facing); play('fall');
+          const cls = { LIGHT: 'Light', MEDIUM: 'Medium', HEAVY: 'Heavy', ASSAULT: 'Assault' }[weightClass(MECHS[u.chassis]?.tons || 50)];
+          play('grind' + cls);
+          await units.animateFall(e.unit, e.facing, { shake: { Light: 0.8, Medium: 1, Heavy: 1.4, Assault: 1.9 }[cls] });
+          play('fall' + cls);
           if (settings.combatReports) hud.report(`${esc(u.name.toUpperCase())} FALLS`, [`Takes <span class="big">${e.dmg} damage</span> crashing down`], u.side === this.playerSide ? 'en' : 'pl');
           else hud.floater(view, V(e.unit).worldPoint(0.6), `FELL −${e.dmg}`, 'crit');
           await wait(450);

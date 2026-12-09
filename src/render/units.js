@@ -166,6 +166,17 @@ export class UnitView {
     if (instant) { this.body.rotation.x = target; this.body.position.y = p ? 0.25 : 0; return Promise.resolve(); }
     return this.units.tween(0.5, (k) => { this.body.rotation.x = target * k + this.body.rotation.x * (1 - k); this.body.position.y = (p ? 0.25 : 0) * k; });
   }
+  topple() {
+    if (this.dead) return Promise.resolve();
+    this.prone = true;
+    const target = -Math.PI / 2.2, x0 = this.body.rotation.x, lean = -0.16;
+    return this.units.tween(1.1, (k) => { // linear: easing is built into the curve
+      let a, y = 0;
+      if (k < 0.5) { const s = k / 0.5; a = x0 + lean * s * s + Math.sin(s * Math.PI * 3) * 0.035 * s; } // straining, wobbling
+      else { const s = (k - 0.5) / 0.5, e = s * s; a = x0 + lean + (target - x0 - lean) * e; y = 0.25 * e; } // over it goes
+      this.body.rotation.x = a; this.body.position.y = y;
+    }, false);
+  }
   update(dt, t) {
     if (this.mixer) this.mixer.update(dt);
     else if (this.proc) {
@@ -326,14 +337,15 @@ export class Units {
     }
     v.busy = false;
   }
-  async animateFall(id, facing) {
+  // Fall over: teeter 0-0.55 s (grinding steel), topple with gravity, impact at 1.1 s (normal speed).
+  async animateFall(id, facing, opts = {}) {
     const v = this.views.get(id);
     if (!v) return;
     const from = v.root.rotation.y, to = facingAngle(facing);
     v.play('HitRecieve_1', 0.05, true);
     this.tween(0.4, (k) => { v.root.rotation.y = lerpAngle(from, to, k); });
-    await v.setProne(true);
-    this.view.rig.shake(0.18);
+    await v.topple();
+    this.view.rig.shake(0.18 * (opts.shake || 1));
   }
   flinch(id) {
     const v = this.views.get(id);

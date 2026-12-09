@@ -98,7 +98,9 @@ export const SOUNDS = {
   step: { urls: v('step', 4), gain: 0.7 }, stepHeavy: { urls: [...v('stomp', 1), ...v('step', 4)], gain: 0.9 },
   servo: { urls: v('servo', 3), gain: 0.6 }, stand: v('stand', 1),
   shutdown: v('shutdown', 2), startup: v('startup', 2), alarm: { urls: v('alarm', 2), gain: 0.55 }, heatwarn: v('heat', 1),
-  dice: { urls: v('dice', 3), gain: 0.8 }, fall: v('fall', 3),
+  dice: { urls: v('dice', 3), gain: 0.8 },
+  // mech falling over, per weight class: grinding steel as it topples, then the crash (tools/make-fall-sfx.py)
+  ...Object.fromEntries(['Light', 'Medium', 'Heavy', 'Assault'].flatMap((c) => [['fall' + c, v('fall' + c, 3)], ['grind' + c, { urls: v('grind' + c, 2), gain: 0.85 }]])),
   ui: [S + 'click_001.ogg', S + 'click_002.ogg'],
   select: [S + 'select_001.ogg', S + 'select_002.ogg'],
   confirm: [S + 'confirmation_001.ogg', S + 'confirmation_002.ogg'],
