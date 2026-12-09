@@ -66,17 +66,21 @@ app.showBackdrop = (on) => {
   view.rig.auto = { yawSpeed: 0.06 };
 };
 app.startBattle = (cfg, onEnd) => {
+  // kept so a lost battle can be retried from its results screen
+  app.lastBattle = { cfg: structuredClone(cfg), onEnd };
   app.screens.clear();
   app.showBackdrop(false);
   app.battle.start(cfg, onEnd);
 };
 app.startNetBattle = (m, net, side, onEnd) => {
+  app.lastBattle = null;
   app.screens.clear();
   app.showBackdrop(false);
   if (m.cfg) app.battle.start(m.cfg, onEnd, { net, side });
   else app.battle.resume(m.state, onEnd, { net, side });
 };
 app.resume = (state) => {
+  app.lastBattle = null;
   app.screens.clear();
   app.showBackdrop(false);
   const mode = state.meta?.mode;

@@ -205,14 +205,17 @@ export class Screens {
     this.app.battle.stop();
     this.app.showBackdrop(true);
     const win = state.winner === side;
+    // lost or drawn: offer the same battle again (same map, same enemies), if we started it here
+    const last = this.app.lastBattle;
+    const retry = !win && !!last && !this.app.battle.net;
     const rows = state.units.map((u) => `<tr><td style="color:${u.side ? 'var(--red)' : 'var(--cyan)'}">${esc(u.name)}</td><td>${esc(u.pilot.name)}</td><td>${u.destroyed ? 'Destroyed' : u.exited ? 'Exited' : Math.round(Object.values(u.struct).reduce((a, b) => a + b, 0) / Object.values(u.structStart).reduce((a, b) => a + b, 0) * 100) + '%'}</td><td>${u.pilot.kills}</td></tr>`).join('');
     this.set(`<div class="screen scroll"><div class="sheet panel">
       <div class="result-title ${win ? 'win' : 'lose'}">${win ? 'VICTORY' : state.winner === -1 ? 'DRAW' : 'DEFEAT'}</div>
       <div class="hint">${esc(state.overReason)} · ${state.turn} rounds</div>
       ${notes.length ? `<div class="panel" style="padding:10px">${notes.map((n) => `<div class="brief" style="font-size:14px">▸ ${esc(n)}</div>`).join('')}</div>` : ''}
       <table class="stats"><tr><th>Mech</th><th>Pilot</th><th>Status</th><th>Kills</th></tr>${rows}</table>
-      <div class="actions"><button class="btn" data-go="menu">Main Menu</button><button class="btn primary" data-go="next">Continue ▸</button></div>
-    </div></div>`, { menu: () => this.title(), next });
+      <div class="actions"><button class="btn" data-go="menu">Main Menu</button>${retry ? `<button class="btn" data-go="next">Continue ▸</button><button class="btn primary" data-go="retry">↻ Retry mission</button>` : '<button class="btn primary" data-go="next">Continue ▸</button>'}</div>
+    </div></div>`, { menu: () => this.title(), next, retry: () => { play('ui'); this.app.startBattle(structuredClone(last.cfg), last.onEnd); } });
   }
 
   // ---------------------------------------------------------------- pause

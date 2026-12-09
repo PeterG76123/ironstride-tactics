@@ -83,7 +83,7 @@ export class CareerUI {
       const c = this.c;
       const paid = won && K.payTraining(c);
       if (won) { settings.trainingDone = true; saveSettings(); }
-      this.s.results(state, () => (c ? this.hub() : this.s.title()), won ? [`Training complete.${paid ? ` ${cr(K.TRAINING_PAY)} paid to your account.` : ''}`] : ['The simulator reset. You can retry from the career hub.']);
+      this.s.results(state, () => (c ? this.hub() : this.s.title()), won ? [`Training complete.${paid ? ` ${cr(K.TRAINING_PAY)} paid to your account.` : ''}`] : ['The simulator reset. Tap Retry mission to run it again.']);
     });
   }
 
@@ -324,7 +324,7 @@ export class CareerUI {
       ${d.lines.length ? `<div class="panel" style="padding:10px">${d.lines.map((l) => `<div class="brief" style="font-size:14px">▸ ${esc(l)}</div>`).join('')}</div>` : ''}
       ${salv ? `<h3>Salvage: claim one wreck</h3><div class="cards">${[...new Set(d.salvage)].map((ch) => this.mechCard(ch, `<div class="row" style="gap:6px;margin-top:6px"><button class="btn small primary" data-go="keep" data-arg="${ch}" ${c.credits >= K.salvageKeepCost(ch) ? '' : 'disabled'}>Rebuild ${cr(K.salvageKeepCost(ch))}</button><button class="btn small" data-go="scrap" data-arg="${ch}">Sell +${cr(K.salvageSellValue(ch))}</button></div>`, false, '', ch)).join('')}</div>` : ''}
       ${noSalv ? `<h3>Salvage</h3><div class="hint">${noSalv}</div>` : ''}
-      <div class="actions">${salv ? '<button class="btn" data-go="skip">Skip salvage</button>' : ''}<button class="btn" data-go="replay" ${salv ? 'disabled' : ''}>↻ Replay mission</button><button class="btn primary" data-go="next" ${salv ? 'disabled' : ''}>Continue ▸</button></div>
+      <div class="actions">${salv ? '<button class="btn" data-go="skip">Skip salvage</button>' : ''}${d.won ? `<button class="btn" data-go="replay" ${salv ? 'disabled' : ''}>↻ Replay mission</button><button class="btn primary" data-go="next" ${salv ? 'disabled' : ''}>Continue ▸</button>` : '<button class="btn" data-go="next">Continue ▸</button><button class="btn primary" data-go="replay">↻ Retry mission</button>'}</div>
     </div></div>`, {
       keep: (ch) => { const was = K.freeUnlocked(); const e = K.claimSalvage(this.c, ch, true); if (e) { play('error'); return; } d.claimed = true; d.lines.push(`Rebuilt a ${MECHS[ch].name} for your hangar.`); d.unlocked = d.unlocked || (!was && K.freeUnlocked()); this.debriefRender(); },
       scrap: (ch) => { K.claimSalvage(this.c, ch, false); d.claimed = true; d.lines.push(`Sold the ${MECHS[ch].name} wreck for ${cr(K.salvageSellValue(ch))}.`); this.debriefRender(); },
