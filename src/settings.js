@@ -2,7 +2,7 @@
 const KEY = 'ironstride-tactics-settings';
 const DEFAULTS = {
   master: 0.8, music: 0.6, sfx: 0.85,
-  killCam: false, // replay window for limbs blown off and kills (still being tuned: off by default)
+  killCam: true, // replay window for limbs blown off and kills
   animSpeed: 1, // 1 normal, 2 fast, 4 very fast
   showDice: true,
   combatReports: false, // per-volley summary cards (kept, off by default)
@@ -24,6 +24,8 @@ const DEFAULTS = {
 };
 export const settings = { ...DEFAULTS };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* ignore */ }
+// One-time switch-on: the kill cam was off by default while in testing; turn it on once for everyone.
+if (!settings.killCamOn) { settings.killCam = true; settings.killCamOn = 1; try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* ignore */ } }
 export function saveSettings() { try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* ignore */ } }
 export function resetSettings() {
   const keep = { freeUnlocked: settings.freeUnlocked, trainingDone: settings.trainingDone, lessonsDone: settings.lessonsDone, playerName: settings.playerName };
