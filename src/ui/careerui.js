@@ -14,7 +14,7 @@ import { trainingConfig } from '../tutorial.js';
 import { openAcademy } from '../lesson-coach.js';
 import { OpsMap } from './opsmap.js';
 import { MechLab } from './mechlab.js';
-import { pilotsHTML, SkillTree } from './pilots.js';
+import { pilotsHTML, SkillTree, perks } from './pilots.js';
 import { WEAPONS, WEAPON_GROUPS, weaponPrice, ammoPrice } from '../data/weapons.js';
 import { weaponThumb } from './weaponart.js';
 
@@ -247,13 +247,15 @@ export class CareerUI {
     // rescue: which of the deployed mechs starts stranded (defaults to the lightest)
     let strand = opt.strand;
     if (k.type === 'rescue' && !picked.includes(strand)) strand = picked.slice().sort((a, b) => MECHS[mech(a).chassis].tons - MECHS[mech(b).chassis].tons)[0];
-    // duel: which pilot climbs in
-    // crew: which pilots go, matched to the picked mechs in order (best pilots by default)
+    // crew: who flies each picked mech (mech uid -> pilot id). Choices made with the pilot
+    // button stick; any mech without one gets the best pilot still free.
     const ranked = c.pilots.slice().sort((a, b) => a.gunnery + a.piloting * 0.4 - (b.gunnery + b.piloting * 0.4));
-    let crew = (opt.crew || []).filter((pid) => c.pilots.some((p) => p.id === pid));
-    for (const p of ranked) if (crew.length < picked.length && !crew.includes(p.id)) crew.push(p.id);
-    crew = crew.slice(0, picked.length);
     const pilot = (pid) => c.pilots.find((p) => p.id === pid);
+    const assign = {}, used = new Set();
+    for (const u of picked) { const pid = opt.assign?.[u]; if (pilot(pid) && !used.has(pid)) { assign[u] = pid; used.add(pid); } }
+    for (const u of picked) if (!(u in assign)) { const p = ranked.find((x) => !used.has(x.id)); if (p) { assign[u] = p.id; used.add(p.id); } }
+    const crew = picked.map((u) => assign[u]);
+    const again = (more = {}) => this.keepScroll(() => this.contractScreen(id, picked, { strand, assign, ...more }));
     const myTons = picked.reduce((s, uid) => s + MECHS[mech(uid).chassis].tons, 0);
     const eTons = k.enemies.reduce((s, x) => s + MECHS[x].tons, 0);
     const limitErr = K.fitsLimit(k.limit, picked.map((u) => mech(u).chassis));
@@ -281,12 +283,11 @@ export class CareerUI {
       <div class="cards">${c.mechs.map((m) => {
         const on = picked.includes(m.uid), cond = Math.round(K.conditionFrac(m) * 100), rc = K.repairCost(m);
         const note = m.wrecked ? '' : overCap(m) ? `<div class="cl" style="color:var(--red)">Too heavy for this job (${k.limit.maxTons}t max)</div>` : !on && picked.length >= maxDeploy ? '<div class="cl" style="color:var(--cyan)">Tap to swap in</div>' : '';
-        return this.mechCard(m.chassis, `${on ? `<span class="badge">${k.type === 'rescue' && m.uid === strand ? 'SOS' : 'GO'}</span>` : ''}<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED: repair first' : `Condition ${cond}%`}</div>${note}${rc && !m.loaner ? `<button class="btn small" style="margin-top:6px;width:100%" data-go="fix" data-arg="${m.uid}" ${c.credits >= rc ? '' : 'disabled'}>🔧 Repair ${cr(rc)}</button>` : ''}`, on, m.wrecked ? '' : 'pick', m.uid, m.name ? K.variantName(m) : null);
+        return this.mechCard(m.chassis, `${on ? `<span class="badge">${k.type === 'rescue' && m.uid === strand ? 'SOS' : 'GO'}</span>` : ''}<div class="cl" style="color:${m.wrecked ? 'var(--red)' : cond < 100 ? 'var(--amber)' : 'var(--green)'}">${m.wrecked ? 'WRECKED: repair first' : `Condition ${cond}%`}</div>${note}${on && pilot(assign[m.uid]) ? (c.pilots.length > 1 ? `<button class="btn small pbtn" data-go="crew" data-arg="${m.uid}">👤 ${esc(pilot(assign[m.uid]).name)} ▾</button>` : `<div class="cl">👤 ${esc(pilot(assign[m.uid]).name)}</div>`) : ''}${rc && !m.loaner ? `<button class="btn small" style="margin-top:6px;width:100%" data-go="fix" data-arg="${m.uid}" ${c.credits >= rc ? '' : 'disabled'}>🔧 Repair ${cr(rc)}</button>` : ''}`, on, m.wrecked ? '' : 'pick', m.uid, m.name ? K.variantName(m) : null);
       }).join('')}</div>
       ${k.type === 'rescue' && picked.length >= 2 ? `<h3>Stranded mech</h3><div class="hint">This one starts powered down mid-map with a damaged leg. The rest of the lance has to reach it.</div><div class="seg">${picked.map((u) => `<button class="btn small ${u === strand ? 'on' : ''}" data-go="strand" data-arg="${u}">${esc(K.mechName(mech(u)))}</button>`).join('')}</div>` : ''}
-      ${picked.length && c.pilots.length > 1 ? `<h3>Crew</h3><div class="hint">${c.pilots.length > picked.length ? `Tap a pilot to swap them in for the last one picked.` : 'Every pilot is going.'} Pilots fly the mechs in the order shown.</div>
-        <div class="crew">${picked.map((u, i) => `<div class="crewrow"><span>${esc(K.mechName(mech(u)))}</span><b>${esc(pilot(crew[i])?.name || '—')}</b><span class="k">G${pilot(crew[i])?.gunnery}/P${pilot(crew[i])?.piloting}</span></div>`).join('')}</div>
-        ${c.pilots.length > picked.length ? `<div class="seg">${c.pilots.filter((p) => !crew.includes(p.id)).map((p) => `<button class="btn small" data-go="crewin" data-arg="${p.id}">${esc(p.name)} G${p.gunnery}/P${p.piloting}</button>`).join('')}</div>` : ''}` : ''}
+      ${picked.length && c.pilots.length > 1 ? `<h3>Crew</h3><div class="hint">Tap a mech to choose who flies it. Picking a pilot who's already in another mech swaps the two.${c.pilots.length > picked.length ? ` Staying home: ${c.pilots.filter((p) => !crew.includes(p.id)).map((p) => esc(p.name)).join(', ')}.` : ''}</div>
+        <div class="crew">${picked.map((u, i) => `<button class="crewrow" data-go="crew" data-arg="${u}"><span>${esc(K.mechName(mech(u)))}</span><b>${esc(pilot(crew[i])?.name || '—')}</b><span class="k">G${pilot(crew[i])?.gunnery}/P${pilot(crew[i])?.piloting} ▾</span></button>`).join('')}</div>` : ''}
       ${picked.some((uid) => K.conditionFrac(mech(uid)) < 1) ? '<div class="hint" style="color:var(--amber)">Some selected mechs are damaged and will start the battle that way.</div>' : ''}
       <div class="actions">${why ? `<span class="why">${esc(why)}</span>` : ''}<button class="btn primary" data-go="launch" ${why ? 'disabled' : ''}>Accept & deploy ▸</button></div>
     </div></div>`, {
@@ -297,16 +298,16 @@ export class CareerUI {
         play('confirm');
         const m = mech(+uid); // a mech that was wrecked can go now: add it if there's room
         if (!picked.includes(m.uid) && picked.length < maxDeploy && !overCap(m)) picked.push(m.uid);
-        this.keepScroll(() => this.contractScreen(id, picked, { strand, crew }));
+        again();
       },
       fixall: () => {
         let err = null;
         for (const m of fixable) err = K.repair(this.c, m.uid) || err;
         if (err) { play('error'); this.app.hud.banner(err.toUpperCase(), 'en', 1400); } else play('confirm');
-        this.keepScroll(() => this.contractScreen(id, picked, { strand, crew }));
+        again();
       },
-      strand: (u) => { play('select'); this.contractScreen(id, picked, { strand: +u, crew }); },
-      crewin: (pid) => { play('select'); const next = crew.slice(0, -1).concat(+pid); this.contractScreen(id, picked, { strand, crew: next }); },
+      strand: (u) => { play('select'); again({ strand: +u }); },
+      crew: (uid) => { play('ui'); this.choosePilot(+uid, assign, picked, () => again()); },
       pick: (uid) => {
         uid = +uid;
         const m = mech(uid);
@@ -315,8 +316,8 @@ export class CareerUI {
         if (i >= 0) picked.splice(i, 1);
         else if (picked.length < maxDeploy) picked.push(uid);
         else if (maxDeploy === 1) { picked = [uid]; play('select'); } // one slot: tapping another mech just switches
-        else return this.noPilot(id, picked, uid, maxDeploy, cheapHire);
-        this.contractScreen(id, picked, { strand, crew });
+        else return this.noPilot(id, picked, uid, maxDeploy, cheapHire, assign);
+        again();
       },
       launch: () => {
         if (why) { play('error'); return; }
@@ -327,7 +328,37 @@ export class CareerUI {
   }
 
   // Tapped a mech when every pilot already has one: offer to swap one out (or hire)
-  noPilot(id, picked, uid, maxDeploy, cheapHire) {
+  // Who flies this mech? Every pilot, with their perks and where they are now. Picking one
+  // already in another mech swaps the two.
+  choosePilot(uid, assign, picked, done) {
+    const c = this.c;
+    const m = c.mechs.find((x) => x.uid === uid);
+    const where = (pid) => picked.find((u) => assign[u] === pid);
+    const list = c.pilots.slice().sort((a, b) => a.gunnery + a.piloting * 0.4 - (b.gunnery + b.piloting * 0.4)).map((p) => {
+      const at = where(p.id), mine = at === uid;
+      const bond = (p.skills || []).includes('c2c') && (p.bond?.[m.chassis] || 0) >= 3;
+      return `<button class="pchoice panel ${mine ? 'sel' : ''}" data-p="${p.id}">
+        <div class="ph"><div><b>${esc(p.name)}</b>${p.commander ? ' <span class="tag">you</span>' : p.archetype ? ` <span class="k">${esc(p.archetype)}</span>` : ''}</div><span class="k">G${p.gunnery} / P${p.piloting}</span></div>
+        ${perks(p) ? `<div class="pperks">${perks(p)}</div>` : ''}
+        <div class="cl" style="color:${mine ? 'var(--green)' : at != null ? 'var(--amber)' : 'var(--cyan)'}">${mine ? '✓ Flying this mech' : at != null ? `In the ${esc(K.mechName(c.mechs.find((x) => x.uid === at)))}: picking swaps them` : 'Staying home'}${bond ? ' · ★ Bonded with this chassis' : ''}</div>
+      </button>`;
+    }).join('');
+    const layer = this.s.overlay(`Who flies the ${K.mechName(m)}?`, `<div class="hint">Gunnery (G) aims, Piloting (P) keeps the mech upright. Lower is better.</div><div class="plist">${list}</div>`);
+    layer.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-p]');
+      if (!b) return;
+      const pid = +b.dataset.p, from = where(pid), had = assign[uid];
+      if (from !== uid) {
+        assign[uid] = pid;
+        if (from != null) { if (had != null) assign[from] = had; else delete assign[from]; }
+        play('select');
+      } else play('ui');
+      layer.remove();
+      done();
+    });
+  }
+
+  noPilot(id, picked, uid, maxDeploy, cheapHire, assign = {}) {
     const c = this.c;
     play('ui');
     const name = (u) => K.mechName(c.mechs.find((m) => m.uid === u));
@@ -338,8 +369,8 @@ export class CareerUI {
       <div class="actions" style="flex-wrap:wrap">${picked.map((u) => `<button class="btn" data-go="swap" data-arg="${u}">Swap out ${esc(name(u))}</button>`).join('')}</div>
       <p class="hint">${lanceFull ? 'A lance fields at most 4 mechs.' : canHire ? (afford ? `Or hire another pilot (from ${cr(cheapHire)}) to send it as well.` : `Pilots cost from ${cr(cheapHire)}; you have ${cr(c.credits)}.`) : `Your barracks are full (${K.MAX_PILOTS} pilots).`}</p>
       <div class="actions"><button class="btn" data-go="ok">Cancel</button>${canHire && afford ? '<button class="btn primary" data-go="hire">Hire a pilot</button>' : ''}</div></div></div>`, {
-      ok: () => this.contractScreen(id, picked),
-      swap: (out) => this.contractScreen(id, picked.map((u) => (u === +out ? uid : u))),
+      ok: () => this.contractScreen(id, picked, { assign }),
+      swap: (out) => { const a = { ...assign }; delete a[+out]; this.contractScreen(id, picked.map((u) => (u === +out ? uid : u)), { assign: a }); },
       hire: () => this.hub('pilots'),
     });
   }

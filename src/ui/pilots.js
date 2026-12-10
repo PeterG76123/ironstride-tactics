@@ -16,7 +16,7 @@ function xpBar(p) {
   const a = XP_LEVELS[L], b = XP_LEVELS[L + 1];
   return `<div class="mini big"><i style="width:${((p.xp - a) / (b - a)) * 100}%;background:var(--cyan)"></i></div><div class="k">${(p.xp || 0).toLocaleString()} / ${b.toLocaleString()} XP to level ${L + 1}</div>`;
 }
-const perks = (p) => (p.skills || []).filter((id) => !SKILLS[id].stat).map((id) => `<span class="pperk" style="border-color:${BRANCHES[SKILLS[id].b].color}">${icon(SKILLS[id].icon, 'wic')}${esc(SKILLS[id].name)}</span>`).join('');
+export const perks = (p) => (p.skills || []).filter((id) => !SKILLS[id].stat).map((id) => `<span class="pperk" style="border-color:${BRANCHES[SKILLS[id].b].color}">${icon(SKILLS[id].icon, 'wic')}${esc(SKILLS[id].name)}</span>`).join('');
 
 export function pilotsHTML(c) {
   const full = c.pilots.length >= K.MAX_PILOTS;
