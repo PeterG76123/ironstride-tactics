@@ -17,7 +17,7 @@ import { CareerUI } from './ui/careerui.js';
 import { prerenderThumbs } from './ui/mechinfo.js';
 import { installDrag } from './ui/drag.js';
 installDrag();
-import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, BATTLE_MUSIC, audioReady, suspendAudio } from './audio.js';
+import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, BATTLE_MUSIC, audioReady, suspendAudio, wakeAudio } from './audio.js';
 import { MANIFEST, SOUNDS, MUSIC_FILES, VOICES, MECH_BODIES } from './manifest.js';
 import { settings } from './settings.js';
 import { createBattle } from './engine/game.js';
@@ -100,7 +100,7 @@ app.applySettings = () => {
 
 // Audio needs a user gesture before it can start
 const unlock = async () => {
-  if (audioReady()) return;
+  if (audioReady()) { wakeAudio(true); return; }
   initAudio();
   applyVolumes();
   setMusicFiles(Object.fromEntries(Object.entries(MUSIC_FILES).map(([k, v]) => [k, BASE + v])));
@@ -116,6 +116,10 @@ setMusicFiles(Object.fromEntries(Object.entries(MUSIC_FILES).map(([k, v]) => [k,
 playMusic(MUSIC.title);
 window.addEventListener('pointerdown', unlock, { capture: true });
 window.addEventListener('keydown', unlock, { capture: true });
+// iPhones count only the end of a touch as the tap that may restart sound
+for (const ev of ['pointerup', 'touchend']) window.addEventListener(ev, () => wakeAudio(true), { capture: true, passive: true });
+window.addEventListener('pageshow', () => wakeAudio());
+window.addEventListener('focus', () => wakeAudio());
 document.addEventListener('visibilitychange', () => { if (document.hidden) app.battle.save(); suspendAudio(document.hidden); });
 window.__appPause = (paused) => { if (paused) app.battle.save(); suspendAudio(paused); }; // called by the Android wrapper
 

@@ -31,6 +31,11 @@ export function initAudio() {
   const data = noiseBuf.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   applyVolumes();
+  // Another app taking the sound (a video, a call, a voice note) leaves the context
+  // 'interrupted' or 'suspended'. Try again once it hands the sound back.
+  const c = ctx;
+  c.onstatechange = () => { if (c === ctx && c.state !== 'running' && c.state !== 'closed' && !suspended) setTimeout(wakeAudio, 400); };
+  ctxClock = -1; ctxStuck = 0; ctxDead = false;
   // unlock speech on iOS
   try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch { /* */ }
 }
@@ -42,12 +47,42 @@ export function applyVolumes() {
   musicBus.gain.value = settings.music * 0.55;
   voiceBus.gain.value = 0.9;
 }
+// Bring the sound back after something else took it. Called on every tap (iPhones only let a tap
+// restart audio), when the page is shown again, and when the context changes state by itself.
+// A context that claims to run but whose clock has stopped is dead: build a fresh one.
+let ctxClock = -1, ctxStuck = 0, ctxDead = false;
+export function wakeAudio(fromTap = false) {
+  if (!ctx || suspended || document.hidden) return;
+  if (ctxDead && fromTap) { rebuildContext(); return; }
+  if (ctx.state !== 'running') {
+    const c = ctx;
+    try { c.resume().catch(() => {}); } catch { /* */ }
+    // a tap that can't wake it means the context is stuck: the next tap starts a fresh one
+    if (fromTap) setTimeout(() => { if (c === ctx && c.state !== 'running' && c.state !== 'closed' && !suspended && !document.hidden) ctxDead = true; }, 800);
+  }
+  syncFile();
+}
+function rebuildContext() {
+  console.warn('[audio] sound stopped: rebuilding the audio context');
+  const old = ctx;
+  ctx = null;
+  try { old.onstatechange = null; old.close().catch(() => {}); } catch { /* */ }
+  initAudio();
+  // decoded samples are plain buffers and play in the new context; the song needs a new player
+  if (fileEl) { fileEl.routed = false; rebuildFile('new context'); }
+  if (seq && !seq.file) { const idx = seq.idx; stopMusic(); playMusic(idx); }
+}
+setInterval(() => {
+  if (!ctx || suspended || document.hidden || ctx.state !== 'running') { ctxClock = -1; ctxStuck = 0; return; }
+  if (ctx.currentTime === ctxClock) { if (++ctxStuck >= 2) ctxDead = true; }
+  else { ctxClock = ctx.currentTime; ctxStuck = 0; ctxDead = false; }
+}, 1500);
 // pause everything while the game is in the background (tab hidden or Android app paused)
 export function suspendAudio(s) {
   suspended = s;
   if (fileEl) { if (s) fileEl.pause(); else syncFile(); }
   if (!ctx) return;
-  if (s) ctx.suspend(); else ctx.resume();
+  if (s) { ctxClock = -1; ctxStuck = 0; try { ctx.suspend().catch(() => {}); } catch { /* */ } } else wakeAudio();
 }
 
 // ------------------------------------------------------------------ primitives
