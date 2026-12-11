@@ -14,7 +14,7 @@ import { Screens, VERSION_TEXT } from './ui/screens.js';
 import { Battle } from './battle.js';
 import { Multiplayer } from './ui/mp.js';
 import { CareerUI } from './ui/careerui.js';
-import { prerenderThumbs } from './ui/mechinfo.js';
+import { prerenderThumbs, preloadSpins } from './ui/mechinfo.js';
 import { installDrag } from './ui/drag.js';
 import { PerfHud } from './ui/perfhud.js';
 installDrag();
@@ -136,6 +136,7 @@ loadAssets(MANIFEST, (f) => { bar.style.width = Math.round(f * 100) + '%'; }).th
     assets.models[k]?.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) if (!m.userData.toned) { m.color.lerp(new THREE.Color(0x8a7a4e), 0.4).multiplyScalar(0.8); m.userData.toned = true; } });
   }
   prerenderThumbs();
+  preloadSpins(); // the market turntables download in the background while the title screen waits
   // label placements for every mech, worked out quietly while the title screen waits
   warmLabels(MECH_ORDER, (id) => { const b = MECH_BODIES[id], src = b && assets.models[b.model]; if (!src) return null; const m = cloneModel(src); m.scale.x *= b.wide || 1; m.scale.z *= b.wide || 1; return m; });
   // intro screen: the key art waits for a tap (which also switches the sound on)

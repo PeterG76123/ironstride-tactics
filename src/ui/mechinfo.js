@@ -196,19 +196,39 @@ function spinTick() {
 }
 // Swap every still portrait marked data-spin inside `root` for its turntable as each
 // pre-rendered sheet arrives (a mech without a sheet just keeps its still), and start the ticker.
+// Fetch and decode one turntable sheet (once); the market shows it the moment this resolves.
+const spinLoads = new Map();
+const keep = []; // decoded sheets held here so the browser keeps them ready
+function loadSpin(id) {
+  if (!spinLoads.has(id)) {
+    spinLoads.set(id, new Promise((resolve) => {
+      const pic = new Image();
+      pic.decoding = 'async';
+      pic.onload = () => (pic.decode ? pic.decode().catch(() => {}) : Promise.resolve()).then(() => { spinReady.add(id); keep.push(pic); resolve(true); });
+      pic.onerror = () => resolve(false);
+      pic.src = spinURL(id);
+    }));
+  }
+  return spinLoads.get(id);
+}
+// Called once the game has loaded: bring every turntable in behind the title screen, lightest
+// mechs first (the market opens on Light), a few at a time so the game itself isn't held up.
+export function preloadSpins() {
+  const q = [...MECH_ORDER].sort((a, b) => MECHS[a].tons - MECHS[b].tons);
+  const worker = async () => { while (q.length) await loadSpin(q.shift()); };
+  for (let i = 0; i < 3; i++) worker();
+}
 export function startSpins(root) {
   const go = () => { if (!spinning && !still?.matches) { spinning = true; requestAnimationFrame(spinTick); } };
   if (root.querySelector('.thumb.spinner')) go();
   for (const img of root.querySelectorAll('img.thumb[data-spin]')) {
-    const id = img.dataset.spin, pic = new Image();
-    pic.onload = () => {
-      spinReady.add(id);
-      if (!img.isConnected) return;
+    const id = img.dataset.spin;
+    loadSpin(id).then((ok) => {
+      if (!ok || !img.isConnected) return;
       const t = document.createElement('div'); t.innerHTML = spinDiv(id);
       img.replaceWith(t.firstChild);
       go();
-    };
-    pic.src = spinURL(id);
+    });
   }
 }
 // Weight-class tabs for mech lists: Light / Medium / Heavy / Assault.
