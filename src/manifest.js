@@ -141,7 +141,7 @@ export const CREDITS = [
   { what: 'Casino Audio (dice)', who: 'Kenney', lic: 'CC0', url: 'https://kenney.nl' },
   { what: 'Blowtorch, evacuation alarm, falling steel bars', who: 'Joseph Sardin (BigSoundBank)', lic: 'CC0', url: 'https://bigsoundbank.com' },
   { what: 'Music: "Iron Menu" (title and menus); "Iron Clash", "Pending Doom", "Pending Doom" (battle version) and "Hydraulic Hiss" (battles)', who: 'IRONSTRIDE TACTICS', lic: '', url: '' },
-  { what: 'Radio voice lines (generated with Windows text-to-speech voices David, Hazel and Zira, radio-processed)', who: 'IRONSTRIDE TACTICS', lic: '', url: '' },
+  { what: 'Radio voice lines (generated with the Windows text-to-speech voice David, radio-processed)', who: 'IRONSTRIDE TACTICS', lic: '', url: '' },
   { what: 'QR code libraries: qrcode, jsQR', who: 'Ryan Day; Cosmo Wolfe', lic: 'MIT; Apache-2.0', url: 'https://www.npmjs.com/package/jsqr' },
   { what: 'Orbitron and Rajdhani fonts', who: 'Matt McInerney / Indian Type Foundry', lic: 'SIL OFL 1.1', url: 'https://fonts.google.com' },
   { what: 'Game design, code, synthesized music and fallback art', who: 'IRONSTRIDE TACTICS', lic: '', url: '' },
