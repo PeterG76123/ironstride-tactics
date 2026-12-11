@@ -86,36 +86,45 @@ export function verdict(id) {
 // ---------------------------------------------------------------- portraits
 const thumbs = new Map();
 let thumbRenderer = null;
-export function mechThumb(id) {
-  if (thumbs.has(id)) return thumbs.get(id);
+// A lit scene holding one weathered, labelled mech in its idle pose (shared by the still
+// portrait and the turntable strip). Returns null when the model isn't loaded.
+function portraitStage(id) {
   const body = MECH_BODIES[id];
   const src = body && assets.models[body.model];
   if (!src) return null;
+  if (!thumbRenderer) {
+    thumbRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+    thumbRenderer.setSize(256, 256);
+    thumbRenderer.outputColorSpace = THREE.SRGBColorSpace;
+    thumbRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+  }
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffe6c4, 0x2a2018, 1.2));
+  const sun = new THREE.DirectionalLight(0xffd29a, 2.2); sun.position.set(2, 4, 3); scene.add(sun);
+  const back = new THREE.DirectionalLight(0x9cc4ff, 1.4); back.position.set(-3, 2, -3); scene.add(back);
+  const model = cloneModel(src);
+  model.scale.x *= body.wide || 1; model.scale.z *= body.wide || 1;
+  const tex = assets.textures[body.model];
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.material = [].concat(o.material).map((m) => { if (m.userData?.fx || m.userData?.glow) return m; const c = m.clone(); c.transparent = false; c.opacity = 1; if (tex && ANIMATED.has(body.model)) { c.map = tex; c.color = new THREE.Color(0xffffff); } return applyWeather(c, o.userData.wscale, weatherOf(body.model)); });
+    if (o.material.length === 1) o.material = o.material[0];
+  });
+  addLabels(model, id);
+  const clips = src.userData.clips || [];
+  const idle = clips.find((c) => c.name === 'Idle');
+  if (idle) { const mx = new THREE.AnimationMixer(model); mx.clipAction(idle).play(); mx.update(0.6); }
+  scene.add(model);
+  const dispose = () => scene.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach((m) => m.dispose()); });
+  return { scene, model, dispose };
+}
+export function mechThumb(id) {
+  if (thumbs.has(id)) return thumbs.get(id);
   try {
-    if (!thumbRenderer) {
-      thumbRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
-      thumbRenderer.setSize(256, 256);
-      thumbRenderer.outputColorSpace = THREE.SRGBColorSpace;
-      thumbRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    }
-    const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffe6c4, 0x2a2018, 1.2));
-    const sun = new THREE.DirectionalLight(0xffd29a, 2.2); sun.position.set(2, 4, 3); scene.add(sun);
-    const back = new THREE.DirectionalLight(0x9cc4ff, 1.4); back.position.set(-3, 2, -3); scene.add(back);
-    const model = cloneModel(src);
-    model.scale.x *= body.wide || 1; model.scale.z *= body.wide || 1;
-    const tex = assets.textures[body.model];
-    model.traverse((o) => {
-      if (!o.isMesh) return;
-      o.material = [].concat(o.material).map((m) => { if (m.userData?.fx || m.userData?.glow) return m; const c = m.clone(); c.transparent = false; c.opacity = 1; if (tex && ANIMATED.has(body.model)) { c.map = tex; c.color = new THREE.Color(0xffffff); } return applyWeather(c, o.userData.wscale, weatherOf(body.model)); });
-      if (o.material.length === 1) o.material = o.material[0];
-    });
-    addLabels(model, id);
-    const clips = src.userData.clips || [];
-    const idle = clips.find((c) => c.name === 'Idle');
-    if (idle) { const mx = new THREE.AnimationMixer(model); mx.clipAction(idle).play(); mx.update(0.6); }
+    const st = portraitStage(id);
+    if (!st) return null;
+    const { scene, model } = st;
     model.rotation.y = 0.6;
-    scene.add(model);
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
     const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
@@ -125,11 +134,87 @@ export function mechThumb(id) {
     thumbRenderer.render(scene, cam);
     const url = thumbRenderer.domElement.toDataURL('image/png');
     thumbs.set(id, url);
-    scene.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach((m) => m.dispose()); });
+    st.dispose();
     return url;
   } catch (e) {
     console.warn('thumb failed', e);
     return null;
+  }
+}
+// Turntable: one strip image of SPIN_FRAMES views a full turn round, played by CSS
+// (.spinner, steps()) so a page of rotating mechs costs no WebGL at all after the first
+// render. The strip carries one extra frame (the start again) so the loop is seamless.
+export const SPIN_FRAMES = 48;
+const SPIN_PX = 160;
+let renderLock = Promise.resolve(); // one strip renders at a time; their PNG encodes overlap off-thread
+const spins = new Map(); // id -> object URL of the strip (null if it couldn't be built)
+const building = new Map(); // id -> promise while a strip is being built
+// yield to the browser between chunks (a message, not a timer: timers get clamped to 1/s in background tabs)
+const tickCh = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
+const tickQ = [];
+if (tickCh) tickCh.port1.onmessage = () => tickQ.shift()?.();
+const tick = () => new Promise((r) => { if (!tickCh) return setTimeout(r, 0); tickQ.push(r); tickCh.port2.postMessage(0); });
+// Builds the strip a few frames per tick (and encodes it off the main thread) so the
+// market never stalls while its turntables come in.
+export function mechSpin(id) {
+  if (spins.has(id)) return Promise.resolve(spins.get(id));
+  if (building.has(id)) return building.get(id);
+  const job = (async () => {
+    let url = null, release;
+    const prev = renderLock;
+    renderLock = new Promise((r) => { release = r; });
+    await prev;
+    try {
+      const st = portraitStage(id);
+      if (st) {
+        const { scene, model } = st;
+        // frame the whole sweep: the widest the mech gets at any heading, about its own origin
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const r = Math.max(...[[box.min.x, box.min.z], [box.max.x, box.min.z], [box.min.x, box.max.z], [box.max.x, box.max.z]].map(([x, z]) => Math.hypot(x, z)));
+        const c = new THREE.Vector3(0, (box.min.y + box.max.y) / 2, 0);
+        const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+        const d = Math.max(size.y * 1.05, r * 1.75) * 1.95;
+        cam.position.set(d * 0.08, c.y + d * 0.2, d);
+        cam.lookAt(c);
+        const strip = document.createElement('canvas');
+        strip.width = SPIN_PX * (SPIN_FRAMES + 1); strip.height = SPIN_PX;
+        const g = strip.getContext('2d');
+        for (let i = 0; i <= SPIN_FRAMES; i++) {
+          model.rotation.y = 0.6 + (i / SPIN_FRAMES) * Math.PI * 2;
+          thumbRenderer.render(scene, cam);
+          g.drawImage(thumbRenderer.domElement, i * SPIN_PX, 0, SPIN_PX, SPIN_PX);
+          if (i % 6 === 5) await tick();
+        }
+        st.dispose();
+        release();
+        const blob = await new Promise((res) => strip.toBlob(res, 'image/png'));
+        if (blob) url = URL.createObjectURL(blob);
+      }
+    } catch (e) { console.warn('spin failed', e); }
+    release();
+    spins.set(id, url);
+    building.delete(id);
+    return url;
+  })();
+  building.set(id, job);
+  return job;
+}
+// The turntable as card HTML, or null while its strip hasn't been built yet
+export function spinHTML(id) {
+  const url = spins.get(id);
+  return url ? `<div class="thumb spinner" style="background-image:url(${url})"></div>` : null;
+}
+// Swap every still portrait marked data-spin inside `root` for its turntable, one mech at a time
+export function startSpins(root) {
+  for (const img of root.querySelectorAll('img.thumb[data-spin]')) {
+    mechSpin(img.dataset.spin).then((url) => {
+      if (!url || !img.isConnected) return;
+      const el = document.createElement('div');
+      el.className = 'thumb spinner';
+      el.style.backgroundImage = `url(${url})`;
+      img.replaceWith(el);
+    });
   }
 }
 // Weight-class tabs for mech lists: Light / Medium / Heavy / Assault.

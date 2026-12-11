@@ -7,7 +7,7 @@ import { generateMap } from '../engine/mapgen.js';
 import { settings, saveSettings } from '../settings.js';
 import { play, playMusic, MUSIC } from '../audio.js';
 import { esc } from './hud.js';
-import { mechThumb, classTabsHTML, mechsInClass } from './mechinfo.js';
+import { mechThumb, classTabsHTML, mechsInClass, spinHTML, startSpins } from './mechinfo.js';
 import * as K from '../career.js';
 import { prob2d6 } from '../engine/rng.js';
 import { trainingConfig } from '../tutorial.js';
@@ -149,6 +149,7 @@ export class CareerUI {
       train: () => openAcademy(this.app, () => this.hub('contracts')),
       retire: () => this.s.confirm('Retire this career?', 'Your mechs, pilots and credits will be lost. Free Battle stays unlocked if you unlocked it.', () => { K.deleteCareer(); this.s.title(); }, () => this.hub()),
     });
+    if (tab === 'market') startSpins(this.app.screens.el);
   }
   act(fn, ok) { this.done(fn(), ok); }
   // re-render without jumping back to the top of a long list
@@ -167,13 +168,15 @@ export class CareerUI {
     else { play('confirm'); this.app.hud.banner(ok.toUpperCase(), 'pl', 1100); }
     this.hub();
   }
-  mechCard(id, extra = '', sel = false, go = '', arg = id, title = null) {
+  mechCard(id, extra = '', sel = false, go = '', arg = id, title = null, spin = false) {
     const m = MECHS[id];
     const img = mechThumb(id);
+    // spin: a turntable (market) – shown at once if its strip is built, else the still until it is
+    const pic = (spin && spinHTML(id)) || (img ? `<img class="thumb" src="${img}" alt=""${spin ? ` data-spin="${id}"` : ''}>` : '');
     // cards that do nothing else when tapped (hangar, market, salvage) open the dossier; picking cards keep an info button
     const info = !go;
     return `<div class="card ${sel ? 'sel' : ''} ${info ? 'tapinfo' : ''}" data-go="${info ? 'info' : go}" data-arg="${info ? id : arg}">${info ? '' : `<button class="infob" data-go="info" data-arg="${id}">i</button>`}
-      ${img ? `<img class="thumb" src="${img}" alt="">` : ''}<div class="nm">${esc(m.name.toUpperCase())}</div>${title ? `<div class="cl" style="color:var(--cyan)">Variant: ${esc(title)}</div>` : ''}<div class="cl">${weightClass(m.tons)} ${m.tons}t · ${esc(m.role)}</div>${extra}</div>`;
+      ${pic}<div class="nm">${esc(m.name.toUpperCase())}</div>${title ? `<div class="cl" style="color:var(--cyan)">Variant: ${esc(title)}</div>` : ''}<div class="cl">${weightClass(m.tons)} ${m.tons}t · ${esc(m.role)}</div>${extra}</div>`;
   }
 
   contractsHTML(c) {
@@ -226,7 +229,7 @@ export class CareerUI {
       ${classTabsHTML(this.mktClass || 'LIGHT', 'mclass', (k) => (mechsInClass(k).every((id) => K.mechUnlockAt(id) > (c.won || 0)) ? ' 🔒' : ''))}
       <div class="cards">${mechsInClass(this.mktClass || 'LIGHT').map((id) => {
         const p = K.price(id), own = c.mechs.filter((m) => m.chassis === id && !m.loaner).length, lockAt = K.mechUnlockAt(id), locked = lockAt > (c.won || 0);
-        return this.mechCard(id, `<div class="price">${cr(p)}</div>${own ? `<div class="cl">Owned: ${own}</div>` : ''}${locked ? `<div class="cl" style="color:var(--amber)">🔒 ${K.RANK_AT[lockAt]} rank (${lockAt} wins)</div>` : ''}<button class="btn small" style="margin-top:6px;width:100%" data-go="buy" data-arg="${id}" ${!locked && c.credits >= p ? '' : 'disabled'}>${locked ? 'Locked' : 'Buy'}</button>`, false, '', id);
+        return this.mechCard(id, `<div class="price">${cr(p)}</div>${own ? `<div class="cl">Owned: ${own}</div>` : ''}${locked ? `<div class="cl" style="color:var(--amber)">🔒 ${K.RANK_AT[lockAt]} rank (${lockAt} wins)</div>` : ''}<button class="btn small" style="margin-top:6px;width:100%" data-go="buy" data-arg="${id}" ${!locked && c.credits >= p ? '' : 'disabled'}>${locked ? 'Locked' : 'Buy'}</button>`, false, '', id, null, true);
       }).join('')}</div>
       <div class="hint">Heavier frames go on sale as your rank rises: Mercenary at 3 wins, Veteran at 8, Ace at 15, Legend at 25. Story rewards and salvage can get you one sooner.</div>`;
   }
