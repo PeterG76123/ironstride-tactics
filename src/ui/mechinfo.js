@@ -141,80 +141,73 @@ export function mechThumb(id) {
     return null;
   }
 }
-// Turntable: one strip image of SPIN_FRAMES views a full turn round, played by CSS
-// (.spinner, steps()) so a page of rotating mechs costs no WebGL at all after the first
-// render. The strip carries one extra frame (the start again) so the loop is seamless.
-export const SPIN_FRAMES = 48;
-const SPIN_PX = 160;
-let renderLock = Promise.resolve(); // one strip renders at a time; their PNG encodes overlap off-thread
-const spins = new Map(); // id -> object URL of the strip (null if it couldn't be built)
-const building = new Map(); // id -> promise while a strip is being built
-// yield to the browser between chunks (a message, not a timer: timers get clamped to 1/s in background tabs)
-const tickCh = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null;
-const tickQ = [];
-if (tickCh) tickCh.port1.onmessage = () => tickQ.shift()?.();
-const tick = () => new Promise((r) => { if (!tickCh) return setTimeout(r, 0); tickQ.push(r); tickCh.port2.postMessage(0); });
-// Builds the strip a few frames per tick (and encodes it off the main thread) so the
-// market never stalls while its turntables come in.
-export function mechSpin(id) {
-  if (spins.has(id)) return Promise.resolve(spins.get(id));
-  if (building.has(id)) return building.get(id);
-  const job = (async () => {
-    let url = null, release;
-    const prev = renderLock;
-    renderLock = new Promise((r) => { release = r; });
-    await prev;
-    try {
-      const st = portraitStage(id);
-      if (st) {
-        const { scene, model } = st;
-        // frame the whole sweep: the widest the mech gets at any heading, about its own origin
-        const box = new THREE.Box3().setFromObject(model);
-        const size = box.getSize(new THREE.Vector3());
-        const r = Math.max(...[[box.min.x, box.min.z], [box.max.x, box.min.z], [box.min.x, box.max.z], [box.max.x, box.max.z]].map(([x, z]) => Math.hypot(x, z)));
-        const c = new THREE.Vector3(0, (box.min.y + box.max.y) / 2, 0);
-        const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
-        const d = Math.max(size.y * 1.05, r * 1.75) * 1.95;
-        cam.position.set(d * 0.08, c.y + d * 0.2, d);
-        cam.lookAt(c);
-        const strip = document.createElement('canvas');
-        strip.width = SPIN_PX * (SPIN_FRAMES + 1); strip.height = SPIN_PX;
-        const g = strip.getContext('2d');
-        for (let i = 0; i <= SPIN_FRAMES; i++) {
-          model.rotation.y = 0.6 + (i / SPIN_FRAMES) * Math.PI * 2;
-          thumbRenderer.render(scene, cam);
-          g.drawImage(thumbRenderer.domElement, i * SPIN_PX, 0, SPIN_PX, SPIN_PX);
-          if (i % 6 === 5) await tick();
-        }
-        st.dispose();
-        release();
-        const blob = await new Promise((res) => strip.toBlob(res, 'image/png'));
-        if (blob) url = URL.createObjectURL(blob);
-      }
-    } catch (e) { console.warn('spin failed', e); }
-    release();
-    spins.set(id, url);
-    building.delete(id);
-    return url;
-  })();
-  building.set(id, job);
-  return job;
+// Turntable portraits for the market. Each mech's full turn is PRE-RENDERED (tools/spin/,
+// `bash tools/spin/render.sh`) into public/assets/spin/<id>.webp: a SPIN.cols x rows grid of
+// SPIN.frames square views, same lights as the still portrait. One ticker steps every
+// spinner on screen through its sheet, so nothing is rendered on the phone at all.
+// Re-run the script after changing a mech's model, weathering or labels.
+export const SPIN = { frames: 120, cols: 10, px: 128, secs: 8 };
+const SPIN_ROWS = Math.ceil(SPIN.frames / SPIN.cols);
+const spinURL = (id) => `assets/spin/${id}.webp`;
+// Offline use only (the render page): draw one mech's sheet into a canvas.
+export function renderSpinSheet(id) {
+  const st = portraitStage(id);
+  if (!st) return null;
+  const { scene, model } = st;
+  // frame the whole sweep: the widest the mech gets at any heading, about its own origin
+  const box = new THREE.Box3().setFromObject(model);
+  const size = box.getSize(new THREE.Vector3());
+  const r = Math.max(...[[box.min.x, box.min.z], [box.max.x, box.min.z], [box.min.x, box.max.z], [box.max.x, box.max.z]].map(([x, z]) => Math.hypot(x, z)));
+  const c = new THREE.Vector3(0, (box.min.y + box.max.y) / 2, 0);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.01, 100);
+  const d = Math.max(size.y * 1.05, r * 1.75) * 1.95;
+  cam.position.set(d * 0.08, c.y + d * 0.2, d);
+  cam.lookAt(c);
+  const sheet = document.createElement('canvas');
+  sheet.width = SPIN.px * SPIN.cols; sheet.height = SPIN.px * SPIN_ROWS;
+  const g = sheet.getContext('2d');
+  for (let i = 0; i < SPIN.frames; i++) {
+    model.rotation.y = 0.6 + (i / SPIN.frames) * Math.PI * 2;
+    thumbRenderer.render(scene, cam);
+    g.drawImage(thumbRenderer.domElement, (i % SPIN.cols) * SPIN.px, Math.floor(i / SPIN.cols) * SPIN.px, SPIN.px, SPIN.px);
+  }
+  st.dispose();
+  return sheet;
 }
-// The turntable as card HTML, or null while its strip hasn't been built yet
-export function spinHTML(id) {
-  const url = spins.get(id);
-  return url ? `<div class="thumb spinner" style="background-image:url(${url})"></div>` : null;
+const spinReady = new Set(); // sheets already downloaded this session: shown at once
+const spinDiv = (id) => `<div class="thumb spinner" data-o="${Math.floor(Math.random() * SPIN.frames)}" style="background-image:url(${spinURL(id)});background-size:${SPIN.cols * 100}% ${SPIN_ROWS * 100}%"></div>`;
+// The turntable as card HTML, or null while its sheet hasn't loaded yet
+export function spinHTML(id) { return spinReady.has(id) ? spinDiv(id) : null; }
+let spinning = false, lastStep = -1;
+const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)');
+function spinTick() {
+  const els = document.querySelectorAll('.thumb.spinner');
+  if (!els.length) { spinning = false; return; }
+  const step = Math.floor((performance.now() / 1000 / SPIN.secs) * SPIN.frames);
+  if (step !== lastStep) {
+    lastStep = step;
+    for (const el of els) {
+      const f = (step + +(el.dataset.o || 0)) % SPIN.frames;
+      el.style.backgroundPosition = `${((f % SPIN.cols) / (SPIN.cols - 1)) * 100}% ${(Math.floor(f / SPIN.cols) / (SPIN_ROWS - 1)) * 100}%`;
+    }
+  }
+  requestAnimationFrame(spinTick);
 }
-// Swap every still portrait marked data-spin inside `root` for its turntable, one mech at a time
+// Swap every still portrait marked data-spin inside `root` for its turntable as each
+// pre-rendered sheet arrives (a mech without a sheet just keeps its still), and start the ticker.
 export function startSpins(root) {
+  const go = () => { if (!spinning && !still?.matches) { spinning = true; requestAnimationFrame(spinTick); } };
+  if (root.querySelector('.thumb.spinner')) go();
   for (const img of root.querySelectorAll('img.thumb[data-spin]')) {
-    mechSpin(img.dataset.spin).then((url) => {
-      if (!url || !img.isConnected) return;
-      const el = document.createElement('div');
-      el.className = 'thumb spinner';
-      el.style.backgroundImage = `url(${url})`;
-      img.replaceWith(el);
-    });
+    const id = img.dataset.spin, pic = new Image();
+    pic.onload = () => {
+      spinReady.add(id);
+      if (!img.isConnected) return;
+      const t = document.createElement('div'); t.innerHTML = spinDiv(id);
+      img.replaceWith(t.firstChild);
+      go();
+    };
+    pic.src = spinURL(id);
   }
 }
 // Weight-class tabs for mech lists: Light / Medium / Heavy / Assault.

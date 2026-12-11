@@ -803,12 +803,10 @@ html, body { background: var(--bg); }
 .card .badge { background: var(--amber); color: #261b03; text-shadow: none; }
 .card .st { color: #d9e0e6; }
 .card img.thumb { filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.65)); }
-/* market turntable: a strip of SPIN_FRAMES square views (plus the first again), stepped through by CSS */
-.card .thumb.spinner { display: block; height: 112px; aspect-ratio: 1; margin: -2px auto 2px; background-repeat: no-repeat; background-size: auto 100%; animation: mspin 6s steps(48) infinite; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.65)); }
-@keyframes mspin { from { background-position: 0% 0; } to { background-position: 100% 0; } }
+/* market turntable: a pre-rendered sheet of views (assets/spin/), stepped by the ticker in mechinfo.js */
+.card .thumb.spinner { display: block; height: 112px; aspect-ratio: 1; margin: -2px auto 2px; background-repeat: no-repeat; background-position: 0 0; filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.65)); }
 .card img.thumb[data-spin] { height: 112px; } /* the still waiting for its turntable takes the same room */
 @media (max-width: 480px) { .card .thumb.spinner, .card img.thumb[data-spin] { height: 96px; margin: -4px auto 0; } }
-@media (prefers-reduced-motion: reduce) { .card .thumb.spinner { animation: none; } }
 .chip, .tag, .ochip { border-color: #6f7881; background: rgba(0, 0, 0, 0.28); }
 .ochip.on { background: var(--brushed), var(--silver); color: #1d2329; border-color: #69717a; }
 .contract, .pcard, .lloc, .lup, .lbar { border-color: #6f7881 !important; }
