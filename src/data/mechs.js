@@ -21,6 +21,12 @@ export const MECHS = {
     weapons: [['MG', 'LA'], ['MG', 'LA'], ['MPL', 'RA'], ['RKT6', 'LT']], ammo: { MG: 1, RKT6: 1 },
     model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'L', head: 'flush', bulk: 0.95 },
   },
+  breacher: {
+    name: 'Breacher', code: 'BRC-30', tons: 30, walk: 7, jump: 0, sinks: 10, arms: true,
+    role: 'Hunter', desc: 'A four-legged utility walker turned hunter. A folding arm carries its main laser, homing rockets ride on one flank, and a sensor face full of cameras sees trouble coming. Quick and sure-footed, but keep it out of a slugging match.',
+    weapons: [['MLAS', 'RA'], ['SLAS', 'LA'], ['HRKT', 'RT'], ['SLAS', 'CT'], ['SLAS', 'CT']], ammo: { HRKT: 1 },
+    model: { legs: 'bird', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'none', head: 'front', bulk: 0.9 },
+  },
   vesper: {
     name: 'Vesper', code: 'VSP-3', tons: 35, walk: 6, jump: 0, sinks: 11, arms: true,
     role: 'Skirmisher', desc: 'A bird-legged skirmisher pairing homing rockets with a laser battery.',
@@ -100,5 +106,5 @@ export const MECHS = {
     model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.5 },
   },
 };
-export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'vesper', 'glint', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'rampart', 'juggernaut', 'hammerfall'];
+export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'breacher', 'vesper', 'glint', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'rampart', 'juggernaut', 'hammerfall'];
 export function weightClass(tons) { return tons < 40 ? 'LIGHT' : tons < 60 ? 'MEDIUM' : tons < 80 ? 'HEAVY' : 'ASSAULT'; }

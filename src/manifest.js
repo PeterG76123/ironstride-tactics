@@ -5,6 +5,7 @@ export const MECH_BODIES = {
   // chassis: { model, tint (0..1 how much faction colour to blend), scaleX for bulk }
   skitter: { model: 'leela', wide: 0.9 },
   needle: { model: 'grinder', wide: 1.0, armUp: 0.6 }, // the GRD-30 Grinder, built in code: render/grinder.js (replaced the downloaded Needle)
+  breacher: { model: 'breacher', wide: 1.0, armUp: 0.72 }, // BRC-30 Breacher, a four-legged robot-dog walker built in code: render/breacher.js
   vesper: { model: 'george', wide: 0.95 },
   halberd: { model: 'mike', wide: 1.0 },
   bounder: { model: 'bounder', wide: 1.0 }, // built in code: render/bounder.js
@@ -21,7 +22,7 @@ export const MECH_BODIES = {
   juggernaut: { model: 'stan', wide: 1.25 },
 };
 // how much generated grime and rust each body gets (Skitter/Vesper's textures already have it)
-export const WEATHER = { leela: 0, george: 0, mike: 0.75, stan: 0.75, grinder: 1.2, mastiff: 1.15 }; // rustier than most
+export const WEATHER = { leela: 0, george: 0, mike: 0.75, stan: 0.75, grinder: 1.2, mastiff: 1.15, breacher: 1.1 }; // rustier than most
 export const weatherOf = (model) => WEATHER[model] ?? 1;
 export const ANIMATED = new Set(['leela', 'george', 'mike', 'stan']); // use separate texture files
 

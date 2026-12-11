@@ -241,7 +241,7 @@ export const RANK_AT = { 0: 'Recruit', 3: 'Mercenary', 8: 'Veteran', 15: 'Ace', 
 // Mechs on sale by rank: lights and the line breaker from the start, heavier frames as you win.
 // Story rewards and salvage can still hand you a mech before its rank.
 export const MECH_UNLOCK = [
-  [0, ['skitter', 'drifter', 'needle', 'vesper', 'glint', 'halberd']],
+  [0, ['skitter', 'drifter', 'needle', 'breacher', 'vesper', 'glint', 'halberd']],
   [3, ['bounder', 'mantis', 'arbiter']],
   [8, ['bastion', 'warden']],
   [15, ['ravager', 'monolith', 'rampart', 'juggernaut']],

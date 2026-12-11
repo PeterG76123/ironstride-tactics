@@ -10,9 +10,10 @@ import { buildDrifter } from './drifter.js';
 import { buildGlint } from './glint.js';
 import { buildGrinder } from './grinder.js';
 import { buildMastiff } from './mastiff.js';
+import { buildBreacher } from './breacher.js';
 import { buildHammerfall } from './hammerfall.js';
 import { buildRampart } from './rampart.js';
-const BUILT = { rampart: buildRampart, bounder: buildBounder, arbiter: buildArbiter, drifter: buildDrifter, glint: buildGlint, grinder: buildGrinder, mastiff: buildMastiff, hammerfall: buildHammerfall };
+const BUILT = { rampart: buildRampart, bounder: buildBounder, arbiter: buildArbiter, drifter: buildDrifter, glint: buildGlint, grinder: buildGrinder, mastiff: buildMastiff, breacher: buildBreacher, hammerfall: buildHammerfall };
 
 export const assets = { models: {}, anims: {}, textures: {}, loaded: false };
 const BASE = import.meta.env.BASE_URL + 'assets/';
