@@ -81,11 +81,11 @@ export const MECHS = {
     weapons: [['AC20', 'RT'], ['MPL', 'LA'], ['MLAS', 'LA'], ['RKT6', 'LT'], ['MPL', 'RA'], ['MLAS', 'RA'], ['MLAS', 'CT', true]], ammo: { AC20: 3, RKT6: 1 },
     model: { legs: 'human', torso: 'round', armL: 'hand', armR: 'gun', shoulders: 'L', head: 'flush', bulk: 1.3 },
   },
-  monolith: {
-    name: 'Monolith', code: 'MNL-9', tons: 90, walk: 3, jump: 0, sinks: 24, arms: true,
-    role: 'Artillery', desc: 'A walking battery of ion cannons. Its heat demands a disciplined pilot.',
-    weapons: [['HION', 'RA'], ['ION', 'LA'], ['SK10', 'LT'], ['MLAS', 'RT'], ['MLAS', 'RT'], ['MLAS', 'CT']], ammo: { SK10: 1 },
-    model: { legs: 'human', torso: 'tall', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'top', bulk: 1.25 },
+  monolith: { // the TLS-90 Telson (kept the id so careers, saves and missions carry over)
+    name: 'Telson', code: 'TLS-90', tons: 90, walk: 3, jump: 0, sinks: 24, arms: true,
+    role: 'Siege Walker', desc: 'A scorpion of a war machine. Its tail arches over its back to aim a siege autocannon straight ahead, twin pulse lasers stand in for pincers, and a turret behind the cockpit carries seeker missiles and a pair of lasers.',
+    weapons: [['AC20', 'RT'], ['SK10', 'LT'], ['MPL', 'LA'], ['MPL', 'RA'], ['MLAS', 'CT'], ['MLAS', 'CT']], ammo: { AC20: 2, SK10: 1 },
+    model: { legs: 'spider', torso: 'low', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'front', bulk: 1.25 },
   },
   rampart: {
     name: 'Rampart', code: 'RMP-95', tons: 95, walk: 3, jump: 0, sinks: 14, arms: true,

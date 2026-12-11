@@ -72,7 +72,7 @@ export function applyWeather(mat, scale, amount = 1) {
 // At load: record on each mesh how its vertex units map to model units (model 1 tall).
 // Built mechs use model units directly; skinned (downloaded) meshes are in raw file units.
 // Bones that carry the animal pilots of the downloaded space-kit mechs (not mech heads).
-const PILOT_BONES = { fox: ['Head', 'Neck', 'Chest'], frog: ['Head', 'Neck', 'Chest'], bee: ['Head', 'Neck', 'Chest'], flamingo: ['Head', 'Neck', 'Chest'] };
+const PILOT_BONES = { fox: ['Head', 'Neck', 'Chest'], frog: ['Head', 'Neck', 'Chest'], flamingo: ['Head', 'Neck', 'Chest'] };
 // Per-vertex 'keep clean' flag (aWClean = 1) on vertices that belong to the pilot.
 export function tagPilotMask(wrap, model) {
   const bones = PILOT_BONES[model];

@@ -18,11 +18,11 @@ export const MECH_BODIES = {
   bastion: { model: 'stan', wide: 1.05 },
   warden: { model: 'frog', wide: 1.1 },
   ravager: { model: 'mike', wide: 1.18 },
-  monolith: { model: 'bee', wide: 1.2 },
+  monolith: { model: 'telson', size: 0.7, armUp: 0.42 }, // the TLS-90 Telson scorpion, built in code: render/telson.js (replaced the downloaded Monolith); long and low, so drawn smaller than its tonnage
   juggernaut: { model: 'stan', wide: 1.25 },
 };
 // how much generated grime and rust each body gets (Skitter/Vesper's textures already have it)
-export const WEATHER = { leela: 0, george: 0, mike: 0.75, stan: 0.75, grinder: 1.2, mastiff: 1.15, breacher: 1.1, cloudburst: 0.9 }; // rustier than most (the Cloudburst's camouflage carries some wear of its own)
+export const WEATHER = { leela: 0, george: 0, mike: 0.75, stan: 0.75, grinder: 1.2, mastiff: 1.15, breacher: 1.1, cloudburst: 0.9, telson: 1.1 }; // rustier than most (the Cloudburst's camouflage carries some wear of its own)
 export const weatherOf = (model) => WEATHER[model] ?? 1;
 export const ANIMATED = new Set(['leela', 'george', 'mike', 'stan']); // use separate texture files
 
@@ -33,7 +33,6 @@ export const MANIFEST = {
     mike: { url: 'mechs/mike.glb', height: 1, tex: 'mechs/mike.jpg' },
     stan: { url: 'mechs/stan.glb', height: 1, tex: 'mechs/stan.jpg' },
     frog: { url: 'mechs2/frog.glb', height: 1 },
-    bee: { url: 'mechs2/bee.glb', height: 1 },
     // hex tiles (pointy-top, 1.0 across flats; rotated/scaled in board.js)
     't-grass': { url: 'tiles/grass.glb', raw: true },
     't-forest': { url: 'tiles/grass-forest.glb', raw: true },
