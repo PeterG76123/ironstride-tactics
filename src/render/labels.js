@@ -119,7 +119,7 @@ export const MECH_LABELS = {
   vesper: [['nuke', 'back', 0.63, 0, 0.11], ['volt', 'front', 0.62, -0.1, 0.07], ['hazard', 'front', 0.3, 0.17, 0.1], ['caution', 'back', 0.77, 0, 0.08]],
   glint: [['nuke', 'back', 0.6, 0, 0.12], ['warning', 'front', 0.6, 0.18, 0.08], ['dangerAmmo', 'left', 0.62, 0, 0.11], ['hazard', 'front', 0.2, 0.17, 0.12], ['warnPlate', 'back', 0.75, 0.2, 0.1]],
   // medium
-  halberd: [['nuke', 'back', 0.6, 0, 0.13], ['volt', 'front', 0.52, 0.12, 0.08], ['danger', 'left', 0.62, 0, 0.11], ['hazard', 'front', 0.75, -0.1, 0.16]],
+  halberd: [['nuke', 'back', 0.62, 0, 0.1], ['dangerAmmo', 'right', 0.74, 0, 0.1], ['warning', 'front', 0.64, -0.28, 0.05], ['caution', 'left', 0.8, 0.1, 0.08]], // Cloudburst
   bounder: [['nuke', 'back', 0.6, 0, 0.13], ['warning', 'front', 0.62, 0.15, 0.08], ['hazard', 'front', 0.3, 0.17, 0.13], ['hazard', 'front', 0.3, -0.17, 0.13], ['danger', 'left', 0.62, 0, 0.11]],
   mantis: [['m55', 'left', 0.7, 0.05, 0.13], ['nukeSq', 'back', 0.66, 0, 0.11], ['dangerAmmo', 'right', 0.73, 0, 0.1], ['warning', 'front', 0.44, 0, 0.055], ['volt', 'back', 0.56, 0.28, 0.06], ['hazard', 'front', 0.24, 0.17, 0.09]], // Mastiff
   arbiter: [['nuke', 'back', 0.72, 0.22, 0.1], ['warning', 'front', 0.62, 0.12, 0.08], ['dangerAmmo', 'left', 0.7, 0.1, 0.12], ['dangerAmmo', 'right', 0.7, 0.1, 0.12], ['hazard', 'front', 0.3, 0.15, 0.12]],

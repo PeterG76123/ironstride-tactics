@@ -39,11 +39,11 @@ export const MECHS = {
     weapons: [['MLAS', 'LA'], ['MLAS', 'RA'], ['RKT4', 'LT'], ['RKT4', 'RT']], ammo: { RKT4: 1 },
     model: { legs: 'human', torso: 'wedge', armL: 'gun', armR: 'gun', shoulders: 'none', head: 'flush', bulk: 0.9 },
   },
-  halberd: {
-    name: 'Halberd', code: 'HLB-4K', tons: 45, walk: 5, jump: 4, sinks: 11, arms: true,
-    role: 'Line Breaker', desc: 'A jump-capable line breaker. The large laser reaches out; the rockets finish the job.',
-    weapons: [['LLAS', 'LA'], ['MPL', 'RA'], ['RKT4', 'LT'], ['MLAS', 'RT']], ammo: { RKT4: 1 },
-    model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'hand', shoulders: 'L', head: 'top', bulk: 1.0 },
+  halberd: { // the CLD-45 Cloudburst (kept the id so careers, saves and missions carry over)
+    name: 'Cloudburst', code: 'CLD-45', tons: 45, walk: 5, jump: 0, sinks: 11, arms: true,
+    role: 'Missile Carrier', desc: 'No arms, just four launcher boxes on tilting shoulder mounts and a glazed cockpit nose with a gun either side. It rains seeker missiles from long range, then leans on its nose lasers up close.',
+    weapons: [['SK10', 'LA'], ['SK10', 'RA'], ['MLAS', 'CT'], ['MLAS', 'CT']], ammo: { SK10: 2 },
+    model: { legs: 'bird', torso: 'round', armL: 'pod', armR: 'pod', shoulders: 'missile', head: 'front', bulk: 1.0 },
   },
   bounder: {
     name: 'Bounder', code: 'BND-5J', tons: 50, walk: 5, jump: 5, sinks: 12, arms: true,
