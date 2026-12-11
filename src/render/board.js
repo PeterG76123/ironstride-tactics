@@ -1,12 +1,19 @@
 // Hex battlefield rendering: terrain, props, neon grid, highlights, path and facing previews.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { toPixel, fromPixel, offsetToAxial, key, DIRS } from '../engine/hex.js';
+import { toPixel, fromPixel, offsetToAxial, key, DIRS, line as hexLine } from '../engine/hex.js';
+import { lineOfSight } from '../engine/rules.js';
+import { effectiveQuality } from '../settings.js';
 import { TERRAIN } from '../data/terrain.js';
 import { assets, cloneModel, meshOf } from './assets.js';
 import { makeRng } from '../engine/rng.js';
 
-export const LEVEL = 0.45;
+// Terrain look: one continuous landscape of terraced levels with rock cliffs (default), or the
+// classic hex columns with ?terrain=flat. The landscape makes a level about chest height on a
+// mech, so a ridge that blocks a shot is visibly taller than the line between the mechs.
+export const TSTYLE = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('terrain')) === 'flat' ? 'flat' : 'terrace';
+export const LEVEL = TSTYLE === 'flat' ? 0.45 : 0.95;
+const LAND = TSTYLE !== 'flat';
 const BASE = 0.25;
 const PALETTES = {
   temperate: { clear: 0x3f6b3a, rough: 0x6b6450, lwoods: 0x355e2e, hwoods: 0x26482a, water1: 0x2c4f6e, water2: 0x1b3550, lava: 0xff5a1a, pave: 0x5a5d66, side: 0x2a2620, leaf: 0x2f7d36, leaf2: 0x1f5a2a, rock: 0x77736a, sky: [0x0b1030, 0x3a1a5c], grid: 0x2ef6ff, fog: 0x0a1028 },
@@ -85,6 +92,7 @@ export class Board {
   }
   build(map) {
     this.clear();
+    this.drape = null;
     this.map = map;
     const P = palette(map.biome);
     this.P = P;
@@ -100,37 +108,51 @@ export class Board {
       const p = toPixel(q, r);
       const T = TERRAIN[h.t];
       const top = hexTop(map, q, r);
-      // sink the column just under the Kenney tile so the two top faces never z-fight
-      const colTop = assets.models['t-grass'] && !T.water ? top - 0.1 : top;
-      const height = colTop + 1.2;
-      const g = new THREE.CylinderGeometry(0.985, 0.985, height, 6, 1);
-      g.rotateY(Math.PI / 6);
-      g.translate(p.x, colTop - height / 2, p.z);
-      // vertex colours: top face terrain tint, sides darker
-      const n = g.attributes.position.count;
-      const cols = new Float32Array(n * 3);
-      const Ph = h.b ? palette(h.b) : P; // region maps mix biomes per hex
-      const base = new THREE.Color(T.water ? 0x1a2a30 : Ph[h.t] ?? Ph.clear);
-      const jitter = (rng() - 0.5) * 0.08;
-      for (let i = 0; i < n; i++) {
-        const y = g.attributes.position.getY(i);
-        const isTop = y > colTop - 0.001;
-        color.copy(isTop ? base : new THREE.Color(Ph.side)).offsetHSL(0, 0, isTop ? jitter + h.e * 0.025 : -0.02 + h.e * 0.02);
-        cols[i * 3] = color.r; cols[i * 3 + 1] = color.g; cols[i * 3 + 2] = color.b;
+      if (!LAND) {
+        // sink the column just under the Kenney tile so the two top faces never z-fight
+        const colTop = assets.models['t-grass'] && !T.water ? top - 0.1 : top;
+        const height = colTop + 1.2;
+        const g = new THREE.CylinderGeometry(0.985, 0.985, height, 6, 1);
+        g.rotateY(Math.PI / 6);
+        g.translate(p.x, colTop - height / 2, p.z);
+        // vertex colours: top face terrain tint, sides darker
+        const n = g.attributes.position.count;
+        const cols = new Float32Array(n * 3);
+        const Ph = h.b ? palette(h.b) : P; // region maps mix biomes per hex
+        const base = new THREE.Color(T.water ? 0x1a2a30 : Ph[h.t] ?? Ph.clear);
+        const jitter = (rng() - 0.5) * 0.08;
+        for (let i = 0; i < n; i++) {
+          const y = g.attributes.position.getY(i);
+          const isTop = y > colTop - 0.001;
+          color.copy(isTop ? base : new THREE.Color(Ph.side)).offsetHSL(0, 0, isTop ? jitter + h.e * 0.025 : -0.02 + h.e * 0.02);
+          cols[i * 3] = color.r; cols[i * 3 + 1] = color.g; cols[i * 3 + 2] = color.b;
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        geos.push(g.toNonIndexed ? g.toNonIndexed() : g);
       }
-      g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      geos.push(g.toNonIndexed ? g.toNonIndexed() : g);
       tops.push({ q, r, x: p.x, z: p.z, y: top });
       if (T.water) {
         const wg = new THREE.ShapeGeometry(hexShape(0.99)); wg.rotateX(-Math.PI / 2); wg.translate(p.x, BASE + h.e * LEVEL + 0.01, p.z); // just over the tile top
         (T.water === 2 ? deepGeos : waterGeos).push(wg);
       }
-      if (h.t === 'lava') {
+      if (h.t === 'lava' && LAND) lavaGeos.push(this.lavaPool(p, rng));
+      else if (h.t === 'lava') {
         const lg = new THREE.ShapeGeometry(hexShape(0.8)); lg.rotateX(-Math.PI / 2); lg.translate(p.x, top + 0.02, p.z);
         lavaGeos.push(lg);
       }
-      if (T.woods) {
-        const count = assets.models['t-forest'] ? (T.woods === 2 ? 2 : 0) : (T.woods === 2 ? 5 : 3);
+      if (T.woods && LAND) {
+        // a real forest: trees spread over the whole hex (a little room in the middle for a
+        // mech), spaced so crowns don't merge into one blob; heavy woods twice as thick
+        const want = (T.woods === 2 ? 16 : 8) * (effectiveQuality() === 'high' ? 1 : 0.75), here = [];
+        for (let tries = 0; tries < want * 8 && here.length < want; tries++) {
+          const a = rng() * Math.PI * 2, d = 0.22 + Math.sqrt(rng()) * 0.66;
+          const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+          if (here.some((t) => Math.hypot(t.x - x, t.z - z) < (T.woods === 2 ? 0.2 : 0.26))) continue;
+          here.push({ x, y: top, z, s: (T.woods === 2 ? 0.95 : 0.8) * (0.65 + rng() * 0.6), rot: rng() * 6.3, alt: rng() < 0.35 });
+        }
+        treePos.push(...here);
+      } else if (T.woods) {
+        const count = assets.models['t-forest'] && !LAND ? (T.woods === 2 ? 2 : 0) : (T.woods === 2 ? 5 : 3);
         for (let i = 0; i < count; i++) {
           const a = rng() * Math.PI * 2, d = 0.25 + rng() * 0.5;
           treePos.push({ x: p.x + Math.cos(a) * d, y: top, z: p.z + Math.sin(a) * d, s: (T.woods === 2 ? 0.95 : 0.75) * (0.75 + rng() * 0.5), rot: rng() * 6.3, alt: rng() < 0.35 });
@@ -138,20 +160,29 @@ export class Board {
       }
       if (h.t === 'rough') {
         const city = (h.b || map.biome) === 'city';
-        for (let i = 0; i < (city ? 1 : assets.models['t-stonerocks'] ? 1 : 3); i++) {
+        for (let i = 0; i < (city ? 1 : assets.models['t-stonerocks'] && !LAND ? 1 : 3); i++) {
           const a = rng() * Math.PI * 2, d = rng() * 0.5;
           (city ? ruinPos : rockPos).push({ x: p.x + Math.cos(a) * d, y: top, z: p.z + Math.sin(a) * d, s: 0.6 + rng() * 0.6, rot: rng() * 6.3 });
         }
       }
     }
-    const merged = mergeGeometries(geos.map((g) => { if (g.index) g = g.toNonIndexed(); g.deleteAttribute('uv'); return g; }));
-    geos.forEach((g) => g.dispose());
-    const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.92, metalness: 0.05 });
-    if (assets.textures.ground) { terrainMat.map = null; }
-    this.terrain = new THREE.Mesh(merged, terrainMat);
+    const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: !LAND, roughness: 0.92, metalness: 0.05 });
     this.usingTiles = false;
-    this.buildTiles(map, tops);
-    this.buildEdges(map, tops);
+    if (LAND) {
+      const geo = this.buildSculpt(map, P);
+      if (LAND) texturedGround(terrainMat);
+      this.terrain = new THREE.Mesh(geo, terrainMat);
+      for (const list of [treePos, rockPos, ruinPos]) for (const t of list) t.y = this.groundAt(t.x, t.z) - 0.04;
+      // no trees clinging to cliff faces
+      const flat = (t) => { const e = 0.12; return Math.abs(this.groundAt(t.x + e, t.z) - this.groundAt(t.x - e, t.z)) + Math.abs(this.groundAt(t.x, t.z + e) - this.groundAt(t.x, t.z - e)) < 0.22; };
+      if (LAND) { const keep = treePos.filter(flat); treePos.length = 0; treePos.push(...keep); }
+    } else {
+      const merged = mergeGeometries(geos.map((g) => { if (g.index) g = g.toNonIndexed(); g.deleteAttribute('uv'); return g; }));
+      geos.forEach((g) => g.dispose());
+      this.terrain = new THREE.Mesh(merged, terrainMat);
+      this.buildTiles(map, tops);
+      this.buildEdges(map, tops);
+    }
     this.terrain.receiveShadow = true;
     this.terrain.castShadow = true;
     this.root.add(this.terrain);
@@ -162,6 +193,15 @@ export class Board {
     for (const t of tops) {
       for (let i = 0; i < 6; i++) {
         const a1 = (Math.PI / 3) * i, a2 = (Math.PI / 3) * (i + 1);
+        if (LAND) {
+          // follow the ground over slopes, a few steps per edge
+          const N = 5;
+          for (let k = 0; k < N; k++) {
+            const pt = (f) => { const a = Math.cos(a1) * (1 - f) + Math.cos(a2) * f, b = Math.sin(a1) * (1 - f) + Math.sin(a2) * f; const x = t.x + a, z = t.z + b; return [x, this.groundAt(x, z) + 0.03, z]; };
+            lp.push(...pt(k / N), ...pt((k + 1) / N));
+          }
+          continue;
+        }
         lp.push(t.x + Math.cos(a1) * 0.97, t.y + 0.012, t.z + Math.sin(a1) * 0.97, t.x + Math.cos(a2) * 0.97, t.y + 0.012, t.z + Math.sin(a2) * 0.97);
       }
     }
@@ -182,14 +222,32 @@ export class Board {
       this.root.add(m);
       return m;
     };
-    this.water = waterMesh(waterGeos, 0x4fa6dc, 0.62, 0x0c4a78);
-    this.water2 = waterMesh(deepGeos, 0x163f7c, 0.82, 0x061f44);
+    if (LAND) {
+      // One sheet of water over the whole board, just under level-0 ground: it shows only where
+      // the ground dips into a basin, so shorelines follow the land instead of hex edges.
+      this.water2 = null; this.water = null;
+      // tiles under every water hex and its neighbours (they fit edge to edge, so no overlaps);
+      // land in the neighbours sits above the sheet and hides it
+      const atH = (q, r) => { const row = r + (q - (q & 1)) / 2; return q < 0 || row < 0 || q >= map.w || row >= map.h ? null : map.hexes[q + row * map.w]; };
+      const cover = new Map();
+      for (const t of tops) if (TERRAIN[atH(t.q, t.r).t].water) for (const [dq, dr] of [[0, 0], ...DIRS]) { const q = t.q + dq, r = t.r + dr; if (atH(q, r)) cover.set(key(q, r), [q, r]); }
+      if (cover.size) {
+        const g = mergeGeometries([...cover.values()].map(([q, r]) => { const p = toPixel(q, r); return new THREE.ShapeGeometry(hexShape(1.0)).rotateX(-Math.PI / 2).translate(p.x, BASE - 0.06, p.z); }));
+        this.water = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x3f86b8, transparent: true, opacity: 0.72, roughness: 0.08, metalness: 0.3, emissive: 0x0a3a60, emissiveIntensity: 0.35, depthWrite: false }));
+        this.water.renderOrder = 1;
+        this.root.add(this.water);
+      }
+    } else {
+      this.water = waterMesh(waterGeos, 0x4fa6dc, 0.62, 0x0c4a78);
+      this.water2 = waterMesh(deepGeos, 0x163f7c, 0.82, 0x061f44);
+    }
     if (lavaGeos.length) {
       this.lava = new THREE.Mesh(mergeGeometries(lavaGeos), new THREE.MeshBasicMaterial({ color: 0xff5a1a }));
       this.root.add(this.lava);
     } else this.lava = null;
 
     this.buildProps(treePos, rockPos, ruinPos, P, map.biome);
+    if (LAND && this.scatter) this.buildScatter(map, P);
     this.buildSkirt(map, P);
     this.buildSky(P);
     const At = atmos(map.biome);
@@ -231,6 +289,232 @@ export class Board {
     sun.shadow.camera.updateProjectionMatrix();
     sun.target.position.copy(this.center);
     sun.position.copy(this.center).add(new THREE.Vector3(-25, 45, 18));
+  }
+
+  // One continuous landscape: each hex keeps a flat middle (where a mech stands) and the
+  // ground runs smoothly into its neighbours; big drops become rocky slopes with strata.
+  groundAt(x, z) { return this.sampleGround(x, z).y; }
+  sampleGround(x, z) {
+    const map = this.map, R = 1.18;
+    const at = (q, r) => { const row = r + (q - (q & 1)) / 2; return q < 0 || row < 0 || q >= map.w || row >= map.h ? null : map.hexes[q + row * map.w]; };
+    const c = fromPixel(x, z);
+    let sw = 0, sy = 0, wOwn = 0, lo = Infinity, hi = -Infinity, wet = false, cr = 0, cg = 0, cb = 0;
+    for (const [dq, dr] of [[0, 0], ...DIRS]) {
+      const q = c.q + dq, r = c.r + dr, p = toPixel(q, r);
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d >= R) continue;
+      const w = (1 - d / R) ** 2;
+      const hx = at(q, r);
+      const y = hx ? hexTop(map, q, r) : -1.1; // off the map: the board edge falls away
+      if (!hx || TERRAIN[hx.t].water) wet = true;
+      // ground colours fade into each other the same way the heights do
+      const gc = this.groundColor(hx);
+      cr += w * gc.r; cg += w * gc.g; cb += w * gc.b;
+      sw += w; sy += w * y; if (!dq && !dr) wOwn = w;
+      lo = Math.min(lo, y); hi = Math.max(hi, y);
+    }
+    const mix = sw ? 1 - wOwn / sw : 0; // 0 in a hex's flat middle, about 0.5 on the border
+    const steep = hi - lo;
+    let y = sw ? sy / sw : -1.1;
+    if (LAND && !wet) {
+      // Terraces: the ground holds flat at each level and drops in a short cliff between
+      // levels. Noise moves where each cliff runs, so edges wander instead of tracing hexes.
+      const u = Math.min((hi - BASE) / LEVEL, Math.max((lo - BASE) / LEVEL, (y - BASE) / LEVEL + (vnoise(x * 1.1 + 4, z * 1.1) - 0.5) * 0.75 * mix + (vnoise(x * 3.7, z * 3.7 + 2) - 0.5) * 0.18 * mix));
+      const f = Math.floor(u), fr = u - f;
+      // steep cliff in the middle, with a gentler apron of scree at its foot
+      const k = Math.min(1, Math.max(0, (fr - 0.3) / 0.36));
+      const a = Math.min(1, fr / 0.3), step = 0.12 * a * a + 0.88 * k * k * (3 - 2 * k);
+      y = BASE + (f + step) * LEVEL + (vnoise(x * 5.1, z * 5.1) - 0.5) * 0.08 * mix;
+    } else {
+      y += (vnoise(x * 1.6, z * 1.6) - 0.5) * 0.55 * mix * Math.min(2.2, steep) + (vnoise(x * 4.3 + 9, z * 4.3) - 0.5) * 0.05 * mix;
+    }
+    return { y, hex: at(c.q, c.r), mix, steep, wet, col: sw ? [cr / sw, cg / sw, cb / sw] : null };
+  }
+  groundColor(h) {
+    this._gc = this._gc || new Map();
+    const k = h ? h.t + '|' + (h.b || '') : 'edge';
+    if (!this._gc.has(k)) {
+      const Ph = h?.b ? palette(h.b) : this.P;
+      const T = h ? TERRAIN[h.t] : null;
+      this._gc.set(k, new THREE.Color(!h ? Ph.side : T.water ? 0x6a6250 : Ph[h.t] ?? Ph.clear));
+    }
+    return this._gc.get(k);
+  }
+  buildSculpt(map, P) {
+    this._gc = new Map(); // colours belong to this map's biome
+    const S = effectiveQuality() === 'high' ? 0.11 : 0.14, maxX = 1.5 * (map.w - 1), maxZ = Math.sqrt(3) * map.h;
+    const x0 = -1.3, z0 = -1.3, nx = Math.ceil((maxX + 2.6) / S) + 1, nz = Math.ceil((maxZ + 1.6) / S) + 1;
+    const pos = new Float32Array(nx * nz * 3), info = [];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      // stagger alternate rows so the triangles don't line up into streaks
+      const x = x0 + i * S + (j & 1) * S * 0.5, z = z0 + j * S;
+      const g = this.sampleGround(x, z);
+      const k = (j * nx + i) * 3;
+      pos[k] = x; pos[k + 1] = g.y; pos[k + 2] = z;
+      info.push(g);
+    }
+    const idx = [];
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      if (j & 1) idx.push(a, c, b, b, c, d); else idx.push(a, c, d, a, d, b);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const nrm = geo.attributes.normal, cols = new Float32Array(nx * nz * 3), rockW = new Float32Array(nx * nz);
+    const c = new THREE.Color(), rock = new THREE.Color(), tmp = new THREE.Color();
+    for (let v = 0; v < info.length; v++) {
+      const g = info[v], y = pos[v * 3 + 1], x = pos[v * 3], z = pos[v * 3 + 2];
+      const h = g.hex, Ph = h?.b ? palette(h.b) : P;
+      const T = h ? TERRAIN[h.t] : null;
+      if (g.col) c.setRGB(g.col[0], g.col[1], g.col[2]); else c.set(!h ? Ph.side : T.water ? 0x6a6250 : Ph[h.t] ?? Ph.clear);
+      // higher ground lighter and drier, valleys darker, so height reads at a glance
+      c.offsetHSL(h ? -h.e * 0.012 : 0, h ? -h.e * 0.03 : 0, (vnoise(x * 2.2, z * 2.2) - 0.5) * 0.08 + (y - 0.25) * 0.045 - 0.03);
+      if (LAND && g.wet && h) {
+        // sandy banks at the waterline, darker silt as the bed gets deeper
+        const depth = BASE - 0.06 - y;
+        if (depth < 0 && depth > -0.12) c.lerp(tmp.set(0xc9b27e), 0.55 * (1 + depth / 0.12));
+        else if (depth >= 0) c.lerp(tmp.set(0x3c4a40), Math.min(0.85, 0.35 + depth * 1.4));
+      }
+      // rock wherever the ground is steep, banded like sediment
+      const slope = 1 - nrm.getY(v);
+      const rk = Math.min(1, Math.max(0, (slope - 0.18) / 0.3)) * Math.min(1, g.steep / 0.6);
+      rockW[v] = Math.min(1, Math.max(0, (slope - 0.14) / 0.26)) * Math.min(1, g.steep / 0.4);
+      if (rk > 0) {
+        // layered rock: bands a quarter of a level thick, each its own shade
+        const yy = y + (vnoise(x * 0.9, z * 0.9) - 0.5) * 0.08, band = Math.floor(yy / (LEVEL / 4));
+        rock.set(Ph.rock).lerp(tmp.set(Ph.side), 0.25).offsetHSL((hash3(band, 1, 2) - 0.5) * 0.03, -0.06, (hash3(band, 3, 5) - 0.5) * 0.16 + 0.05);
+        c.lerp(rock, Math.min(1, rk * 1.4));
+      }
+      cols[v * 3] = c.r; cols[v * 3 + 1] = c.g; cols[v * 3 + 2] = c.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    if (LAND) {
+      // Crevice shading: darker where the ground is hemmed in by higher ground (foot of a
+      // cliff, narrow gaps, valleys), a touch brighter on exposed edges and ridges.
+      const aw = new Float32Array(nx * nz * 2);
+      const H = (i, j) => pos[(Math.min(nz - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))) * 3 + 1];
+      const ring = [];
+      for (const r of [3, 7]) for (let a = 0; a < 8; a++) ring.push([Math.round(Math.cos(a * Math.PI / 4) * r), Math.round(Math.sin(a * Math.PI / 4) * r), r * S]);
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        const v = j * nx + i, h = pos[v * 3 + 1];
+        let occ = 0, ridge = 0;
+        for (const [di, dj, d] of ring) { const dh = H(i + di, j + dj) - h; occ += Math.max(0, dh / Math.hypot(dh, d)); ridge += Math.max(0, -dh / Math.hypot(dh, d)); }
+        occ /= ring.length; ridge /= ring.length;
+        aw[v * 2] = rockW[v];
+        aw[v * 2 + 1] = Math.min(1.15, (1 - 0.65 * occ * (1 - 0.7 * rockW[v])) * (1 + 0.25 * ridge)); // a cliff face isn't a crevice
+      }
+      geo.setAttribute('aw', new THREE.BufferAttribute(aw, 2));
+      this.scatter = { pos, nrm, rockW, nx, nz, S, info };
+    }
+    return geo;
+  }
+
+  // Boulders piled at the foot of cliffs, loose rock on the slopes, tufts of grass on the flats.
+  // Kept off the middle of every hex, where mechs stand.
+  buildScatter(map, P) {
+    const { pos, nrm, rockW, nx, nz, S, info } = this.scatter;
+    const rng = makeRng(map.seed * 13 + 5);
+    const H = (i, j) => pos[(Math.min(nz - 1, Math.max(0, j)) * nx + Math.min(nx - 1, Math.max(0, i))) * 3 + 1];
+    const kinds = ['rock', 'rock2', 'rock_tall'].map((k) => meshOf(k)).filter(Boolean);
+    const rocks = kinds.map(() => []), tufts = [];
+    const tuftsHere = ['temperate', 'desert'].includes(map.biome); // grass and dry scrub; not on ash, snow or concrete
+    const clearOfMechs = (x, z) => { const c = fromPixel(x, z), p = toPixel(c.q, c.r); return Math.hypot(x - p.x, z - p.z) > 0.52; };
+    for (let j = 2; j < nz - 2; j++) for (let i = 2; i < nx - 2; i++) {
+      const v = j * nx + i, g = info[v];
+      if (!g.hex || TERRAIN[g.hex.t].water) continue;
+      const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], ny = nrm.getY(v);
+      let above = 0;
+      for (const [di, dj] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [-2, 2], [2, -2], [-2, -2]]) above = Math.max(above, H(i + di, j + dj) - y);
+      if (ny > 0.8 && above > LEVEL * 0.45 && rng() < 0.16 && clearOfMechs(x, z)) {
+        const k = Math.floor(rng() * kinds.length);
+        rocks[k].push({ x, y: y - 0.04, z, s: 0.28 + rng() * 0.34, rot: rng() * 6.3, tilt: (rng() - 0.5) * 0.5 });
+      } else if (rockW[v] > 0.25 && rockW[v] < 0.8 && rng() < 0.025) {
+        rocks[0].push({ x, y: y - 0.02, z, s: 0.1 + rng() * 0.1, rot: rng() * 6.3, tilt: rng() });
+      } else if (tuftsHere && ny > 0.9 && !TERRAIN[g.hex.t].woods && rng() < 0.07) { // fewer on low quality anyway: its ground mesh is coarser
+        tufts.push({ x: x + (rng() - 0.5) * S, y, z: z + (rng() - 0.5) * S, s: 0.5 + rng() * 0.7, rot: rng() * 6.3 });
+      }
+    }
+    const dummy = new THREE.Object3D();
+    const inst = (geo, mat, list) => {
+      if (!list.length) return;
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((t, n) => { dummy.position.set(t.x, t.y, t.z); dummy.rotation.set(t.tilt || 0, t.rot, (t.tilt || 0) * 0.6); dummy.scale.setScalar(t.s); dummy.updateMatrix(); im.setMatrixAt(n, dummy.matrix); });
+      im.castShadow = true; im.receiveShadow = true;
+      this.root.add(im);
+    };
+    // weathered grey stone that matches the cliffs
+    kinds.forEach((m, k) => { const mt = m.material.clone(); mt.color = new THREE.Color(P.rock).lerp(new THREE.Color(0xa8a49c), 0.5); inst(m.geometry, mt, rocks[k]); });
+    // a tuft: a low clump of short, wide blades, lit like the ground it grows from
+    const blades = [];
+    for (let b = 0; b < 6; b++) {
+      const a = (b / 6) * Math.PI * 2 + b * 0.4, lean = 0.06 + (b % 3) * 0.02, h = 0.07 + (b % 3) * 0.03;
+      const ox = Math.cos(a) * lean, oz = Math.sin(a) * lean, px = -Math.sin(a) * 0.03, pz = Math.cos(a) * 0.03;
+      blades.push(-px, 0, -pz, px, 0, pz, ox, h, oz);
+    }
+    const tg = new THREE.BufferGeometry(); tg.setAttribute('position', new THREE.Float32BufferAttribute(blades, 3));
+    tg.setAttribute('normal', new THREE.Float32BufferAttribute(blades.map((_, n) => (n % 3 === 1 ? 1 : 0)), 3));
+    inst(tg, new THREE.MeshStandardMaterial({ color: new THREE.Color(P.clear).offsetHSL(0.015, 0.08, 0.05), roughness: 1, side: THREE.DoubleSide }), tufts);
+  }
+
+  // Line of sight made visible: a beam from the shooter's sensors toward the target. Where a
+  // hill gets in the way the beam runs into it and stops at a red mark; a faint red dash
+  // carries on to the target, and the hexes in the way glow red.
+  clearSight() { if (!this.sightGroup) return; this.sightGroup.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); this.sightGroup.clear(); }
+  showSightLine(state, a, b, opts = {}) {
+    if (!this.sightGroup) { this.sightGroup = new THREE.Group(); this.root.add(this.sightGroup); }
+    this.clearSight();
+    const los = lineOfSight(state, a, b);
+    const hexes = hexLine(a, b), n = hexes.length - 1;
+    const eye = (u) => { const hx = this.map.hexes[u.q + (u.r + (u.q - (u.q & 1)) / 2) * this.map.w]; return BASE + (hx.e + (u.prone ? 0 : 1) - (TERRAIN[hx.t].water === 2 ? 1 : 0)) * LEVEL; };
+    const pa = toPixel(a.q, a.r), pb = toPixel(b.q, b.r);
+    const A = new THREE.Vector3(pa.x, eye(a), pa.z), B = new THREE.Vector3(pb.x, eye(b), pb.z);
+    let tStop = 1;
+    const blockers = [];
+    if (!los.ok && !los.blockedAt) tStop = 0.04; // thick woods: no single spot, the whole line is out
+    if (!los.ok && los.blockedAt) {
+      const i = hexes.findIndex((h) => h.q === los.blockedAt.q && h.r === los.blockedAt.r);
+      tStop = Math.max(0.05, (i - 0.5) / n);
+      // every hex along the way that stands above the line
+      for (let k = 1; k < n; k++) {
+        const hx = hexes[k], e = this.map.hexes[hx.q + (hx.r + (hx.q - (hx.q & 1)) / 2) * this.map.w].e;
+        const lineH = (eye(a) + (eye(b) - eye(a)) * (k / n) - BASE) / LEVEL;
+        if (e > lineH) blockers.push(hx);
+      }
+    }
+    const S = A.clone().lerp(B, tStop);
+    const ok = los.ok, col = ok ? 0x39ff8f : 0x2ef6ff;
+    const tube = (p, q, r, color, opacity, depth) => {
+      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(p, q), 12, r, 8, false), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: depth, depthWrite: false, toneMapped: false }));
+      m.renderOrder = depth ? 3 : 12;
+      this.sightGroup.add(m);
+      return m;
+    };
+    tube(A, S, 0.045, col, 0.95, true);
+    tube(A, S, 0.11, col, 0.25, true);
+    if (!ok) {
+      // dashed ghost of the blocked part, seen through the hill
+      const len = S.distanceTo(B), N = Math.max(2, Math.floor(len / 0.35));
+      for (let k = 0; k < N; k += 1) {
+        const p = S.clone().lerp(B, k / N), q = S.clone().lerp(B, Math.min(1, (k + 0.55) / N));
+        tube(p, q, 0.03, 0xff3b5c, 0.7, false);
+      }
+      // impact mark where the sight line hits the ground
+      if (los.blockedAt) {
+      const mark = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.26, 24), new THREE.MeshBasicMaterial({ color: 0xff3b5c, side: THREE.DoubleSide, depthTest: false, transparent: true, toneMapped: false }));
+      const bar = () => new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.09), new THREE.MeshBasicMaterial({ color: 0xff3b5c, side: THREE.DoubleSide, depthTest: false, transparent: true, toneMapped: false }));
+      const x1 = bar(), x2 = bar(); x1.rotation.z = Math.PI / 4; x2.rotation.z = -Math.PI / 4;
+      mark.add(ring, x1, x2);
+      mark.position.copy(S);
+      mark.userData.face = true;
+      mark.traverse((o) => { o.renderOrder = 13; });
+      this.sightGroup.add(mark);
+      }
+      if (opts.highlight !== false) this.setHighlights(blockers.map((h) => ({ q: h.q, r: h.r, color: 0xff3b5c })));
+    }
+    return { los, blockers };
   }
 
   // Height made visible without text: a pale lip along every edge where the
@@ -330,7 +614,26 @@ export class Board {
     // Prefer downloaded prop models; fall back to procedural low-poly shapes.
     const treeKeys = { arctic: ['tree_snow', 'tree_snow2'], desert: ['cactus', 'cactus2'], volcanic: ['tree_dead', 'log'], city: ['tree2', 'tree'], temperate: ['tree', 'tree2', 'pine', 'tree_dark'] }[biome] || ['tree'];
     const m1 = assets.models[treeKeys[0]];
-    if (m1) {
+    if (m1 && LAND) {
+      // batched: one instanced mesh per part of each tree model, so a forest costs a few draw calls
+      const byKey = new Map();
+      for (const t of trees) { const k = treeKeys[Math.floor(t.rot * 10) % treeKeys.length]; if (!assets.models[k]) continue; if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(t); }
+      const inst = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+      for (const [k, list] of byKey) {
+        const model = assets.models[k];
+        model.updateMatrixWorld(true);
+        model.traverse((o) => {
+          if (!o.isMesh) return;
+          const im = new THREE.InstancedMesh(o.geometry, o.material, list.length);
+          list.forEach((t, n) => {
+            inst.compose(new THREE.Vector3(t.x, t.y, t.z), q.setFromAxisAngle(up, t.rot), new THREE.Vector3(t.s, t.s * (0.9 + (t.rot % 0.2)), t.s));
+            im.setMatrixAt(n, inst.clone().multiply(o.matrixWorld));
+          });
+          im.castShadow = true; im.receiveShadow = true;
+          this.root.add(im);
+        });
+      }
+    } else if (m1) {
       for (const t of trees) {
         const src = assets.models[treeKeys[Math.floor(t.rot * 10) % treeKeys.length]] || m1;
         const o = cloneModel(src);
@@ -404,15 +707,27 @@ export class Board {
     if (this.water2) this.water2.material.emissiveIntensity = 0.3 + Math.sin(this.time * 1.2 + 1) * 0.1;
     if (this.lava) this.lava.material.color.setHSL(0.04 + Math.sin(this.time * 2) * 0.012, 1, 0.5 + Math.sin(this.time * 3.1) * 0.06);
     if (this.overlay) this.overlay.material.opacity = 0.32 + Math.sin(this.time * 4) * 0.08;
+    if (this.drape) this.drape.fill.material.opacity = 0.32 + Math.sin(this.time * 4) * 0.08;
     for (const m of this.guideGroup.children) { m.rotation.y += dt * 1.5; const k = 1 + Math.sin(this.time * 5) * 0.08; m.scale.set(k, 1, k); }
     if (this.markGroup) for (const m of this.markGroup.children) if (m.userData.spin) m.rotation.y += dt * m.userData.spin;
+    if (this.sightGroup) for (const m of this.sightGroup.children) if (m.userData.face) { m.quaternion.copy(this.view.camera.quaternion); const k = 1 + Math.sin(this.time * 6) * 0.1; m.scale.setScalar(k); }
   }
 
   // ---------------------------------------------------------------- picking
-  pick(x, y) {
+  // prefer(hex): optional test for hexes worth choosing (e.g. ones you can move to). On the
+  // landscape a tap that lands on a cliff face may be meant for a hex hidden behind it: then
+  // the first preferred hex whose ground the tap passes over wins.
+  pick(x, y, prefer = null) {
     const { ray } = this.view.groundPoint(x, y);
-    const hit = ray.intersectObject(this.terrain, false)[0];
-    let pt = hit?.point;
+    if (LAND && prefer) {
+      const pt = this.marchRay(ray.ray);
+      const first = pt && fromPixel(pt.x, pt.z);
+      if (first && !prefer(first)) {
+        const alt = this.hiddenUnder(ray.ray, prefer);
+        if (alt) return alt;
+      }
+    }
+    let pt = LAND ? this.marchRay(ray.ray) : ray.intersectObject(this.terrain, false)[0]?.point;
     if (!pt) pt = this.view.groundPoint(x, y, BASE).point;
     if (!pt) return null;
     const h = fromPixel(pt.x, pt.z);
@@ -421,10 +736,60 @@ export class Board {
     return h;
   }
 
+  // Where a ray first meets the landscape: step down it from above the highest ground until it
+  // dips below the surface, then narrow in on the crossing.
+  marchRay(ray) {
+    const o = ray.origin, d = ray.direction;
+    if (d.y >= -1e-4) return null;
+    const below = (t) => o.y + d.y * t <= this.groundAt(o.x + d.x * t, o.z + d.z * t);
+    const step = 0.07, end = (o.y + 1.3) / -d.y;
+    for (let t = Math.max(0, (o.y - (BASE + 3.6 * LEVEL)) / -d.y); t < end; t += step) {
+      if (!below(t)) continue;
+      let a = t - step, b = t;
+      for (let i = 0; i < 8; i++) { const m = (a + b) / 2; if (below(m)) b = m; else a = m; }
+      return new THREE.Vector3(o.x + d.x * b, o.y + d.y * b, o.z + d.z * b);
+    }
+    return null;
+  }
+
+  // A magma pool with a ragged edge, laid over the ground of its hex.
+  lavaPool(p, rng) {
+    const N = 28, ph = rng() * 10, pts = [];
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2, r = 0.62 + (vnoise(Math.cos(a) * 1.6 + ph, Math.sin(a) * 1.6) - 0.5) * 0.36;
+      const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
+      pts.push(x, this.groundAt(x, z) + 0.03, z);
+    }
+    const pos = [p.x, this.groundAt(p.x, p.z) + 0.03, p.z, ...pts], idx = [];
+    for (let i = 0; i < N; i++) idx.push(0, 1 + ((i + 1) % N), 1 + i);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    return g;
+  }
+
+  // Hexes whose flat middle the ray passes through (in or behind the ground), nearest first.
+  hiddenUnder(ray, prefer) {
+    const o = ray.origin, d = ray.direction;
+    if (d.y >= -1e-4) return null;
+    const seen = new Set();
+    for (let t = Math.max(0, (o.y - (BASE + 3.6 * LEVEL)) / -d.y), end = (o.y + 1.3) / -d.y; t < end; t += 0.05) {
+      const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
+      const h = fromPixel(x, z), k = key(h.q, h.r);
+      if (seen.has(k)) continue;
+      const p = toPixel(h.q, h.r), row = h.r + (h.q - (h.q & 1)) / 2;
+      if (h.q < 0 || row < 0 || h.q >= this.map.w || row >= this.map.h) continue;
+      if (Math.hypot(x - p.x, z - p.z) > 0.6 || Math.abs(y - hexTop(this.map, h.q, h.r)) > 0.35) continue;
+      seen.add(k);
+      if (prefer(h)) return h;
+    }
+    return null;
+  }
+
   // ---------------------------------------------------------------- overlays
   // list: [{ q, r, color }]
   setHighlights(list) {
     if (!this.overlay) return;
+    if (LAND) return this.drapeHighlights(list);
     const dummy = new THREE.Object3D();
     const c = new THREE.Color();
     let i = 0;
@@ -444,6 +809,54 @@ export class Board {
     this.overlayRing.instanceMatrix.needsUpdate = true;
     if (this.overlay.instanceColor) this.overlay.instanceColor.needsUpdate = true;
     if (this.overlayRing.instanceColor) this.overlayRing.instanceColor.needsUpdate = true;
+  }
+  // On the landscape the highlights are laid over the ground itself (a fill and an outline that
+  // follow every slope), rebuilt whenever the set changes.
+  drapeHighlights(list) {
+    if (!this.drape) {
+      const fill = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      const ring = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, depthWrite: false, depthTest: false, toneMapped: false }));
+      fill.renderOrder = 2; ring.renderOrder = 1; fill.frustumCulled = ring.frustumCulled = false;
+      this.root.add(fill, ring);
+      this.drape = { fill, ring, cache: new Map() };
+    }
+    const D = this.drape, K = 4; // points per hex edge
+    const fp = [], fc = [], rp = [], rc = [], c = new THREE.Color();
+    // one outline of a hex at radius r, sampled K times per edge, lifted just off the ground
+    const outline = (h, r, lift) => {
+      const p = toPixel(h.q, h.r), pts = [];
+      for (let e = 0; e < 6; e++) for (let k = 0; k < K; k++) {
+        const a1 = (Math.PI / 3) * e, a2 = (Math.PI / 3) * (e + 1), t = k / K;
+        const x = p.x + (Math.cos(a1) * (1 - t) + Math.cos(a2) * t) * r, z = p.z + (Math.sin(a1) * (1 - t) + Math.sin(a2) * t) * r;
+        pts.push([x, this.groundAt(x, z) + lift, z]);
+      }
+      return pts;
+    };
+    for (const h of list) {
+      const k = key(h.q, h.r);
+      if (!D.cache.has(k)) {
+        const p = toPixel(h.q, h.r);
+        D.cache.set(k, { mid: [p.x, this.groundAt(p.x, p.z) + 0.05, p.z], inner: outline(h, 0.5, 0.05), outer: outline(h, 0.86, 0.05), r1: outline(h, 0.81, 0.07), r2: outline(h, 0.91, 0.07) });
+      }
+      const g = D.cache.get(k), n = g.outer.length;
+      c.set(h.color);
+      const push = (arr, cols, ...v) => { for (const q of v) { arr.push(q[0], q[1], q[2]); cols.push(c.r, c.g, c.b); } };
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        push(fp, fc, g.mid, g.inner[j], g.inner[i]);
+        push(fp, fc, g.inner[i], g.inner[j], g.outer[j], g.inner[i], g.outer[j], g.outer[i]);
+        push(rp, rc, g.r1[i], g.r1[j], g.r2[j], g.r1[i], g.r2[j], g.r2[i]);
+      }
+    }
+    const set = (mesh, pos, col) => {
+      mesh.geometry.dispose();
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      mesh.geometry = geo;
+      mesh.material.side = THREE.DoubleSide;
+    };
+    set(D.fill, fp, fc); set(D.ring, rp, rc);
   }
   clearPath() { this.pathGroup.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); this.pathGroup.clear(); }
   // path: [{q,r,f}], with optional facing arrows at the end
@@ -476,7 +889,7 @@ export class Board {
     }
     onTop(this.pathGroup);
   }
-  clearMarks() { this.markGroup.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); this.markGroup.clear(); }
+  clearMarks() { this.clearSight(); this.markGroup.traverse((o) => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); this.markGroup.clear(); }
   // Ground ring + line from attacker to target, coloured by whether it can be shot
   showTargetLine(a, b, color = 0xff3b5c) {
     const pa = hexWorld(this.map, a.q, a.r).add(new THREE.Vector3(0, 1.0, 0));
@@ -585,3 +998,42 @@ function labelMat(t) {
   return m;
 }
 export { key };
+
+// cheap hash + value noise for terrain detail
+function hash3(x, y, z) { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); }
+function vnoise(x, z) {
+  const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j;
+  const u = fx * fx * (3 - 2 * fx), w = fz * fz * (3 - 2 * fz);
+  const a = hash3(i, j, 0), b = hash3(i + 1, j, 0), c = hash3(i, j + 1, 0), d = hash3(i + 1, j + 1, 0);
+  return a + (b - a) * u + (c - a) * w + (a - b - c + d) * u * w;
+}
+
+// Landscape texturing: ground texture on the flats, layered rock on steep ground, both as
+// detail over the biome's own colours (so the same two textures suit every biome). Rock is
+// mapped from three sides so cliffs don't stretch; crevice shading comes in per vertex.
+let GROUND_TEX = null;
+function texturedGround(mat) {
+  if (!GROUND_TEX) {
+    const L = new THREE.TextureLoader(), base = import.meta.env.BASE_URL + 'assets/terrain/';
+    const t = (f) => { const x = L.load(base + f); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.colorSpace = THREE.SRGBColorSpace; x.anisotropy = 4; return x; };
+    GROUND_TEX = { ground: t('ground.jpg'), rock: t('rock.jpg') };
+  }
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uGround = { value: GROUND_TEX.ground };
+    sh.uniforms.uRock = { value: GROUND_TEX.rock };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 aw; varying vec2 vAw; varying vec3 vWPos; varying vec3 vWNrm;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvAw = aw; vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWNrm = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uGround; uniform sampler2D uRock; varying vec2 vAw; varying vec3 vWPos; varying vec3 vWNrm;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 tn = normalize(vWNrm); vec3 bw = pow(abs(tn), vec3(4.0)); bw /= (bw.x + bw.y + bw.z);
+        vec3 rp = vWPos * vec3(0.55, 1.1, 0.55);
+        vec3 rock = (texture2D(uRock, rp.zy).rgb * bw.x + texture2D(uRock, rp.xz).rgb * bw.y + texture2D(uRock, rp.xy).rgb * bw.z) / vec3(0.188, 0.178, 0.133);
+        vec3 g1 = texture2D(uGround, vWPos.xz * 0.42).rgb, g2 = texture2D(uGround, vWPos.xz * 0.11 + 0.37).rgb;
+        vec3 ground = mix(g1, g2, 0.45) / vec3(0.324, 0.299, 0.105);
+        ground = mix(vec3(dot(ground, vec3(0.33))), ground, 0.55); // keep the biome's hue, borrow the texture's detail
+        vec3 detail = clamp(mix(ground, rock, vAw.x), 0.25, 2.2);
+        diffuseColor.rgb *= detail * vAw.y;`);
+  };
+}

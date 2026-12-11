@@ -1,5 +1,6 @@
 // Battle controller: owns the game state, routes taps/buttons into engine actions,
 // runs the AI, and plays engine events back as animation + sound.
+import { losProfileHTML } from './ui/losprofile.js';
 import * as THREE from 'three';
 import { createBattle, act, prompt, enemiesOf, PHASES, pullOut, endSim } from './engine/game.js';
 import { playKillCam } from './render/killcam.js';
@@ -83,6 +84,7 @@ export class Battle {
       const u = this.state.units[this.ui.unit], e = this.state.units[+id];
       const r = shotReport(this.state, u, e);
       if (r.ok) this.setTarget(+id, r.twist);
+      else if (r.short === 'no line of sight' && this.ui.target === null) { play('select'); this.ui.losView = +id; this.renderWeapons(); } // show why
       else { play('error'); this.app.hud.report(`✖ ${esc(e.name.toUpperCase())}: NO SHOT`, [esc(r.reason[0].toUpperCase() + r.reason.slice(1)) + '.'], 'en', 3200); }
     });
     hud.on('winfo', (i) => this.weaponInfo(+i));
@@ -750,10 +752,12 @@ export class Battle {
     const chips = `<div class="tchips">${reps.map((r) => `<button class="tchip ${r.ok ? 'ok' : 'no'} ${t && r.e.id === t.id ? 'sel' : ''}" data-act="target" data-arg="${r.e.id}"><b>${esc(r.e.name.toUpperCase())}</b> <span>${r.dist}h · ${esc(r.short)}</span></button>`).join('')}</div>`;
     let extra;
     if (t) {
-      b.showTargetLine(u, t, C.target);
-      b.markHex(t.q, t.r, 0xff3b5c, 1.2);
       const pv = this.ui.preview || weaponPreview(st, u, t, this.ui.twist);
       this.ui.preview = pv;
+      // can't see it: show why (the sight line runs into the ground that's in the way)
+      if (!pv.los.ok) { const { blockers } = b.showSightLine(st, u, t, { highlight: false }); b.setHighlights([...hl, ...blockers.map((h) => ({ q: h.q, r: h.r, color: 0xff3b5c }))]); }
+      else b.showTargetLine(u, t, C.target);
+      b.markHex(t.q, t.r, 0xff3b5c, 1.2);
       let heat = 0, ev = 0;
       for (const i of this.ui.weapons) { const d = WEAPONS[u.weapons[i].id]; heat += d.heat; ev += prob2d6(pv.results[i].need) * d.dmg * (d.count ? d.count * 0.62 : 1); }
       const sinks = dissipation(u), tcool = terrainCooling(st, u);
@@ -766,6 +770,7 @@ export class Battle {
       const heatcast = `<div class="heatcast ${lvl}"><div class="hc1"><span>🔥 Heat after this round: <b>${proj}</b>/30 <span class="k">(${u.heat} now, +${heat} weapons, +${Math.max(0, u.heatBuild)} moving, ${coolTxt})</span></span><button class="btn small q" data-act="heatinfo">?</button></div>
         <div>${eff.length ? `Next round: <span style="color:${lvl === 'danger' ? 'var(--red)' : 'var(--amber)'}">${eff.join(' · ')}</span>` : '<span style="color:var(--green)">No heat penalties ✓</span>'}</div></div>`;
       extra = `${chips}<div class="row between" style="margin-top:6px"><span class="label">Target</span><b class="neon-m">${esc(t.name.toUpperCase())}</b><span class="mono">range ${pv.dist}</span>${!pv.los.ok ? '<span style="color:var(--red)">NO LOS</span>' : ''}</div>
+        ${!pv.los.ok ? losProfileHTML(st, u, t) : ''}
         ${this.app.hud.weaponList(u, pv, this.ui.weapons)}
         <div class="stats"><span><span class="k">EXPECTED DAMAGE</span> ${ev.toFixed(1)}</span></div>
         ${heatcast}
@@ -778,7 +783,17 @@ export class Battle {
         </div>`;
     } else {
       const why = reps.find((r) => !r.ok);
-      extra = `${chips}<div class="hint" style="margin-top:8px">${reps.some((r) => r.ok) ? 'Tap a green target to aim at it.' : `This mech has no shot this round${why ? `: the nearest enemy is ${esc(why.reason)}` : ''}. Try twisting the torso, or hold fire.`}</div>
+      // an enemy you can't see: the one tapped, or the nearest when nothing can be shot
+      const blocked = reps.filter((r) => !r.ok && r.short === 'no line of sight');
+      const show = blocked.find((r) => r.e.id === this.ui.losView) || (reps.some((r) => r.ok) ? null : blocked[0]);
+      let prof = '';
+      if (show) {
+        const { blockers } = b.showSightLine(st, u, show.e, { highlight: false });
+        b.setHighlights([...hl, ...blockers.map((h) => ({ q: h.q, r: h.r, color: 0xff3b5c }))]);
+        prof = `<div class="label" style="margin-top:6px">Why you can't hit the ${esc(show.e.name.toUpperCase())}</div>${losProfileHTML(st, u, show.e)}`;
+      }
+      extra = `${chips}<div class="hint" style="margin-top:8px">${reps.some((r) => r.ok) ? 'Tap a green target to aim at it.' : `This mech has no shot this round${why ? ` (nearest enemy: ${esc(why.reason)})` : ''}. Move somewhere with a clear view next round, try twisting the torso, or hold fire.`}</div>
+        ${prof}
         ${this.twistButtons()}
         <div class="actbar" style="margin-top:8px">${this.navButtons()}<button class="btn small" data-act="hold">Don't fire</button></div>`;
     }
@@ -843,7 +858,9 @@ export class Battle {
   // ---------------------------------------------------------------- taps on the board
   onTap(x, y) {
     if (!this.state || this.busy || this.playing) return;
-    const hx = this.app.board.pick(x, y);
+    // while choosing where to move, a tap on a cliff can reach a reachable hex hidden behind it
+    const moving = this.ui && this.ui.phase === 'movement' && this.ui.mode;
+    const hx = this.app.board.pick(x, y, moving ? (h) => this.isReachable(h) : null);
     if (!hx) return;
     const st = this.state;
     let occupant = st.units.find((u) => !u.exited && u.q === hx.q && u.r === hx.r && !u.destroyed) || st.units.find((u) => !u.exited && u.q === hx.q && u.r === hx.r);

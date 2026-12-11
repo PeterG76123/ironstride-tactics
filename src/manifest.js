@@ -123,6 +123,7 @@ export const CREDITS = [
   { what: 'Animated mech models (Leela, George, Mike, Stan)', who: 'Quaternius', lic: 'CC0', url: 'https://quaternius.com' },
   { what: 'Animated mechs from the Ultimate Space Kit', who: 'Quaternius', lic: 'CC0', url: 'https://poly.pizza/bundle/Ultimate-Space-Kit-YWh743lqGX' },
   { what: 'Hexagon Kit, Nature Kit, Particle Pack, Crosshair Pack, Interface Sounds, Music Jingles', who: 'Kenney (kenney.nl)', lic: 'CC0', url: 'https://kenney.nl' },
+  { what: 'Ground and rock textures (Ground037, Rock051)', who: 'ambientCG', lic: 'CC0', url: 'https://ambientcg.com' },
   { what: 'Night sky HDRI "Kloppenheim 02 (Pure Sky)"', who: 'Poly Haven', lic: 'CC0', url: 'https://polyhaven.com' },
   { what: 'Space skybox "kurt"', who: 'Calinou', lic: 'CC0', url: 'https://opengameart.org/content/kurt' },
   { what: 'Sci-Fi Pack Vol 1 (energy shots, plasma, charge, boost, power, mechanism sounds)', who: 'JC Sounds', lic: 'CC-BY 4.0', url: 'https://opengameart.org/content/jc-sounds-sci-fi-pack-vol-1' },

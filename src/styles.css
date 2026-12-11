@@ -951,3 +951,12 @@ button.chip { cursor: pointer; font: inherit; color: inherit; }
 .mpop .btn { margin-top: 6px; width: 100%; }
 .mpop .mpx { background: none; border: 0; color: #cfd6de; font-size: 14px; padding: 0 2px; cursor: pointer; }
 #dice { transition: top 0.22s ease-out; }
+/* line-of-sight side view, shown in the weapons panel when the target can't be seen */
+.losprof { margin: 6px 0 4px; padding: 6px 8px 4px; border-radius: 8px; background: rgba(8, 10, 14, 0.7); border: 1px solid rgba(255, 59, 92, 0.5); color: #dfe5ec; font-family: var(--display); }
+.losprof.ok { border-color: rgba(57, 255, 143, 0.5); }
+.losprof .lph { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; letter-spacing: 0.08em; }
+.losprof .lph b { color: #ff3b5c; }
+.losprof.ok .lph b { color: #39ff8f; }
+.losprof .lph span { color: #c9d1da; font-size: 12px; letter-spacing: 0.02em; text-align: right; }
+.losprof svg { display: block; width: 100%; height: auto; margin-top: 4px; }
+.losprof .lpt { font-size: 11px; color: #ffc46b; letter-spacing: 0.04em; margin-top: 2px; }
