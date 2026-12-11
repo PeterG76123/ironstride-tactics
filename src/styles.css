@@ -970,3 +970,7 @@ button.chip { cursor: pointer; font: inherit; color: inherit; }
 /* above everything in the game (drag it out of the way); hidden while its own prompt is open */
 .perfhud .pf1 span { color: #9aa4ae; }
 .perfhud .good { color: #39ff8f; } .perfhud .ok { color: #ffc46b; } .perfhud .bad { color: #ff3b5c; }
+
+/* market: every card's Buy button sits on the card's bottom edge, lined up across a row */
+.cards.mkt .card { display: flex; flex-direction: column; }
+.cards.mkt .card .cardgap { flex: 1; min-height: 6px; }

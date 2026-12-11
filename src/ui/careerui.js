@@ -227,9 +227,9 @@ export class CareerUI {
   marketHTML(c) {
     return `<div class="row between"><span class="hint">Prices scale with tonnage. Selling pays up to 45% of value in good condition, and at least 25% even if damaged or wrecked.</span><button class="btn small" data-go="compare">Compare all</button></div>
       ${classTabsHTML(this.mktClass || 'LIGHT', 'mclass', (k) => (mechsInClass(k).every((id) => K.mechUnlockAt(id) > (c.won || 0)) ? ' 🔒' : ''))}
-      <div class="cards">${mechsInClass(this.mktClass || 'LIGHT').map((id) => {
+      <div class="cards mkt">${mechsInClass(this.mktClass || 'LIGHT').map((id) => {
         const p = K.price(id), own = c.mechs.filter((m) => m.chassis === id && !m.loaner).length, lockAt = K.mechUnlockAt(id), locked = lockAt > (c.won || 0);
-        return this.mechCard(id, `<div class="price">${cr(p)}</div>${own ? `<div class="cl">Owned: ${own}</div>` : ''}${locked ? `<div class="cl" style="color:var(--amber)">🔒 ${K.RANK_AT[lockAt]} rank (${lockAt} wins)</div>` : ''}<button class="btn small" style="margin-top:6px;width:100%" data-go="buy" data-arg="${id}" ${!locked && c.credits >= p ? '' : 'disabled'}>${locked ? 'Locked' : 'Buy'}</button>`, false, '', id, null, true);
+        return this.mechCard(id, `<div class="price">${cr(p)}</div>${own ? `<div class="cl">Owned: ${own}</div>` : ''}${locked ? `<div class="cl" style="color:var(--amber)">🔒 ${K.RANK_AT[lockAt]} rank (${lockAt} wins)</div>` : ''}<div class="cardgap"></div><button class="btn small" style="width:100%" data-go="buy" data-arg="${id}" ${!locked && c.credits >= p ? '' : 'disabled'}>${locked ? 'Locked' : 'Buy'}</button>`, false, '', id, null, true);
       }).join('')}</div>
       <div class="hint">Heavier frames go on sale as your rank rises: Mercenary at 3 wins, Veteran at 8, Ace at 15, Legend at 25. Story rewards and salvage can get you one sooner.</div>`;
   }
