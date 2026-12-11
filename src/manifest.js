@@ -13,7 +13,7 @@ export const MECH_BODIES = {
   glint: { model: 'glint', wide: 1.0, armUp: 0.45 }, // built in code: render/glint.js
   drifter: { model: 'drifter', wide: 1.0, armUp: 0.43 }, // built in code: render/drifter.js (wheeled)
   arbiter: { model: 'arbiter', wide: 1.0, armUp: 0.74 }, // built in code: render/arbiter.js; guns ride high on the hull
-  mantis: { model: 'flamingo', wide: 1.0 },
+  mantis: { model: 'mastiff', wide: 1.0, armUp: 0.55 }, // the MST-55 Mastiff, built in code: render/mastiff.js (replaced the downloaded Mantis)
   bastion: { model: 'stan', wide: 1.05 },
   warden: { model: 'frog', wide: 1.1 },
   ravager: { model: 'mike', wide: 1.18 },
@@ -21,7 +21,7 @@ export const MECH_BODIES = {
   juggernaut: { model: 'stan', wide: 1.25 },
 };
 // how much generated grime and rust each body gets (Skitter/Vesper's textures already have it)
-export const WEATHER = { leela: 0, george: 0, mike: 0.75, stan: 0.75, grinder: 1.2 }; // Grinder: rustier than most
+export const WEATHER = { leela: 0, george: 0, mike: 0.75, stan: 0.75, grinder: 1.2, mastiff: 1.15 }; // rustier than most
 export const weatherOf = (model) => WEATHER[model] ?? 1;
 export const ANIMATED = new Set(['leela', 'george', 'mike', 'stan']); // use separate texture files
 
@@ -33,7 +33,6 @@ export const MANIFEST = {
     stan: { url: 'mechs/stan.glb', height: 1, tex: 'mechs/stan.jpg' },
     frog: { url: 'mechs2/frog.glb', height: 1 },
     bee: { url: 'mechs2/bee.glb', height: 1 },
-    flamingo: { url: 'mechs2/flamingo.glb', height: 1 },
     // hex tiles (pointy-top, 1.0 across flats; rotated/scaled in board.js)
     't-grass': { url: 'tiles/grass.glb', raw: true },
     't-forest': { url: 'tiles/grass-forest.glb', raw: true },

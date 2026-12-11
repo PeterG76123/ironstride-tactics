@@ -87,8 +87,13 @@ const DRAW = {
     text(g, 'NO STEP', 128, 42, 44, WHITE);
     return c;
   },
+  m55() { // the Mastiff's designation, stencilled on its flank
+    const [c, g] = canvas(256, 80);
+    text(g, 'M-55', 128, 42, 58, '#2a2620');
+    return c;
+  },
 };
-const ASPECT = { nuke: 1, nukeSq: 1, hazard: 4, warning: 256 / 224, volt: 256 / 224, danger: 1.6, dangerAmmo: 1.6, warnPlate: 1.6, caution: 1.6, nostep: 3.2 };
+const ASPECT = { nuke: 1, nukeSq: 1, hazard: 4, warning: 256 / 224, volt: 256 / 224, danger: 1.6, dangerAmmo: 1.6, warnPlate: 1.6, caution: 1.6, nostep: 3.2, m55: 3.2 };
 
 function material(sym) {
   if (!TEX[sym]) {
@@ -115,7 +120,7 @@ export const MECH_LABELS = {
   // medium
   halberd: [['nuke', 'back', 0.6, 0, 0.13], ['volt', 'front', 0.52, 0.12, 0.08], ['danger', 'left', 0.62, 0, 0.11], ['hazard', 'front', 0.75, -0.1, 0.16]],
   bounder: [['nuke', 'back', 0.6, 0, 0.13], ['warning', 'front', 0.62, 0.15, 0.08], ['hazard', 'front', 0.3, 0.17, 0.13], ['hazard', 'front', 0.3, -0.17, 0.13], ['danger', 'left', 0.62, 0, 0.11]],
-  mantis: [['nukeSq', 'back', 0.62, 0, 0.14], ['danger', 'left', 0.62, 0, 0.14], ['caution', 'right', 0.62, 0, 0.14], ['nostep', 'top', 0.0, 0.2, 0.16], ['warning', 'front', 0.6, 0.25, 0.09]],
+  mantis: [['m55', 'left', 0.7, 0.05, 0.13], ['nukeSq', 'back', 0.66, 0, 0.11], ['dangerAmmo', 'right', 0.73, 0, 0.1], ['warning', 'front', 0.44, 0, 0.055], ['volt', 'back', 0.56, 0.28, 0.06], ['hazard', 'front', 0.24, 0.17, 0.09]], // Mastiff
   arbiter: [['nuke', 'back', 0.72, 0.22, 0.1], ['warning', 'front', 0.62, 0.12, 0.08], ['dangerAmmo', 'left', 0.7, 0.1, 0.12], ['dangerAmmo', 'right', 0.7, 0.1, 0.12], ['hazard', 'front', 0.3, 0.15, 0.12]],
   // heavy
   bastion: [['nuke', 'back', 0.6, 0, 0.14], ['warning', 'front', 0.62, 0.1, 0.08], ['hazard', 'front', 0.3, 0.17, 0.12], ['danger', 'left', 0.62, 0, 0.11], ['volt', 'right', 0.62, 0, 0.08]],

@@ -45,11 +45,11 @@ export const MECHS = {
     weapons: [['MLAS', 'LA'], ['MLAS', 'RA'], ['RKT6', 'CT'], ['SLAS', 'HD']], ammo: { RKT6: 1 },
     model: { legs: 'bird', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'none', head: 'top', bulk: 1.0 },
   },
-  mantis: {
-    name: 'Mantis', code: 'MNT-7', tons: 55, walk: 5, jump: 0, sinks: 12, arms: true,
-    role: 'Sniper', desc: 'Long-legged and long-ranged. An ion cannon on the right arm and a seeker rack on the back.',
-    weapons: [['ION', 'RA'], ['MLAS', 'LA'], ['MLAS', 'LA'], ['SK10', 'LT']], ammo: { SK10: 1 },
-    model: { legs: 'bird', torso: 'round', armL: 'gun', armR: 'gun', shoulders: 'L', head: 'front', bulk: 1.0 },
+  mantis: { // the MST-55 Mastiff (kept the id so careers, saves and missions carry over)
+    name: 'Mastiff', code: 'MST-55', tons: 55, walk: 5, jump: 0, sinks: 12, arms: true,
+    role: 'Fire Support', desc: 'A walking gun emplacement: the pilot rides in the pointed prow, an autocannon turret sits on top and each arm carries a twin-barrel laser pod. Steady, well armoured and slow to overheat.',
+    weapons: [['AC5', 'RT'], ['MLAS', 'LA'], ['MPL', 'LA'], ['MLAS', 'RA'], ['MPL', 'RA']], ammo: { AC5: 1 },
+    model: { legs: 'human', torso: 'wedge', armL: 'gun', armR: 'gun', shoulders: 'L', head: 'top', bulk: 1.05 },
   },
   arbiter: {
     name: 'Arbiter', code: 'ARB-55', tons: 55, walk: 4, jump: 0, sinks: 10, arms: true,
