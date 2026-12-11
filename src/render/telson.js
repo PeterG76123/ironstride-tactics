@@ -178,8 +178,13 @@ export function buildTelson() {
   for (const [s, side] of [[1, 'L'], [-1, 'R']]) for (const [k, [hx, hz]] of Object.entries(HIPS)) {
     const n = side + k;
     const hip = node('hip' + n, body, s * hx, HIP_DY, hz);
-    put(cyl(0.04, 0.045, 0.06, mats.joint), hip);
-    const fem = node('fem' + n, hip);
+    // right legs are built facing outward by a FIXED half turn, so the animated hip swivel stays
+    // within +-90 degrees: a clone re-expresses bigger Euler angles as flips about x and z, which
+    // the animation (it only drives y) would then leave in place and fold the leg under the body
+    let base = hip;
+    if (s < 0) { base = node('flip' + n, hip); base.rotation.y = Math.PI; }
+    put(cyl(0.04, 0.045, 0.06, mats.joint), base);
+    const fem = node('fem' + n, base);
     put(drum(0.03, 0.07, mats.joint).rotateY(Math.PI / 2), fem);
     put(hull([[0.0, 0.028, 0.026], [0.0, 0.028, -0.026], [0.0, -0.022, 0.024], [0.0, -0.022, -0.024], [LF, 0.02, 0.02], [LF, 0.02, -0.02], [LF, -0.016, 0.018], [LF, -0.016, -0.018], [LF * 0.5, 0.045, 0]], mats.sand), fem);
     put(box(LF * 0.6, 0.012, 0.03, mats.dark), fem, LF * 0.5, -0.025, 0);
@@ -230,7 +235,7 @@ function leg(n, bodyY, dz = 0, lift = 0, dx = 0, roll = 0) {
   const hipY = bodyY + HIP_DY + Math.sin(roll) * hx * s;
   const vy = lift - hipY;
   let yaw = Math.atan2(-vz, vx);
-  if (s < 0 && yaw < 0) yaw += Math.PI * 2; // right legs swivel about pi: keep them from wrapping
+  if (s < 0) yaw = yaw < 0 ? yaw + Math.PI : yaw - Math.PI; // right legs: relative to their fixed half turn
   const r = Math.hypot(vx, vz);
   const d = Math.min(Math.hypot(r, vy), LF + LT - 1e-4);
   const a = Math.atan2(vy, r) + Math.acos(Math.max(-1, Math.min(1, (LF * LF + d * d - LT * LT) / (2 * LF * d))));
