@@ -93,10 +93,10 @@ export const MECHS = {
     weapons: [['AC20', 'RT'], ['AC2', 'LA'], ['SK10', 'LA'], ['AC2', 'RA'], ['SK10', 'RA']], ammo: { AC20: 2, AC2: 1, SK10: 2 },
     model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.4 },
   },
-  juggernaut: {
-    name: 'Juggernaut', code: 'JGN-100', tons: 100, walk: 3, jump: 0, sinks: 19, arms: true,
-    role: 'Assault', desc: 'The heaviest frame in service. A rail gun, a seeker battery and enough armor to walk through a city.',
-    weapons: [['RAIL', 'RT'], ['SK15', 'LT'], ['MLAS', 'LA'], ['MLAS', 'LA'], ['MPL', 'RA'], ['RKT6', 'CT'], ['PD', 'HD']], ammo: { RAIL: 2, SK15: 1, RKT6: 1, PD: 1 },
+  juggernaut: { // the THR-100 Thresher (kept the id so careers, saves and missions carry over)
+    name: 'Thresher', code: 'THR-100', tons: 100, walk: 3, jump: 0, sinks: 21, arms: true,
+    role: 'Brawler', desc: 'A walking fortress in olive camouflage. A rotary autocannon in its right hand, a heavy fist and twin pulse lasers on its left, a seeker battery on its shoulder and a cluster of guns in its chest.',
+    weapons: [['AC10', 'RA'], ['MPL', 'LA'], ['MPL', 'LA'], ['SK20', 'LT'], ['MLAS', 'CT'], ['MLAS', 'CT'], ['SLAS', 'HD']], ammo: { AC10: 2, SK20: 2 },
     model: { legs: 'human', torso: 'box', armL: 'hand', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.45 },
   },
   hammerfall: {

@@ -143,13 +143,16 @@ export function mechThumb(id) {
   }
 }
 // Turntable portraits for the market. Each mech's full turn is PRE-RENDERED (tools/spin/,
-// `bash tools/spin/render.sh`) into public/assets/spin/<id>.webp: a SPIN.cols x rows grid of
+// `bash tools/spin/render.sh`) into src/assets/spin/<id>.webp: a SPIN.cols x rows grid of
 // SPIN.frames square views, same lights as the still portrait. One ticker steps every
 // spinner on screen through its sheet, so nothing is rendered on the phone at all.
 // Re-run the script after changing a mech's model, weathering or labels.
 export const SPIN = { frames: 120, cols: 10, px: 128, secs: 8 };
 const SPIN_ROWS = Math.ceil(SPIN.frames / SPIN.cols);
-const spinURL = (id) => `assets/spin/${id}.webp`;
+// The build gives every sheet a content-hashed file name, so a re-rendered mech always gets a
+// fresh URL: no phone, CDN or offline cache can keep showing an old turntable.
+const SPIN_FILES = Object.fromEntries(Object.entries(import.meta.glob('../assets/spin/*.webp', { eager: true, query: '?url', import: 'default' })).map(([k, v]) => [k.split('/').pop().replace('.webp', ''), v]));
+const spinURL = (id) => SPIN_FILES[id];
 // Offline use only (the render page): draw one mech's sheet into a canvas.
 export function renderSpinSheet(id) {
   const st = portraitStage(id);
@@ -201,6 +204,7 @@ const spinLoads = new Map();
 const keep = []; // decoded sheets held here so the browser keeps them ready
 function loadSpin(id) {
   if (!spinLoads.has(id)) {
+    if (!spinURL(id)) { spinLoads.set(id, Promise.resolve(false)); return spinLoads.get(id); } // no sheet: keep the still
     spinLoads.set(id, new Promise((resolve) => {
       const pic = new Image();
       pic.decoding = 'async';

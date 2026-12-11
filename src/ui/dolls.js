@@ -165,6 +165,18 @@ const SPEC = {
     LA: [['r', 2, 6, 11, 42, 2]],
     LL: [['r', 16, 62, 18, 26, 3]],
   },
+  // THR-100 Thresher (chassis id 'juggernaut'): a big chest with the cockpit hood on its upper
+  // right, the missile box on its left shoulder, tall pointed shoulder shields, a fist on the
+  // left arm, the rotary cannon in the right hand, thick legs and wide boots
+  juggernaut: {
+    HD: [['r', 41, 12, 13, 9, 2]],
+    CT: [['r', 20, 14, 34, 31, 4]],
+    LT: [['r', 12, 16, 8, 27, 3], ['r', 22, 2, 12, 11, 3]],
+    RT: [['r', 54, 16, 8, 27, 3]],
+    LA: [['p', '3,6 7,1 10,6 10,30 2,30'], ['r', 3, 31, 8, 20, 3], ['r', 2, 51, 10, 8, 2]],
+    RA: [['p', '64,9 67,5 71,9 71,29 64,29'], ['r', 63, 31, 8, 17, 3], ['r', 64, 48, 6, 14, 2]],
+    LL: [['r', 21, 47, 13, 28, 3], ['r', 17, 75, 20, 12, 3]],
+  },
   // HMF-100 Hammerfall: a massive box body with a visor, missile shoulders, gun arms, heavy legs
   hammerfall: {
     HD: [['r', 26, 15, 22, 8, 2]],
@@ -174,7 +186,6 @@ const SPEC = {
     LL: [['r', 19, 48, 15, 28, 3], ['r', 17, 76, 19, 12, 3]],
   },
 };
-SPEC.juggernaut = SPEC.bastion; // the same frame
 
 // What each part is called on mechs where "arm" or "torso" would be wrong
 const NAMES = {
@@ -185,6 +196,7 @@ const NAMES = {
   mantis: { HD: 'Cockpit Prow', RT: 'Right Torso & Turret' },
   warden: { HD: 'Cockpit Dome', CT: 'Hull', LT: 'Left Hull', RT: 'Right Hull', LA: 'Left Guns', RA: 'Right Guns' },
   monolith: { HD: 'Cockpit', CT: 'Body', LT: 'Turret', RT: 'Tail Cannon', LA: 'Left Gun Arm', RA: 'Right Gun Arm', LL: 'Left Legs', RL: 'Right Legs' },
+  juggernaut: { LA: 'Left Arm & Fist', RA: 'Right Arm & Cannon', LT: 'Left Torso & Missiles' },
   rampart: { LA: 'Left Launcher Tower', RA: 'Right Launcher Tower', RT: 'Right Torso & Cannon' },
 };
 export const locName = (chassis, loc) => NAMES[chassis]?.[loc] || LOC_NAMES[loc];
