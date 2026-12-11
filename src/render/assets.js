@@ -8,9 +8,10 @@ import { tagWeatherScale, tagPilotMask } from './weather.js';
 import { buildArbiter } from './arbiter.js';
 import { buildDrifter } from './drifter.js';
 import { buildGlint } from './glint.js';
+import { buildGrinder } from './grinder.js';
 import { buildHammerfall } from './hammerfall.js';
 import { buildRampart } from './rampart.js';
-const BUILT = { rampart: buildRampart, bounder: buildBounder, arbiter: buildArbiter, drifter: buildDrifter, glint: buildGlint, hammerfall: buildHammerfall };
+const BUILT = { rampart: buildRampart, bounder: buildBounder, arbiter: buildArbiter, drifter: buildDrifter, glint: buildGlint, grinder: buildGrinder, hammerfall: buildHammerfall };
 
 export const assets = { models: {}, anims: {}, textures: {}, loaded: false };
 const BASE = import.meta.env.BASE_URL + 'assets/';

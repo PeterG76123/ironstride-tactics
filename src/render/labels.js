@@ -109,7 +109,7 @@ export const MECH_LABELS = {
   // light
   skitter: [['nuke', 'back', 0.64, 0, 0.12], ['volt', 'front', 0.6, 0.12, 0.08], ['hazard', 'front', 0.3, 0.2, 0.12], ['hazard', 'front', 0.3, -0.2, 0.12], ['danger', 'left', 0.66, 0, 0.1]],
   drifter: [['nukeSq', 'back', 0.55, 0.1, 0.13], ['warning', 'front', 0.58, -0.22, 0.08], ['hazard', 'front', 0.3, 0, 0.3], ['dangerAmmo', 'right', 0.55, 0, 0.12], ['nostep', 'top', 0.1, 0.1, 0.14]],
-  needle: [['nuke', 'back', 0.6, 0, 0.13], ['warning', 'front', 0.55, 0.25, 0.08], ['danger', 'left', 0.58, 0.1, 0.13], ['danger', 'right', 0.58, 0.1, 0.13]],
+  needle: [['nuke', 'back', 0.66, 0, 0.11], ['warning', 'front', 0.6, -0.17, 0.06], ['dangerAmmo', 'left', 0.7, 0, 0.1], ['caution', 'right', 0.7, 0, 0.09], ['volt', 'back', 0.8, 0.22, 0.06]], // Grinder
   vesper: [['nuke', 'back', 0.63, 0, 0.11], ['volt', 'front', 0.62, -0.1, 0.07], ['hazard', 'front', 0.3, 0.17, 0.1], ['caution', 'back', 0.77, 0, 0.08]],
   glint: [['nuke', 'back', 0.6, 0, 0.12], ['warning', 'front', 0.6, 0.18, 0.08], ['dangerAmmo', 'left', 0.62, 0, 0.11], ['hazard', 'front', 0.2, 0.17, 0.12], ['warnPlate', 'back', 0.75, 0.2, 0.1]],
   // medium

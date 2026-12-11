@@ -4,7 +4,7 @@
 export const MECH_BODIES = {
   // chassis: { model, tint (0..1 how much faction colour to blend), scaleX for bulk }
   skitter: { model: 'leela', wide: 0.9 },
-  needle: { model: 'fox', wide: 1.0 },
+  needle: { model: 'grinder', wide: 1.0, armUp: 0.6 }, // the GRD-30 Grinder, built in code: render/grinder.js (replaced the downloaded Needle)
   vesper: { model: 'george', wide: 0.95 },
   halberd: { model: 'mike', wide: 1.0 },
   bounder: { model: 'bounder', wide: 1.0 }, // built in code: render/bounder.js
@@ -21,7 +21,7 @@ export const MECH_BODIES = {
   juggernaut: { model: 'stan', wide: 1.25 },
 };
 // how much generated grime and rust each body gets (Skitter/Vesper's textures already have it)
-export const WEATHER = { leela: 0, george: 0, mike: 0.75, stan: 0.75 };
+export const WEATHER = { leela: 0, george: 0, mike: 0.75, stan: 0.75, grinder: 1.2 }; // Grinder: rustier than most
 export const weatherOf = (model) => WEATHER[model] ?? 1;
 export const ANIMATED = new Set(['leela', 'george', 'mike', 'stan']); // use separate texture files
 
@@ -31,7 +31,6 @@ export const MANIFEST = {
     george: { url: 'mechs/george.glb', height: 1, tex: 'mechs/george.jpg' },
     mike: { url: 'mechs/mike.glb', height: 1, tex: 'mechs/mike.jpg' },
     stan: { url: 'mechs/stan.glb', height: 1, tex: 'mechs/stan.jpg' },
-    fox: { url: 'mechs2/fox.glb', height: 1 },
     frog: { url: 'mechs2/frog.glb', height: 1 },
     bee: { url: 'mechs2/bee.glb', height: 1 },
     flamingo: { url: 'mechs2/flamingo.glb', height: 1 },

@@ -15,11 +15,11 @@ export const MECHS = {
     weapons: [['MLAS', 'LA'], ['MLAS', 'RA'], ['HRKT', 'RT'], ['SLAS', 'HD']], ammo: { HRKT: 1 },
     model: { legs: 'bird', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'R', head: 'top', bulk: 0.85 },
   },
-  needle: {
-    name: 'Needle', code: 'NDL-1A', tons: 30, walk: 6, jump: 6, sinks: 10, arms: true,
-    role: 'Harasser', desc: 'Gun-arms and a rocket rack on jump jets. Hits, leaps clear, and comes back from the flank.',
-    weapons: [['MLAS', 'LA'], ['MLAS', 'RA'], ['RKT4', 'RT'], ['SPL', 'LT']], ammo: { RKT4: 1 },
-    model: { legs: 'human', torso: 'wedge', armL: 'gun', armR: 'gun', shoulders: 'R', head: 'top', bulk: 0.8 },
+  needle: { // the GRD-30 Grinder (kept the id so careers, saves and missions carry over)
+    name: 'Grinder', code: 'GRD-30', tons: 30, walk: 6, jump: 4, sinks: 10, arms: true,
+    role: 'Brawler', desc: 'A rust-streaked brawler that is all cockpit. A rotary gun on one arm, a twin-barrel cannon on the other and a 19-tube rocket pod on the shoulder. Get close and keep firing.',
+    weapons: [['MG', 'LA'], ['MG', 'LA'], ['MPL', 'RA'], ['RKT6', 'LT']], ammo: { MG: 1, RKT6: 1 },
+    model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'L', head: 'flush', bulk: 0.95 },
   },
   vesper: {
     name: 'Vesper', code: 'VSP-3', tons: 35, walk: 6, jump: 0, sinks: 11, arms: true,
