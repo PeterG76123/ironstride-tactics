@@ -10,6 +10,7 @@ import { MECH_BODIES, ANIMATED, weatherOf } from '../manifest.js';
 import { dollSVG, esc } from './hud.js';
 import { weaponIcon } from './icons.js';
 import { ammoKey } from '../data/weapons.js';
+import { locName } from './dolls.js';
 import { addLabels } from '../render/labels.js';
 
 const CLUSTER_AVG = 0.62;
@@ -255,7 +256,7 @@ function armorTable(u) {
     ${LOCS.filter((l) => (u.structStart[l] ?? 0) > 0).map((l) => {
       const gone = isLocDestroyed(u, l);
       const cell = (k) => (u.armorStart[k] === undefined ? '—' : `${Math.max(0, u.armor[k])}<span class="k">/${u.armorStart[k]}</span>`);
-      return `<tr class="${gone ? 'dead' : ''}"><td>${LOC_NAMES[l]}${gone ? ' <span class="bad">GONE</span>' : ''}</td><td>${cell(l)}</td><td>${cell(l + 'R')}</td><td>${Math.max(0, u.struct[l])}<span class="k">/${u.structStart[l]}</span></td></tr>`;
+      return `<tr class="${gone ? 'dead' : ''}"><td>${esc(locName(u.chassis, l))}${gone ? ' <span class="bad">GONE</span>' : ''}</td><td>${cell(l)}</td><td>${cell(l + 'R')}</td><td>${Math.max(0, u.struct[l])}<span class="k">/${u.structStart[l]}</span></td></tr>`;
     }).join('')}</table>`;
 }
 

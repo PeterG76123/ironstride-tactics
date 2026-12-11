@@ -1,4 +1,5 @@
 // Battle HUD: top bar, roster, unit record card, action panels, tags, floaters, dice, log.
+import { dollOf, primsSVG, locName } from './dolls.js';
 import { WEAPONS } from '../data/weapons.js';
 import { LOC_NAMES } from '../engine/unit.js';
 import { walkMP, runMP, jumpMP, dissipation, healthFrac, healthRaw, isLocDestroyed } from '../engine/unit.js';
@@ -432,18 +433,10 @@ function locColor(u, loc) {
   if (a > 0) return hpColor(0.34 + 0.66 * (a / Math.max(1, a0)));
   return s / s0 > 0.5 ? '#ff8a3c' : '#ff3b5c';
 }
-// Simple paper-doll of the 8 locations
+// Paper-doll of the 8 locations, shaped like this mech (ui/dolls.js)
 export function dollSVG(u) {
   const c = (l) => locColor(u, l);
-  const t = (l) => `<title>${LOC_NAMES[l]}: armor ${u.armor[l] ?? 0}${u.armor[l + 'R'] !== undefined ? ' / rear ' + u.armor[l + 'R'] : ''}, structure ${u.struct[l] ?? 0}</title>`;
-  return `<svg class="doll" viewBox="0 0 74 92">
-    <rect x="29" y="2" width="16" height="12" rx="3" fill="${c('HD')}">${t('HD')}</rect>
-    <rect x="25" y="16" width="24" height="30" rx="3" fill="${c('CT')}">${t('CT')}</rect>
-    <rect x="11" y="18" width="13" height="26" rx="3" fill="${c('LT')}">${t('LT')}</rect>
-    <rect x="50" y="18" width="13" height="26" rx="3" fill="${c('RT')}">${t('RT')}</rect>
-    <rect x="1" y="20" width="9" height="34" rx="3" fill="${c('LA')}">${t('LA')}</rect>
-    <rect x="64" y="20" width="9" height="34" rx="3" fill="${c('RA')}">${t('RA')}</rect>
-    <rect x="21" y="48" width="14" height="42" rx="3" fill="${c('LL')}">${t('LL')}</rect>
-    <rect x="39" y="48" width="14" height="42" rx="3" fill="${c('RL')}">${t('RL')}</rect>
-  </svg>`;
+  const D = dollOf(u.chassis);
+  const t = (l) => `<title>${locName(u.chassis, l)}: armor ${u.armor[l] ?? 0}${u.armor[l + 'R'] !== undefined ? ' / rear ' + u.armor[l + 'R'] : ''}, structure ${u.struct[l] ?? 0}</title>`;
+  return `<svg class="doll" viewBox="0 0 74 92">${D.order.map((l) => `<g fill="${c(l)}" stroke="#0b0d12" stroke-width="0.8">${t(l)}${primsSVG(D.shapes[l])}</g>`).join('')}</svg>`;
 }
