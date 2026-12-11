@@ -960,3 +960,9 @@ button.chip { cursor: pointer; font: inherit; color: inherit; }
 .losprof .lph span { color: #c9d1da; font-size: 12px; letter-spacing: 0.02em; text-align: right; }
 .losprof svg { display: block; width: 100%; height: auto; margin-top: 4px; }
 .losprof .lpt { font-size: 11px; color: #ffc46b; letter-spacing: 0.04em; margin-top: 2px; }
+/* performance overlay (Options → Graphics) */
+.perfhud { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 58px); left: 50%; transform: translateX(-50%); z-index: 25; padding: 3px 7px; border-radius: 6px; background: rgba(6, 8, 12, 0.78); border: 1px solid rgba(196, 206, 216, 0.3); font-family: var(--mono, monospace); font-size: 9.5px; max-width: 138px; line-height: 1.35; color: #c9d1da; white-space: nowrap; cursor: grab; pointer-events: auto; text-align: center; touch-action: none; user-select: none; }
+.perfhud .pf1 b { font-size: 12px; }
+/* above everything in the game (drag it out of the way); hidden while its own prompt is open */
+.perfhud .pf1 span { color: #9aa4ae; }
+.perfhud .good { color: #39ff8f; } .perfhud .ok { color: #ffc46b; } .perfhud .bad { color: #ff3b5c; }

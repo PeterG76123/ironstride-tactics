@@ -38,13 +38,20 @@ export class View {
     this.setupComposer();
     window.addEventListener('resize', () => this.resize());
     this.resize();
+    // frame stats for the performance overlay: frames, time spent on our own work, worst gap
+    this.stats = { frames: 0, work: 0, worst: 0, last: performance.now() };
+    this.renderer.info.autoReset = false; // count every pass of a frame, not just the last
     const loop = () => {
       requestAnimationFrame(loop);
+      const t0 = performance.now(), S = this.stats;
+      S.worst = Math.max(S.worst, t0 - S.last); S.last = t0;
+      this.renderer.info.reset();
       const dt = Math.min(0.05, this.clock.getDelta());
       this.rig.update(dt);
       for (const f of this.updaters) f(dt);
       if (this.composer && settings.glow) this.composer.render(dt);
       else this.renderer.render(this.scene, this.camera);
+      S.frames++; S.work += performance.now() - t0;
     };
     loop();
   }

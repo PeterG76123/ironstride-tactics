@@ -300,6 +300,8 @@ export class Screens {
       ${seg('quality', 'Quality', [['auto', 'Auto'], ['low', 'Low'], ['high', 'High']])}
       ${tog('glow', 'Neon glow')}${tog('shadows', 'Shadows')}${tog('scanlines', 'CRT lines')}
       <div class="hint">Quality changes apply after reloading the page.</div>
+      ${tog('perfHud', 'Performance overlay')}
+      <div class="hint">Shows frame rate, how hard the game is working and battery use in a small box. Drag it wherever you like; tap it to turn it off.</div>
       ${inBattle ? '' : `<h3>Progress</h3><div class="opt"><span class="label">Transfer progress</span><button class="btn small" style="grid-column: span 2" data-go="transfer">⇄ Website ↔ app</button></div><div class="hint">Move your career between the website and the Android app with a code.</div>`}
       <div class="actions"><button class="btn danger" data-go="reset">Reset defaults</button></div>
     </div></div>`, {

@@ -16,6 +16,7 @@ import { Multiplayer } from './ui/mp.js';
 import { CareerUI } from './ui/careerui.js';
 import { prerenderThumbs } from './ui/mechinfo.js';
 import { installDrag } from './ui/drag.js';
+import { PerfHud } from './ui/perfhud.js';
 installDrag();
 import { initAudio, loadSamples, setMusicFiles, applyVolumes, playMusic, MUSIC, BATTLE_MUSIC, audioReady, suspendAudio, wakeAudio } from './audio.js';
 import { MANIFEST, SOUNDS, MUSIC_FILES, VOICES, MECH_BODIES } from './manifest.js';
@@ -90,8 +91,11 @@ app.resume = (state) => {
   app.battle.resume(state, onEnd);
 };
 appEl.classList.toggle('crt', !!settings.scanlines);
+app.perf = new PerfHud(app);
+app.perf.setEnabled(settings.perfHud);
 app.applySettings = () => {
   appEl.classList.toggle('crt', !!settings.scanlines);
+  app.perf?.setEnabled(settings.perfHud);
   applyVolumes();
   view.applySettings();
   board.setGridVisible(settings.showGrid);
