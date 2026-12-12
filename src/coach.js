@@ -105,6 +105,11 @@ export class BattleCoach {
     if (!c) return false;
     return Math.abs(r.yawGoal - c.yaw) > 0.25 || Math.abs(r.distGoal - c.dist) > 2.5 || r.goal.distanceTo(c.goal) > 2;
   }
+  // the view tilted out toward the horizon (-1) or back down toward the map (+1) since the step began
+  cameraTilted(dir) {
+    const r = this.app.view.rig, c = this.cam0;
+    return !!c && (r.pitchGoal - c.pitch) * dir > 0.3;
+  }
   // a value worked out once per step (e.g. the gold hex), so it doesn't jump around
   memo(key, fn) { if (!this.memoed || this.memoed.i !== this.i) this.memoed = { i: this.i }; if (!(key in this.memoed)) this.memoed[key] = fn(); return this.memoed[key]; }
   selectAllWeapons() {
@@ -146,7 +151,7 @@ export class BattleCoach {
     this.shown = true; this.judging = false;
     if (s.judge) this.snap = JSON.stringify(this.battle.state);
     const r = this.app.view.rig;
-    this.cam0 = { yaw: r.yawGoal, dist: r.distGoal, goal: r.goal.clone() };
+    this.cam0 = { yaw: r.yawGoal, dist: r.distGoal, pitch: r.pitchGoal, goal: r.goal.clone() };
     s.enter?.(this);
     this.renderPanel(s);
     play('select');

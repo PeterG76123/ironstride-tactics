@@ -14,6 +14,8 @@ import { makeRng } from '../engine/rng.js';
 export const TSTYLE = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('terrain')) === 'flat' ? 'flat' : 'terrace';
 export const LEVEL = TSTYLE === 'flat' ? 0.45 : 0.95;
 const LAND = TSTYLE !== 'flat';
+// Land carries on past the playable board and fades into the haze (?surround=0 turns it off)
+export const SURROUND = LAND && !(typeof location !== 'undefined' && new URLSearchParams(location.search).get('surround') === '0');
 const BASE = 0.25;
 const PALETTES = {
   temperate: { clear: 0x3f6b3a, rough: 0x6b6450, lwoods: 0x355e2e, hwoods: 0x26482a, water1: 0x2c4f6e, water2: 0x1b3550, lava: 0xff5a1a, pave: 0x5a5d66, side: 0x2a2620, leaf: 0x2f7d36, leaf2: 0x1f5a2a, rock: 0x77736a, sky: [0x0b1030, 0x3a1a5c], grid: 0x2ef6ff, fog: 0x0a1028 },
@@ -94,6 +96,7 @@ export class Board {
     this.clear();
     this.drape = null;
     this.map = map;
+    this.deco = SURROUND && !map.region ? makeSurround(map) : null;
     const P = palette(map.biome);
     this.P = P;
     const rng = makeRng(map.seed * 7 + 3);
@@ -171,6 +174,7 @@ export class Board {
     if (LAND) {
       const geo = this.buildSculpt(map, P);
       if (LAND) texturedGround(terrainMat);
+      if (this.deco) hazeFade(terrainMat);
       this.terrain = new THREE.Mesh(geo, terrainMat);
       for (const list of [treePos, rockPos, ruinPos]) for (const t of list) t.y = this.groundAt(t.x, t.z) - 0.04;
       // no trees clinging to cliff faces
@@ -247,7 +251,14 @@ export class Board {
     } else this.lava = null;
 
     this.buildProps(treePos, rockPos, ruinPos, P, map.biome);
+    if (this.deco) this.buildMargin(map, P);
     if (LAND && this.scatter) this.buildScatter(map, P);
+    if (this.deco) {
+      const At0 = atmos(map.biome), bx = 1.5 * (map.w - 1), bz = Math.sqrt(3) * map.h;
+      FADE_U.uRect.value.set(-1, -0.87, bx + 1, bz);
+      FADE_U.uHaze.value.set(At0.fog);
+      FADE_U.uFade.value.set(1.5 * this.deco.Mc - 0.5, Math.sqrt(3) * this.deco.Mr - 0.9); // full haze at the far rim on each side
+    }
     this.buildSkirt(map, P);
     this.buildSky(P);
     const At = atmos(map.biome);
@@ -281,6 +292,7 @@ export class Board {
     const minX = 0, maxX = 1.5 * (map.w - 1);
     const maxZ = Math.sqrt(3) * map.h;
     this.view.rig.setBounds(minX - 2, maxX + 2, -2, maxZ + 1);
+    this.view.rig.groundAt = LAND ? (x, z) => this.groundAt(x, z) : null;
     this.center = new THREE.Vector3(maxX / 2, 0, maxZ / 2);
     // sun shadow covers the map
     const sun = this.view.sun;
@@ -296,7 +308,8 @@ export class Board {
   groundAt(x, z) { return this.sampleGround(x, z).y; }
   sampleGround(x, z) {
     const map = this.map, R = 1.18;
-    const at = (q, r) => { const row = r + (q - (q & 1)) / 2; return q < 0 || row < 0 || q >= map.w || row >= map.h ? null : map.hexes[q + row * map.w]; };
+    const D = this.deco;
+    const at = (q, r) => { const row = r + (q - (q & 1)) / 2; return q < 0 || row < 0 || q >= map.w || row >= map.h ? (D ? D.get(q, row) : null) : map.hexes[q + row * map.w]; };
     const c = fromPixel(x, z);
     let sw = 0, sy = 0, wOwn = 0, lo = Infinity, hi = -Infinity, wet = false, cr = 0, cg = 0, cb = 0;
     for (const [dq, dr] of [[0, 0], ...DIRS]) {
@@ -305,7 +318,7 @@ export class Board {
       if (d >= R) continue;
       const w = (1 - d / R) ** 2;
       const hx = at(q, r);
-      const y = hx ? hexTop(map, q, r) : -1.1; // off the map: the board edge falls away
+      const y = hx ? topOf(hx) : -1.1; // off the map: the board edge falls away
       if (!hx || TERRAIN[hx.t].water) wet = true;
       // ground colours fade into each other the same way the heights do
       const gc = this.groundColor(hx);
@@ -660,10 +673,120 @@ export class Board {
       else place(ruins, new THREE.BoxGeometry(0.6, 0.9, 0.6).translate(0, 0.45, 0), new THREE.MeshStandardMaterial({ color: 0x55586a, flatShading: true, roughness: 0.8, emissive: 0x220a33 }), (t) => t.s);
     }
   }
+  // The surround: a coarse landscape mesh around the detailed board mesh, with sparse trees and
+  // rocks, rivers carried on, all fading into the haze; plus a glowing line round the board.
+  buildMargin(map, P) {
+    const D = this.deco, S = 0.32;
+    const maxX = 1.5 * (map.w - 1), maxZ = Math.sqrt(3) * map.h;
+    const X0 = -1.5 * D.Mc, X1 = maxX + 1.5 * D.Mc, Z0 = -Math.sqrt(3) * D.Mr, Z1 = maxZ + Math.sqrt(3) * D.Mr;
+    const fx0 = -1.3 + S, fx1 = maxX + 1.3 - S, fz0 = -1.3 + S, fz1 = maxZ + 0.3 - S; // inside the detailed mesh
+    const inFine = (x, z) => x > fx0 && x < fx1 && z > fz0 && z < fz1;
+    const nx = Math.ceil((X1 - X0) / S) + 1, nz = Math.ceil((Z1 - Z0) / S) + 1;
+    const pos = new Float32Array(nx * nz * 3), info = new Array(nx * nz), inner = new Uint8Array(nx * nz);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const v = j * nx + i, x = X0 + i * S + (j & 1) * S * 0.5, z = Z0 + j * S;
+      const g = this.sampleGround(x, z);
+      inner[v] = inFine(x, z) ? 1 : 0;
+      pos[v * 3] = x; pos[v * 3 + 1] = g.y - (inner[v] ? 0.06 : 0); pos[v * 3 + 2] = z;
+      info[v] = g;
+    }
+    const idx = [];
+    for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
+      const tri = (p, q, r) => { if (!(inner[p] && inner[q] && inner[r])) idx.push(p, q, r); };
+      if (j & 1) { tri(a, c, b); tri(b, c, d); } else { tri(a, c, d); tri(a, d, b); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const nrm = geo.attributes.normal, cols = new Float32Array(nx * nz * 3), aw = new Float32Array(nx * nz * 2);
+    const c = new THREE.Color(), rock = new THREE.Color(), tmp = new THREE.Color();
+    for (let v = 0; v < info.length; v++) {
+      const g = info[v], h = g.hex, Ph = h?.b ? palette(h.b) : P, y = pos[v * 3 + 1], x = pos[v * 3], z = pos[v * 3 + 2];
+      if (g.col) c.setRGB(g.col[0], g.col[1], g.col[2]); else c.set(Ph.side);
+      c.offsetHSL(h ? -h.e * 0.012 : 0, h ? -h.e * 0.03 : 0, (vnoise(x * 2.2, z * 2.2) - 0.5) * 0.08 + (y - 0.25) * 0.045 - 0.03);
+      if (g.wet && h) { const depth = BASE - 0.06 - y; if (depth < 0 && depth > -0.12) c.lerp(tmp.set(0xc9b27e), 0.55 * (1 + depth / 0.12)); else if (depth >= 0) c.lerp(tmp.set(0x3c4a40), Math.min(0.85, 0.35 + depth * 1.4)); }
+      const slope = 1 - nrm.getY(v), rw = Math.min(1, Math.max(0, (slope - 0.14) / 0.26)) * Math.min(1, g.steep / 0.4);
+      if (rw > 0) { rock.set(Ph.rock).lerp(tmp.set(Ph.side), 0.25); c.lerp(rock, Math.min(1, rw * 1.2)); }
+      cols[v * 3] = c.r; cols[v * 3 + 1] = c.g; cols[v * 3 + 2] = c.b;
+      aw[v * 2] = rw; aw[v * 2 + 1] = 1;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geo.setAttribute('aw', new THREE.BufferAttribute(aw, 2));
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
+    texturedGround(mat); hazeFade(mat);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    this.root.add(mesh);
+
+    // water, trees and rocks in the surround (thinner the further out)
+    const rng = makeRng((map.seed || 1) * 31 + 7), trees = [], rocks = [], ruins = [], wet = [];
+    for (let col = -D.Mc; col < map.w + D.Mc; col++) for (let row = -D.Mr; row < map.h + D.Mr; row++) {
+      if (col >= 0 && row >= 0 && col < map.w && row < map.h) continue;
+      const h = D.get(col, row); if (!h) continue;
+      const { q, r } = offsetToAxial(col, row), p = toPixel(q, r), T = TERRAIN[h.t];
+      if (T.water) { wet.push(p); continue; }
+      // how far out, 0 at the board edge to 1 at the rim; past ~0.7 the haze hides small things
+      const far = Math.max(col < 0 ? -col / D.Mc : col >= map.w ? (col - map.w + 1) / D.Mc : 0, row < 0 ? -row / D.Mr : row >= map.h ? (row - map.h + 1) / D.Mr : 0);
+      if (far > 0.72) continue;
+      const thin = 1 - far;
+      if (T.woods) {
+        const want = Math.round((T.woods === 2 ? 4 : 2) * thin * (effectiveQuality() === 'high' ? 1 : 0.6) + rng() * 0.5);
+        for (let n = 0; n < want; n++) { const a = rng() * 6.283, dd = 0.15 + Math.sqrt(rng()) * 0.75; trees.push({ x: p.x + Math.cos(a) * dd, y: 0, z: p.z + Math.sin(a) * dd, s: (T.woods === 2 ? 0.95 : 0.8) * (0.65 + rng() * 0.6), rot: rng() * 6.3, alt: rng() < 0.35 }); }
+      } else if (h.t === 'rough') {
+        const a = rng() * 6.283, dd = rng() * 0.5;
+        ((h.b || map.biome) === 'city' ? ruins : rocks).push({ x: p.x + Math.cos(a) * dd, y: 0, z: p.z + Math.sin(a) * dd, s: 0.6 + rng() * 0.6, rot: rng() * 6.3 });
+      }
+    }
+    for (const list of [trees, rocks, ruins]) for (const t of list) t.y = this.groundAt(t.x, t.z) - 0.04;
+    const before = this.root.children.length;
+    this.buildProps(trees.filter((t) => { const e = 0.12; return Math.abs(this.groundAt(t.x + e, t.z) - this.groundAt(t.x - e, t.z)) + Math.abs(this.groundAt(t.x, t.z + e) - this.groundAt(t.x, t.z - e)) < 0.22; }), rocks, ruins, P, map.biome);
+    for (const o of this.root.children.slice(before)) o.traverse((m) => { if (m.material) { m.material = hazeFade(m.material.clone()); m.castShadow = false; } });
+    if (wet.length) {
+      const g = mergeGeometries(wet.map((p) => new THREE.ShapeGeometry(hexShape(1.0)).rotateX(-Math.PI / 2).translate(p.x, BASE - 0.06, p.z)));
+      const w = new THREE.Mesh(g, hazeFade(new THREE.MeshStandardMaterial({ color: 0x3f86b8, transparent: true, opacity: 0.72, roughness: 0.08, metalness: 0.3, emissive: 0x0a3a60, emissiveIntensity: 0.35, depthWrite: false })));
+      w.renderOrder = 1;
+      this.root.add(w);
+    }
+    this.buildBoundary(map);
+  }
+
+  // A soft glowing line round the playable hexes, laid on the ground.
+  buildBoundary(map) {
+    const At = atmos(map.biome), core = [], glow = [];
+    const inBoard = (x, z) => { const h = fromPixel(x, z), row = h.r + (h.q - (h.q & 1)) / 2; return h.q >= 0 && row >= 0 && h.q < map.w && row < map.h; };
+    const ribbon = (out, a, b, w, lift) => {
+      const dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1, px = -dz / L * w / 2, pz = dx / L * w / 2;
+      out.push(a[0] - px, a[1] + lift, a[2] - pz, a[0] + px, a[1] + lift, a[2] + pz, b[0] + px, b[1] + lift, b[2] + pz,
+        a[0] - px, a[1] + lift, a[2] - pz, b[0] + px, b[1] + lift, b[2] + pz, b[0] - px, b[1] + lift, b[2] - pz);
+    };
+    for (const t of this.tops) for (let i = 0; i < 6; i++) {
+      const am = Math.PI / 6 + (Math.PI / 3) * i;
+      if (inBoard(t.x + Math.cos(am) * Math.sqrt(3), t.z + Math.sin(am) * Math.sqrt(3))) continue;
+      const a1 = (Math.PI / 3) * i, a2 = a1 + Math.PI / 3, K = 6;
+      const pt = (f) => { const x = t.x + Math.cos(a1) * (1 - f) + Math.cos(a2) * f, z = t.z + Math.sin(a1) * (1 - f) + Math.sin(a2) * f; return [x, this.groundAt(x, z), z]; };
+      for (let k = 0; k < K; k++) { const a = pt(k / K), b = pt((k + 1) / K); ribbon(core, a, b, 0.07, 0.05); ribbon(glow, a, b, 0.42, 0.04); }
+    }
+    const mk = (arr, opacity, order) => {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: At.grid, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+      m.renderOrder = order;
+      this.root.add(m);
+    };
+    mk(glow, 0.22, 2); mk(core, 0.95, 3);
+  }
+
   // Dark plinth under the map with a glowing rim
   buildSkirt(map, P) {
     const maxX = 1.5 * (map.w - 1), maxZ = Math.sqrt(3) * map.h;
     const At = atmos(map.biome);
+    if (this.deco) {
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshBasicMaterial({ color: At.fog, toneMapped: false }));
+      floor.rotation.x = -Math.PI / 2; floor.position.set(maxX / 2, -1.2, maxZ / 2);
+      this.root.add(floor);
+      return;
+    }
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: At.ground, roughness: 1 }));
     plane.rotation.x = -Math.PI / 2; plane.position.set(maxX / 2, -1.0, maxZ / 2);
     this.root.add(plane);
@@ -708,6 +831,12 @@ export class Board {
     if (this.lava) this.lava.material.color.setHSL(0.04 + Math.sin(this.time * 2) * 0.012, 1, 0.5 + Math.sin(this.time * 3.1) * 0.06);
     if (this.overlay) this.overlay.material.opacity = 0.32 + Math.sin(this.time * 4) * 0.08;
     if (this.drape) this.drape.fill.material.opacity = 0.32 + Math.sin(this.time * 4) * 0.08;
+    // terrain badges fade out as the view tilts toward the horizon, where they would stack into a wall
+    if (this.labelGroup && this.labelsOn) {
+      const k = Math.min(1, Math.max(0, (this.view.rig.pitch - 0.42) / 0.22));
+      this.labelGroup.visible = k > 0.02;
+      if (k !== this._lblK) { this._lblK = k; for (const m of labelCache.values()) m.opacity = k; }
+    }
     for (const m of this.guideGroup.children) { m.rotation.y += dt * 1.5; const k = 1 + Math.sin(this.time * 5) * 0.08; m.scale.set(k, 1, k); }
     if (this.markGroup) for (const m of this.markGroup.children) if (m.userData.spin) m.rotation.y += dt * m.userData.spin;
     if (this.sightGroup) for (const m of this.sightGroup.children) if (m.userData.face) { m.quaternion.copy(this.view.camera.quaternion); const k = 1 + Math.sin(this.time * 6) * 0.1; m.scale.setScalar(k); }
@@ -1036,4 +1165,63 @@ function texturedGround(mat) {
         vec3 detail = clamp(mix(ground, rock, vAw.x), 0.25, 2.2);
         diffuseColor.rgb *= detail * vAw.y;`);
   };
+}
+
+function topOf(h) { return BASE + h.e * LEVEL - (TERRAIN[h.t].water ? (TERRAIN[h.t].water === 2 ? 0.5 : 0.28) : 0); }
+
+// The land around the board (drawn only: rules, movement and line of sight never see it).
+// Each outside hex starts as a copy of the nearest edge hex and turns into the biome's own
+// rolling country further out. Rivers, roads and lava that reach the edge run straight on.
+function makeSurround(map) {
+  const Mc = Math.ceil(map.w * 0.5) + 1, Mr = Math.ceil(map.h * 0.5) + 1, sd = ((map.seed || 1) % 997) * 0.731;
+  const cache = new Map();
+  const N = (a, b, f) => vnoise(a * f + sd, b * f - sd * 0.6);
+  const city = map.biome === 'city';
+  return {
+    Mc, Mr,
+    get(col, row) {
+      if (col < -Mc - 2 || row < -Mr - 2 || col >= map.w + Mc + 2 || row >= map.h + Mr + 2) return null;
+      const k = col * 4096 + row;
+      if (cache.has(k)) return cache.get(k);
+      const cc = Math.min(map.w - 1, Math.max(0, col)), rr = Math.min(map.h - 1, Math.max(0, row));
+      const E = map.hexes[cc + rr * map.w], TE = TERRAIN[E.t];
+      const d = Math.max(Math.abs(col - cc), Math.abs(row - rr));
+      const keep = Math.max(0, 1 - d / 4);
+      let t, e;
+      if (TE.water || E.t === 'pave' || E.t === 'lava') { t = E.t; e = E.e; }
+      else {
+        const n = N(col, row, 0.31), r2 = N(col + 40, row - 9, 0.55);
+        t = n > 0.64 ? 'hwoods' : n > 0.53 ? 'lwoods' : r2 > (city ? 0.5 : 0.7) ? 'rough' : 'clear';
+        if (hash3(col, row, 7) < keep * 0.75) t = E.t;
+        const hills = Math.round(N(col - 13, row + 21, 0.17) * 4.2 - 1.2 + Math.max(0, d - 3) * 0.12);
+        e = Math.max(0, Math.min(4, Math.round(E.e * keep + hills * (1 - keep))));
+      }
+      const h = { t, e, b: E.b, deco: true, d };
+      cache.set(k, h);
+      return h;
+    },
+  };
+}
+
+// Haze over everything outside the board: nothing at the edge, the full haze colour at the
+// far rim of the surround, so the land runs off into the dust instead of stopping.
+const FADE_U = { uRect: { value: new THREE.Vector4() }, uHaze: { value: new THREE.Color() }, uFade: { value: new THREE.Vector2(0.4, 10) } };
+function hazeFade(mat) {
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    Object.assign(sh.uniforms, FADE_U);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFW;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvec4 fw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nfw = instanceMatrix * fw;\n#endif\nvFW = (modelMatrix * fw).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec4 uRect; uniform vec3 uHaze; uniform vec2 uFade; varying vec3 vFW;')
+      .replace('#include <fog_fragment>', `#include <fog_fragment>
+        vec2 dOut2 = max(vec2(uRect.x - vFW.x, uRect.y - vFW.z), vec2(vFW.x - uRect.z, vFW.z - uRect.w));
+        float dOut = length(max(dOut2, 0.0));
+        float hz = smoothstep(0.12, 1.0, max(dOut2.x / uFade.x, dOut2.y / uFade.y));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb * (1.0 - 0.18 * smoothstep(0.0, 1.2, dOut)), uHaze, hz);`);
+  };
+  mat.customProgramCacheKey = () => 'haze|' + prevKey;
+  return mat;
 }

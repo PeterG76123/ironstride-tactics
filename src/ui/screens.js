@@ -338,7 +338,7 @@ export class Screens {
       <h3>Falling & pilots</h3>
       <p>Taking 20+ damage in a phase, losing a leg, gyro or actuator hits and kicks all force a piloting roll. Fail it and you fall, taking damage. Head hits and falls wound your pilot. Six wounds kills them.</p>
       <h3>Camera</h3>
-      <p>Drag to pan, pinch to zoom, two-finger twist to rotate. With a mouse: drag to pan, right-drag to rotate, wheel to zoom. Tap any mech to inspect it.</p>
+      <p>Drag to pan, pinch to zoom, two-finger twist to rotate, and slide two fingers up or down together to tilt the view. With a mouse: drag to pan, right-drag to rotate and tilt, wheel to zoom. Tap any mech to inspect it.</p>
     </div></div>`, { back });
   }
   credits() {

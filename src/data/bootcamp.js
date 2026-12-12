@@ -118,7 +118,7 @@ export const BOOT = [
   {
     id: 'b1', title: 'KEYS TO THE COCKPIT', pay: 10000,
     reason: 'You signed up to be a MechWarrior. First you need a mech, and that means spending most of your money. Then walk it across the range to the far side. Nobody is shooting today.',
-    learn: ['Buy your first mech in the Market', 'Move the camera', 'Walk and run, and what terrain costs'],
+    learn: ['Buy your first mech in the Market', 'Move, zoom and tilt the camera', 'Walk and run, and what terrain costs'],
     prep: [
       { title: 'The Market', enter: onTab('market'), text: 'Everything you fight in is bought here. Light mechs are cheapest: the <b>Skitter</b> is fast, the <b>Grinder</b> brawls up close, the <b>Vesper</b> carries the most guns. Tap a picture for the full details.', point: () => ({ sel: '.cards.mkt .card' }), next: true },
       { title: 'Buy your first mech', text: (c) => `You have <b>${c.credits.toLocaleString()} cr</b>. Pick one you can afford and tap <b>Buy</b>. Whatever is left over pays for repairs and a pilot later.`, point: () => ({ sel: '.cards.mkt [data-go="buy"]:not([disabled])' }), until: (c) => owned(c).length >= 1 },
@@ -133,6 +133,10 @@ export const BOOT = [
           text: (co) => `Your <b>${co.me().name}</b>, ${co.me().tons} tons. The <b>blue ring</b> means it is yours; the little arrow on the ring is the way it faces.`, next: true },
         { title: 'Look around', text: '<b>Drag</b> one finger to slide the view, <b>pinch</b> to zoom and <b>twist two fingers</b> to turn it. With a mouse: drag, scroll and right-drag. Give it a try.',
           until: (ctx, co) => co.cameraMoved(), next: 'Skip' },
+        { title: 'Tilt the view', text: 'Put <b>two fingers</b> on the screen side by side and <b>slide them up</b> together. The view tilts so you look out across the battlefield, the way your pilot sees it. Handy for spotting what a hill hides. With a mouse: hold the right button and drag up.',
+          until: (ctx, co) => co.cameraTilted(-1), next: 'Skip' },
+        { title: 'Back to the map', text: 'Now <b>slide two fingers down</b> to tilt back. Looking down from above is the easiest way to pick hexes. Tilt whenever you like during a battle.',
+          until: (ctx, co) => co.cameraTilted(1) || co.app.view.rig.pitchGoal > 0.85, next: 'Skip' },
         { title: 'Your record card', point: () => ({ sel: '.ucard' }),
           text: 'The bottom panel is your mech\'s <b>record card</b>. The little figure shows armor on each part (green is healthy). <b>MP</b> is Walk / Run / Jump movement points: how far you can go this round.', next: true },
         { title: 'Walk north', guide: (co) => northward(co, 'walk'), point: moveFlow('walk', northward),

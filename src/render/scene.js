@@ -116,8 +116,11 @@ export class View {
   }
 }
 
-// Orbit camera around a ground target. One finger pans, pinch zooms,
-// two-finger twist rotates; mouse: left-drag pans, right-drag rotates, wheel zooms.
+// Orbit camera around a ground target. One finger pans, pinch zooms, two-finger twist
+// rotates, two fingers sliding up/down together tilt (like a map app: up looks out toward
+// the horizon, down looks straight down); mouse: left-drag pans, right-drag rotates and
+// tilts, wheel zooms.
+export const PITCH_MIN = 0.12, PITCH_MAX = 1.45;
 export class CameraRig {
   constructor(camera, el) {
     this.camera = camera;
@@ -134,6 +137,7 @@ export class CameraRig {
     this.shakeAmt = 0;
     this.auto = null; // { yawSpeed } for title screen
     this.pointers = new Map();
+    this.groundAt = null; // (x, z) => ground height, so a low camera stays above the hills
     this.bind();
   }
   setBounds(minX, maxX, minZ, maxZ) { this.bounds = { minX, maxX, minZ, maxZ }; }
@@ -157,7 +161,7 @@ export class CameraRig {
       el.setPointerCapture?.(e.pointerId);
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button });
       if (this.pointers.size === 1) { start = { x: e.clientX, y: e.clientY, t: performance.now() }; moved = false; last = { x: e.clientX, y: e.clientY }; }
-      if (this.pointers.size === 2) { pinch = this.pinchState(); moved = true; }
+      if (this.pointers.size === 2) { pinch = this.pinchState(); pinch.origin = { ...pinch }; pinch.mode = null; moved = true; }
     });
     el.addEventListener('pointermove', (e) => {
       if (!this.pointers.has(e.pointerId)) return;
@@ -167,16 +171,28 @@ export class CameraRig {
         const dx = e.clientX - last.x, dy = e.clientY - last.y;
         if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 8) moved = true;
         if (moved) {
-          if (p.button === 2 || e.shiftKey) { this.yawGoal -= dx * 0.008; this.pitchGoal = clamp(this.pitchGoal + dy * 0.005, 0.45, 1.35); }
+          if (p.button === 2 || e.shiftKey) { this.yawGoal -= dx * 0.008; this.pitchGoal = clamp(this.pitchGoal + dy * 0.005, PITCH_MIN, PITCH_MAX); }
           else this.panBy(dx, dy);
         }
         last = { x: e.clientX, y: e.clientY };
       } else if (this.pointers.size === 2 && pinch) {
         const now = this.pinchState();
-        this.distGoal = clamp(this.distGoal * (pinch.d / now.d), this.minDist, this.maxDist);
-        this.yawGoal += angDiff(now.a, pinch.a); // board turns the same way as your fingers
-        this.panBy(now.cx - pinch.cx, now.cy - pinch.cy);
-        this.pitchGoal = clamp(this.pitchGoal + (now.cy - pinch.cy) * 0.0, 0.45, 1.35);
+        // Decide once per gesture: two fingers side by side sliding up or down together
+        // (no spreading or twisting) tilt the view; anything else pinches, twists and pans.
+        if (!pinch.mode) {
+          const o = pinch.origin, mx = now.cx - o.cx, my = now.cy - o.cy, md = now.d - o.d, ma = Math.abs(angDiff(now.a, o.a));
+          if (Math.hypot(mx, my) + Math.abs(md) + ma * 60 > 14) {
+            const sideBySide = Math.abs(Math.sin(o.a)) < 0.65;
+            pinch.mode = sideBySide && Math.abs(my) > 1.6 * Math.abs(mx) && Math.abs(md) < 0.45 * Math.abs(my) && ma < 0.14 ? 'tilt' : 'pinch';
+          }
+        }
+        if (pinch.mode === 'tilt') this.pitchGoal = clamp(this.pitchGoal + (now.cy - pinch.cy) * 0.006, PITCH_MIN, PITCH_MAX);
+        else if (pinch.mode === 'pinch') {
+          this.distGoal = clamp(this.distGoal * (pinch.d / now.d), this.minDist, this.maxDist);
+          this.yawGoal += angDiff(now.a, pinch.a); // board turns the same way as your fingers
+          this.panBy(now.cx - pinch.cx, now.cy - pinch.cy);
+        }
+        now.mode = pinch.mode; now.origin = pinch.origin;
         pinch = now;
       }
     });
@@ -226,6 +242,7 @@ export class CameraRig {
     const c = this.camera;
     const hd = Math.cos(this.pitch) * this.dist;
     c.position.set(this.target.x + Math.sin(this.yaw) * hd, this.target.y + Math.sin(this.pitch) * this.dist, this.target.z + Math.cos(this.yaw) * hd);
+    if (this.groundAt) { const g = this.groundAt(c.position.x, c.position.z) + 1.2; if (c.position.y < g) c.position.y = g; } // never inside a hill
     if (this.shakeAmt > 0.001) {
       c.position.x += (Math.random() - 0.5) * this.shakeAmt;
       c.position.y += (Math.random() - 0.5) * this.shakeAmt;
