@@ -5,3 +5,4 @@ artifact/
 _downloads/
 android/build/
 release/
+android/build-cache/

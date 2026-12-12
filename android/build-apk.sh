@@ -19,6 +19,16 @@ rm -rf "$OUT"; mkdir -p "$OUT/res" "$OUT/gen" "$OUT/obj" "$OUT/dex" "$OUT/assets
 cp -r dist "$OUT/assets/www"
 rm -f "$OUT/assets/www/sw.js" # assets are already on the device; no service worker needed
 
+echo "== music (64 kbps copies for the APK; web keeps the originals)"
+MC=android/build-cache/music
+for f in public/assets/music/*.m4a; do
+  b="$(basename "$f")"
+  if [ ! -f "$MC/$b" ] || [ "$f" -nt "$MC/$b" ]; then
+    powershell -NoProfile -ExecutionPolicy Bypass -File android/tools/shrink-music.ps1 public/assets/music "$MC" 64; break
+  fi
+done
+cp "$MC"/*.m4a "$OUT/assets/www/assets/music/"
+
 echo "== icons"
 "$JBIN/java" android/tools/IconGen.java "$OUT/res"
 
