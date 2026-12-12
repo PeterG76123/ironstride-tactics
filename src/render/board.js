@@ -1151,6 +1151,15 @@ function makeSurround(map) {
   const cache = new Map();
   const N = (a, b, f) => vnoise(a * f + sd, b * f - sd * 0.6);
   const city = map.biome === 'city';
+  const same = (c, r, t) => c >= 0 && r >= 0 && c < map.w && r < map.h && map.hexes[c + r * map.w].t === t;
+  // how wide the strip of this terrain is along the board edge where (col,row) leaves it
+  const edgeRun = (cc, rr, col, row, t) => {
+    let n = 99;
+    const run = (dc, dr) => { let k = 1; for (let i = 1; i < 6 && same(cc + dc * i, rr + dr * i, t); i++) k++; for (let i = 1; i < 6 && same(cc - dc * i, rr - dr * i, t); i++) k++; return k; };
+    if (col < 0 || col >= map.w) n = Math.min(n, run(0, 1));
+    if (row < 0 || row >= map.h) n = Math.min(n, run(1, 0));
+    return n;
+  };
   return {
     Mc, Mr,
     get(col, row) {
@@ -1162,11 +1171,14 @@ function makeSurround(map) {
       const d = Math.max(Math.abs(col - cc), Math.abs(row - rr));
       const keep = Math.max(0, 1 - d / 4);
       let t, e;
-      if (TE.water || E.t === 'pave' || E.t === 'lava') { t = E.t; e = E.e; }
+      // A river, road or lava channel that crosses the edge runs on for a few hexes; a lake or
+      // a road running along the edge stops just past it instead of becoming a long strip.
+      const feature = (TE.water || E.t === 'pave' || E.t === 'lava') && d <= (edgeRun(cc, rr, col, row, E.t) <= 2 ? 4 : 1);
+      if (feature) { t = E.t; e = E.e; }
       else {
         const n = N(col, row, 0.31), r2 = N(col + 40, row - 9, 0.55);
         t = n > 0.64 ? 'hwoods' : n > 0.53 ? 'lwoods' : r2 > (city ? 0.5 : 0.7) ? 'rough' : 'clear';
-        if (hash3(col, row, 7) < keep * 0.75) t = E.t;
+        if (hash3(col, row, 7) < keep * 0.75 && !TE.water && E.t !== 'lava' && E.t !== 'pave') t = E.t;
         const hills = Math.round(N(col - 13, row + 21, 0.17) * 4.2 - 1.2 + Math.max(0, d - 3) * 0.12);
         e = Math.max(0, Math.min(4, Math.round(E.e * keep + hills * (1 - keep))));
       }

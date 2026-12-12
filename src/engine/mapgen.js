@@ -3,7 +3,10 @@ import { makeRng } from './rng.js';
 import { offsetToAxial, distance } from './hex.js';
 import { BIOMES } from '../data/terrain.js';
 
-export const MAP_SIZES = { small: [13, 15], medium: [15, 19], large: [19, 23] };
+// huge: 1.4x medium each way (about twice the hexes), only for battles of 3+ mechs a side
+export const MAP_SIZES = { small: [13, 15], medium: [15, 19], large: [19, 23], huge: [21, 27] };
+export const HUGE_MIN = 3; // mechs on each side before a huge map is used
+export const hugeOK = (mine, theirs) => mine >= HUGE_MIN && theirs >= HUGE_MIN;
 
 function valueNoise(rng, w, h, cell) {
   const gw = Math.ceil(w / cell) + 2, gh = Math.ceil(h / cell) + 2;
@@ -25,7 +28,7 @@ function fbm(rng, w, h, base) {
   return (x, y) => (n1(x, y) * 0.6 + n2(x, y) * 0.28 + n3(x, y) * 0.12);
 }
 
-// opts: { size: 'small'|'medium'|'large' | [w,h], biome, seed, hills (0..1), cover (0..1) }
+// opts: { size: 'small'|'medium'|'large'|'huge' | [w,h], biome, seed, hills (0..1), cover (0..1) }
 export function generateMap(opts) {
   const [w, h] = Array.isArray(opts.size) ? opts.size : MAP_SIZES[opts.size || 'medium'];
   const biome = opts.biome || 'temperate';

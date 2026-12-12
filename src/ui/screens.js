@@ -4,7 +4,7 @@ import { WEAPONS } from '../data/weapons.js';
 import { BIOMES, BIOME_ORDER } from '../data/terrain.js';
 import { ENEMY_NAMES } from '../data/campaign.js';
 import { DIFFICULTY } from '../engine/ai.js';
-import { generateMap } from '../engine/mapgen.js';
+import { generateMap, hugeOK } from '../engine/mapgen.js';
 import { designStats, walkMP } from '../engine/unit.js';
 import { settings, saveSettings, resetSettings } from '../settings.js';
 import { play, playMusic, MUSIC, applyVolumes, updateMusicVolume } from '../audio.js';
@@ -166,7 +166,8 @@ export class Screens {
       ${seg('difficulty', Object.entries(DIFFICULTY).map(([k, d]) => [k, d.name]))}
       <h3>Battlefield</h3>
       ${seg('biome', [['random', 'Random'], ...BIOME_ORDER.map((b) => [b, BIOMES[b].name.split(' ').pop()])])}
-      ${seg('size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']])}
+      ${seg('size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large'], ['huge', 'Huge']])}
+      ${S.size === 'huge' && !hugeOK(S.lance.length, S.count) ? '<div class="hint">Huge maps need 3 or more mechs on each side; with fewer you get a large map.</div>' : ''}
       <h3>Mission</h3>
       ${seg('objective', [['destroy', 'Destroy all'], ['survive', 'Survive 8'], ['breakthrough', 'Breakthrough'], ['rescue', 'Rescue'], ['headhunter', 'Headhunter'], ['recon', 'Recon'], ['raid', 'Raid'], ['zone', 'Hold zones'], ['salvage', 'Salvage']])}
       <div class="hint">${esc(OBJ_TYPES[S.objective]?.blurb || '')}${S.objective === 'rescue' ? ' The last mech in your lance starts stranded.' : ''}</div>
@@ -191,7 +192,7 @@ export class Screens {
     const S = this.skirmish;
     const seed = (Date.now() % 1e9) | 0;
     const biome = S.biome === 'random' ? BIOME_ORDER[seed % BIOME_ORDER.length] : S.biome;
-    const map = generateMap({ size: S.size, biome, seed });
+    const map = generateMap({ size: S.size === 'huge' && !hugeOK(S.lance.length, S.count) ? 'large' : S.size, biome, seed });
     const myTons = S.lance.reduce((t, id) => t + MECHS[id].tons, 0);
     const factor = { match: 1, light: 0.8, heavy: 1.2, random: 0.7 + Math.random() * 0.6 }[S.enemy];
     const enemy = pickForce(Math.round(myTons * factor * (S.count / Math.max(1, S.lance.length))), S.count, seed);

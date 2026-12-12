@@ -456,11 +456,14 @@ export function genBoard(c) {
     let size = bodies <= 4 ? 'small' : bodies <= 7 ? 'medium' : 'large';
     if (['recon', 'raid', 'zone', 'salvage', 'rescue'].includes(type) && size === 'small') size = 'medium';
     if (type === 'duel') size = 'small';
+    // bigger fights (3+ mechs a side) get room to manoeuvre, and a few more rounds to use it
+    else if (ln >= 3 && enemies.length >= 3) size = 'huge';
     const objective = {
       survive: { type, turns: 7 }, breakthrough: { type, needed: Math.max(1, Math.ceil(ln / 2)), maxTurns: 14 },
       rescue: { type, maxTurns: 18 }, headhunter: { type, maxTurns: 20 }, recon: { type, maxTurns: 14 }, raid: { type, maxTurns: 16 },
       zone: { type, maxTurns: 15, target: 10 }, salvage: { type, maxTurns: 14 }, duel: { type: 'destroy', duel: true, maxTurns: 20 },
     }[type] || { type, maxTurns: 25 };
+    if (size === 'huge' && objective.maxTurns) objective.maxTurns += 3;
     out.push({
       id: `${Date.now().toString(36)}${i}`, kind: 'job', tier, type, enemies, ...(turrets.length ? { turrets } : {}), pay, biome, size, limit, lanceMax,
       myPow: Math.round(myEff), ePow: Math.round(ePow),
