@@ -674,7 +674,7 @@ export class Board {
     }
   }
   // The surround: a coarse landscape mesh around the detailed board mesh, with sparse trees and
-  // rocks, rivers carried on, all fading into the haze; plus a glowing line round the board.
+  // rocks, rivers carried on, all fading into the haze. Hex lines stop at the board's edge.
   buildMargin(map, P) {
     const D = this.deco, S = 0.32;
     const maxX = 1.5 * (map.w - 1), maxZ = Math.sqrt(3) * map.h;
@@ -749,32 +749,6 @@ export class Board {
       w.renderOrder = 1;
       this.root.add(w);
     }
-    this.buildBoundary(map);
-  }
-
-  // A soft glowing line round the playable hexes, laid on the ground.
-  buildBoundary(map) {
-    const At = atmos(map.biome), core = [], glow = [];
-    const inBoard = (x, z) => { const h = fromPixel(x, z), row = h.r + (h.q - (h.q & 1)) / 2; return h.q >= 0 && row >= 0 && h.q < map.w && row < map.h; };
-    const ribbon = (out, a, b, w, lift) => {
-      const dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1, px = -dz / L * w / 2, pz = dx / L * w / 2;
-      out.push(a[0] - px, a[1] + lift, a[2] - pz, a[0] + px, a[1] + lift, a[2] + pz, b[0] + px, b[1] + lift, b[2] + pz,
-        a[0] - px, a[1] + lift, a[2] - pz, b[0] + px, b[1] + lift, b[2] + pz, b[0] - px, b[1] + lift, b[2] - pz);
-    };
-    for (const t of this.tops) for (let i = 0; i < 6; i++) {
-      const am = Math.PI / 6 + (Math.PI / 3) * i;
-      if (inBoard(t.x + Math.cos(am) * Math.sqrt(3), t.z + Math.sin(am) * Math.sqrt(3))) continue;
-      const a1 = (Math.PI / 3) * i, a2 = a1 + Math.PI / 3, K = 6;
-      const pt = (f) => { const x = t.x + Math.cos(a1) * (1 - f) + Math.cos(a2) * f, z = t.z + Math.sin(a1) * (1 - f) + Math.sin(a2) * f; return [x, this.groundAt(x, z), z]; };
-      for (let k = 0; k < K; k++) { const a = pt(k / K), b = pt((k + 1) / K); ribbon(core, a, b, 0.07, 0.05); ribbon(glow, a, b, 0.42, 0.04); }
-    }
-    const mk = (arr, opacity, order) => {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: At.grid, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 }));
-      m.renderOrder = order;
-      this.root.add(m);
-    };
-    mk(glow, 0.22, 2); mk(core, 0.95, 3);
   }
 
   // Dark plinth under the map with a glowing rim
@@ -833,7 +807,7 @@ export class Board {
     if (this.drape) this.drape.fill.material.opacity = 0.32 + Math.sin(this.time * 4) * 0.08;
     // terrain badges fade out as the view tilts toward the horizon, where they would stack into a wall
     if (this.labelGroup && this.labelsOn) {
-      const k = Math.min(1, Math.max(0, (this.view.rig.pitch - 0.42) / 0.22));
+      const k = Math.min(1, Math.max(0, (this.view.rig.pitch - 0.58) / 0.2));
       this.labelGroup.visible = k > 0.02;
       if (k !== this._lblK) { this._lblK = k; for (const m of labelCache.values()) m.opacity = k; }
     }

@@ -117,10 +117,10 @@ export class View {
 }
 
 // Orbit camera around a ground target. One finger pans, pinch zooms, two-finger twist
-// rotates, two fingers sliding up/down together tilt (like a map app: up looks out toward
-// the horizon, down looks straight down); mouse: left-drag pans, right-drag rotates and
-// tilts, wheel zooms.
-export const PITCH_MIN = 0.12, PITCH_MAX = 1.45;
+// rotates, two fingers sliding up/down together tilt (like a map app: up looks out across
+// the field, down looks straight down); mouse: left-drag pans, right-drag rotates and
+// tilts, wheel zooms. The lowest tilt still looks down at 30 degrees, never level.
+export const PITCH_MIN = Math.PI / 6, PITCH_MAX = 1.45;
 export class CameraRig {
   constructor(camera, el) {
     this.camera = camera;

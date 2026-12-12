@@ -133,7 +133,7 @@ export const BOOT = [
           text: (co) => `Your <b>${co.me().name}</b>, ${co.me().tons} tons. The <b>blue ring</b> means it is yours; the little arrow on the ring is the way it faces.`, next: true },
         { title: 'Look around', text: '<b>Drag</b> one finger to slide the view, <b>pinch</b> to zoom and <b>twist two fingers</b> to turn it. With a mouse: drag, scroll and right-drag. Give it a try.',
           until: (ctx, co) => co.cameraMoved(), next: 'Skip' },
-        { title: 'Tilt the view', text: 'Put <b>two fingers</b> on the screen side by side and <b>slide them up</b> together. The view tilts so you look out across the battlefield, the way your pilot sees it. Handy for spotting what a hill hides. With a mouse: hold the right button and drag up.',
+        { title: 'Tilt the view', text: 'Put <b>two fingers</b> on the screen side by side and <b>slide them up</b> together. The view tilts so you look out across the battlefield. Handy for seeing how hills and woods line up between you and an enemy. With a mouse: hold the right button and drag up.',
           until: (ctx, co) => co.cameraTilted(-1), next: 'Skip' },
         { title: 'Back to the map', text: 'Now <b>slide two fingers down</b> to tilt back. Looking down from above is the easiest way to pick hexes. Tilt whenever you like during a battle.',
           until: (ctx, co) => co.cameraTilted(1) || co.app.view.rig.pitchGoal > 0.85, next: 'Skip' },
