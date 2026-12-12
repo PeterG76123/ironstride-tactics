@@ -10,13 +10,13 @@ import { chassisPower, mechPower } from './engine/power.js';
 import { customValue, analyze, refitQuote, designOf } from './engine/design.js';
 import { weaponPrice, ammoPrice } from './data/weapons.js';
 import { OBJ_TYPES } from './engine/objectives.js';
-import { XP_LEVELS, MAX_LEVEL, applySkills, autoSpend, ARCHETYPES, recruitCost, learnBlock, respecCost, levelOf } from './engine/skills.js';
+import { XP_LEVELS, MAX_LEVEL, applySkills, autoSpend, ARCHETYPES, recruitCost, learnBlock, respecCost, levelOf, pointsFree } from './engine/skills.js';
+import { BOOT, BOOT_PAY, bootById, bootMap, INSTRUCTOR, CAMP_NAME } from './data/bootcamp.js';
 
 const KEY = 'ironstride-tactics-career';
 export const START_CREDITS = 210000;
 export const STARTERS = ['skitter', 'needle', 'vesper'];
 export const FREE_UNLOCK_MECHS = 4;
-export const TRAINING_PAY = 25000;
 export const MAX_PILOTS = 6; // barracks; a lance still deploys at most 4
 export const RECRUITS = 4;
 const STORY_NEEDS = [3, 4, 4, 4, 4]; // mechs owned before each story contract appears
@@ -98,14 +98,17 @@ const FIRST = ['Vex', 'Rook', 'Ash', 'Nova', 'Kade', 'Juno', 'Sable', 'Tycho', '
 const LAST = ['Marrow', 'Holt', 'Sorne', 'Drey', 'Venn', 'Hask', 'Iver', 'Leng', 'Cole', 'Thane', 'Rusk', 'Orlo'];
 function pilotName(rng) { return `${FIRST[Math.floor(rng() * FIRST.length)]} ${LAST[Math.floor(rng() * LAST.length)]}`; }
 
-export function newCareer({ callsign, faction, starter }) {
+// boot: start in Boot Camp with no mech (the first mission buys one). Otherwise buy `starter`
+// now and skip Boot Camp, which pays out its whole purse up front.
+export function newCareer({ callsign, faction, starter, boot = false }) {
   const seed = (Date.now() % 1e9) | 0;
   const c = {
-    v: 1, seed, callsign, faction, credits: START_CREDITS - price(starter), nextId: 1,
+    v: 1, seed, callsign, faction, credits: boot ? START_CREDITS : START_CREDITS - price(starter) + BOOT_PAY, nextId: 1,
+    boot: boot ? { next: 0, done: {} } : { next: BOOT.length, done: Object.fromEntries(BOOT.map((b) => [b.id, true])), skipped: true },
     mechs: [], pilots: [applySkills({ id: 0, name: callsign, xp: XP_LEVELS[2], skills: ['g1', 'p1'], kills: 0, missions: 0, commander: true })],
     contracts: [], story: 0, won: 0, lost: 0, earned: 0, trainingPaid: false, pending: null, log: [],
   };
-  addMech(c, starter);
+  if (!boot) addMech(c, starter);
   c.contracts = genBoard(c);
   c.recruits = genRecruits(c);
   saveCareer(c);
@@ -372,6 +375,8 @@ const FLAVOR = {
   duel: ['A champion has called you out by name. The purse is generous.', 'Settle a contract dispute the old way: one mech each.', 'A local lord wants a show. You are the show.'],
   breakthrough: ['A courier package has to reach the north road, no questions asked.', 'Punch through a blockade before the pass closes.', 'Get past a checkpoint the locals say is "lightly" held.', 'Run sensitive cargo through contested ground.'],
 };
+// chance that a job of this type comes with turrets
+const TURRET_ODDS = { raid: 0.75, breakthrough: 0.65, recon: 0.45, zone: 0.45, destroy: 0.3, headhunter: 0.35, salvage: 0.25 };
 const TIERS = { easy: { mult: 0.7, pay: 1.0, gunnery: 5, piloting: 6, label: 'Easy' }, normal: { mult: 1.0, pay: 1.4, gunnery: 4, piloting: 5, label: 'Standard' }, hard: { mult: 1.35, pay: 1.9, gunnery: 4, piloting: 4, label: 'Hard' } };
 
 export function genBoard(c) {
@@ -434,8 +439,15 @@ export function genBoard(c) {
       if (!usedLineups.has(enemies.join())) break;
     }
     usedLineups.add(enemies.join());
-    const eTons = enemies.reduce((s, id) => s + MECHS[id].tons, 0);
-    const ePow = enemies.reduce((s, id) => s + value(id), 0) * (type === 'headhunter' ? 1.08 : 1);
+    // fixed turrets guard some jobs: depots, gates, beacons, forward lines (never the first job)
+    let turrets = [];
+    if (!(first && i === 0) && rng() < (TURRET_ODDS[type] || 0)) {
+      const tn = tier === 'hard' ? 2 + (rng() < 0.4 ? 1 : 0) : tier === 'normal' ? 1 + (rng() < 0.4 ? 1 : 0) : 1;
+      const pool = tier === 'easy' ? ['sentry'] : tier === 'normal' ? ['sentry', 'sentry', 'spire'] : ['sentry', 'spire', 'citadel'];
+      turrets = Array.from({ length: tn }, () => pool[Math.floor(rng() * pool.length)]);
+    }
+    const eTons = enemies.reduce((s, id) => s + MECHS[id].tons, 0) + turrets.reduce((s, id) => s + MECHS[id].tons * 0.6, 0);
+    const ePow = (enemies.reduce((s, id) => s + value(id), 0) + turrets.reduce((s, id) => s + value(id) * 0.6, 0)) * (type === 'headhunter' ? 1.08 : 1);
     const typeMult = { survive: 0.9, breakthrough: 1.1, rescue: 1.3, headhunter: 1.2, recon: 0.95, raid: 1.15, zone: 1.1, salvage: 0.85, duel: 1.5 }[type] || 1;
     const pay = Math.round((eTons * 1700 * T.pay * typeMult * (limit ? 1.1 : 1) + 18000) / 1000) * 1000;
     const biome = pick(BIOME_ORDER, usedBiomes);
@@ -450,7 +462,7 @@ export function genBoard(c) {
       zone: { type, maxTurns: 15, target: 10 }, salvage: { type, maxTurns: 14 }, duel: { type: 'destroy', duel: true, maxTurns: 20 },
     }[type] || { type, maxTurns: 25 };
     out.push({
-      id: `${Date.now().toString(36)}${i}`, kind: 'job', tier, type, enemies, pay, biome, size, limit, lanceMax,
+      id: `${Date.now().toString(36)}${i}`, kind: 'job', tier, type, enemies, ...(turrets.length ? { turrets } : {}), pay, biome, size, limit, lanceMax,
       myPow: Math.round(myEff), ePow: Math.round(ePow),
       bonusPer: type === 'salvage' ? Math.round((pay * 0.12) / 1000) * 1000 : 0,
       seed: Math.floor(rng() * 1e9), salvage: type !== 'duel' && (tier !== 'easy' || rng() < 0.5),
@@ -493,12 +505,14 @@ export function storyReplay(c, i) {
 export function findContract(c, id) {
   const st = storyContract(c);
   if (st && !st.locked && st.id === id) return st;
+  if (String(id).startsWith('boot-')) return bootContract(c, BOOT.findIndex((b) => 'boot-' + b.id === id));
   if (String(id).startsWith('replay-')) { const C = CAMPAIGNS[c.faction]; const i = C ? C.missions.findIndex((m) => 'replay-' + m.id === id) : -1; return storyReplay(c, i); }
   return c.contracts.find((x) => x.id === id) || (c.replayJob?.id === id ? c.replayJob : null);
 }
 // After a debrief: set up the same mission again. Returns the contract id to brief, or null.
 export function replayAfter(c, k) {
   if (!k) return null;
+  if (k.kind === 'boot') return k.id;
   if (k.kind === 'story') {
     const st = storyContract(c);
     if (st && !st.locked && st.storyIndex === k.storyIndex) return st.id; // lost it: the story mission is still next
@@ -509,7 +523,7 @@ export function replayAfter(c, k) {
   return k.id;
 }
 export function contractBrief(k) {
-  if (k.kind === 'story') return k.briefing;
+  if (k.kind === 'story' || k.kind === 'boot') return k.briefing;
   const o = k.objective, mt = o.maxTurns;
   const what = {
     destroy: 'Destroy every hostile mech in the area.', survive: `Hold your ground for ${o.turns} rounds.`, breakthrough: `Get ${o.needed} of your mechs off the NORTH edge within ${mt} rounds.`,
@@ -521,7 +535,9 @@ export function contractBrief(k) {
     salvage: `Wrecks are scattered across the field. End a move next to one to claim it. Claim more than the enemy to win; each wreck you claim pays a ${(k.bonusPer || 0).toLocaleString()} cr bonus.`,
     duel: 'One mech each. You choose who goes in. No salvage, just the purse.',
   }[k.type];
-  return `${k.employer} is hiring.${k.flavor ? ' ' + k.flavor : ''} ${k.enemies.length} hostile mech${k.enemies.length > 1 ? 's' : ''} ${k.type === 'survive' ? 'will hit your position' : k.enemies.length > 1 ? 'are operating in the area' : 'is operating in the area'}.\n\n${what}${k.limit ? `\n\n${limitText(k.limit)}.` : ''}${k.salvage ? '\n\nSalvage rights included: you may claim one wreck afterwards.' : ''}`;
+  const one = k.turrets?.length === 1;
+  const tur = k.turrets?.length ? ` ${one ? 'A fixed turret guards' : `${k.turrets.length} fixed turrets guard`} the area: ${k.type === 'destroy' ? (one ? 'it counts as a hostile, so destroy it too' : 'they count as hostiles, so destroy them too') : one ? 'it never moves, so go round it or take it out' : 'they never move, so go round them or take them out'}.` : '';
+  return `${k.employer} is hiring.${k.flavor ? ' ' + k.flavor : ''} ${k.enemies.length} hostile mech${k.enemies.length > 1 ? 's' : ''} ${k.type === 'survive' ? 'will hit your position' : k.enemies.length > 1 ? 'are operating in the area' : 'is operating in the area'}.${tur}\n\n${what}${k.limit ? `\n\n${limitText(k.limit)}.` : ''}${k.salvage ? '\n\nSalvage rights included: you may claim one wreck afterwards.' : ''}`;
 }
 
 // Build a battle config for a contract with chosen owned mechs (uids)
@@ -546,14 +562,16 @@ export function contractConfig(c, k, uids, mapgen, opts = {}) {
   c.pending = { contract: k, deploy };
   saveCareer(c);
   return {
-    seed: k.seed, map: mapgen({ size: k.size, biome: k.biome, seed: k.seed }), objective, meta: { mode: 'career', contract: k.id },
+    seed: k.seed, map: k.kind === 'boot' ? bootMap({ ...bootById(k.bootId).battle.map, enemies: k.named }) : mapgen({ size: k.size, biome: k.biome, seed: k.seed }), objective,
+    meta: { mode: 'career', contract: k.id, ...(k.kind === 'boot' ? { boot: k.bootId } : {}) },
     sides: [
       { name: c.callsign + "'s Lance", colors: F.colors, units: deploy.map(({ uid, pid }) => {
         const m = c.mechs.find((x) => x.uid === uid), p = c.pilots.find((x) => x.id === pid);
         return { chassis: m.chassis, design: m.design || undefined, name: m.name ? mechName(m) : undefined, pilot: { name: p.name, gunnery: p.gunnery, piloting: p.piloting, skills: [...(p.skills || [])], bond: (p.skills || []).includes('c2c') && (p.bond?.[m.chassis] || 0) >= 3 }, damage: m.armor || m.struct ? { armor: m.armor || {}, struct: m.struct || {} } : null };
       }) },
-      { name: E.short, ai: true, difficulty: k.tier === 'hard' ? 'elite' : k.tier === 'easy' ? 'recruit' : 'veteran', colors: E.colors,
-        units: (named || k.enemies.map((ch) => ({ chassis: ch }))).map((e, i) => ({ chassis: e.chassis, pilot: { name: e.name || names[i % names.length], gunnery: e.gunnery ?? k.gunnery, piloting: e.piloting ?? k.piloting } })) },
+      { name: k.kind === 'boot' ? 'Training range' : E.short, ai: true, difficulty: k.difficulty || (k.tier === 'hard' ? 'elite' : k.tier === 'easy' ? 'recruit' : 'veteran'), colors: E.colors,
+        units: [...(named || k.enemies.map((ch) => ({ chassis: ch }))), ...(k.turrets || []).map((ch) => ({ chassis: ch }))].map((e, i) => ({ chassis: e.chassis, at: e.at, damage: e.damage, name: k.kind === 'boot' ? e.name : undefined,
+          pilot: { name: MECHS[e.chassis].turret ? (e.name ? 'Gun crew' : `Gun crew ${i + 1}`) : e.name || names[i % names.length], gunnery: e.gunnery ?? k.gunnery, piloting: e.piloting ?? k.piloting } })) },
     ],
   };
 }
@@ -574,7 +592,7 @@ export function settle(c, state) {
     if (m) {
       if (u.destroyed) {
         // wrecks are always dragged home; recovering them after a defeat costs more
-        m.wrecked = true; m.wreckRate = won ? 0.25 : 0.4;
+        m.wrecked = true; m.wreckRate = k.kind === 'boot' ? 0.1 : won ? 0.25 : 0.4; // the range crew drags training wrecks home cheap
         m.armor = {}; m.struct = {};
         for (const k of Object.keys(u.armor)) m.armor[k] = 0;
         for (const l of LOCS) m.struct[l] = 0;
@@ -601,6 +619,19 @@ export function settle(c, state) {
     }
   });
   let salvage = [];
+  if (k.kind === 'boot') {
+    // training doesn't count towards wins, losses or rank; it pays once per career
+    if (won) {
+      const first = markBoot(c, k.bootId);
+      pay = first ? bootById(k.bootId).pay : 0;
+      c.credits += pay; c.earned += pay;
+      lines.unshift(first ? `Boot Camp: ${k.title} complete.` : `Boot Camp: ${k.title} complete again (practice: no pay).`);
+    }
+    c.pending = null; c.replayJob = null;
+    ensureLoaner(c);
+    saveCareer(c);
+    return { won, pay, lines, salvage: [], salvageRights: false, contract: k, unlocked: false, boot: true };
+  }
   if (won) {
     pay = k.pay;
     if (k.type === 'salvage' && state.objective.wrecks) {
@@ -616,7 +647,7 @@ export function settle(c, state) {
     }
     // salvage: every enemy mech left on the field you hold, destroyed or knocked out (shut down,
     // pilot out cold, or both legs gone), not just the ones blown up
-    if (k.salvage) salvage = state.units.filter((u) => u.side === 1 && !u.exited && (u.destroyed || u.shutdown || !u.pilot?.conscious || (isLocDestroyed(u, 'LL') && isLocDestroyed(u, 'RL')))).map((u) => u.chassis);
+    if (k.salvage) salvage = state.units.filter((u) => u.side === 1 && !u.exited && !u.turret && (u.destroyed || u.shutdown || !u.pilot?.conscious || (isLocDestroyed(u, 'LL') && isLocDestroyed(u, 'RL')))).map((u) => u.chassis);
   } else {
     c.lost++;
   }
@@ -641,11 +672,86 @@ export function claimSalvage(c, chassis, keep) {
   saveCareer(c);
   return null;
 }
-export function payTraining(c) {
-  if (!c || c.trainingPaid) return false;
-  c.trainingPaid = true;
-  c.credits += TRAINING_PAY;
+
+// ---------------------------------------------------------------- Boot Camp
+// c.boot: { next (index of the mission in progress), done: { id: true } (paid), skipped }.
+// Careers from before Boot Camp have none: every mission is open to replay and pays once.
+export const bootActive = (c) => !!c?.boot && !c.boot.skipped && c.boot.next < BOOT.length;
+export const bootNext = (c) => (bootActive(c) ? BOOT[c.boot.next] : null);
+export const bootDone = (c, id) => !!c?.boot?.done?.[id];
+export const bootIndex = (id) => BOOT.findIndex((b) => b.id === id);
+// can this mission be started? (in order while Boot Camp is running; any of them afterwards)
+export const bootOpen = (c, i) => !bootActive(c) || i <= c.boot.next;
+function bootState(c) { if (!c.boot) c.boot = { next: BOOT.length, done: {} }; c.boot.done = c.boot.done || {}; return c.boot; }
+// mark a mission done; true the first time (when it pays)
+function markBoot(c, id) {
+  const B = bootState(c), first = !B.done[id];
+  B.done[id] = true;
+  if (bootActive(c) && BOOT[B.next].id === id) { B.next++; B.prep = null; }
+  return first;
+}
+// a mission with no battle (or whose screens are done) is finished: pay it out
+export function completeBoot(c, id) {
+  const first = markBoot(c, id), pay = first ? bootById(id).pay : 0;
+  c.credits += pay; c.earned += pay;
   saveCareer(c);
-  return true;
+  return pay;
+}
+// set a mission up before its screens run: hand out its gift, top up money for the second mech,
+// make sure there is a skill point to spend. Returns what the steps compare against.
+export function startBoot(c, id) {
+  const B = bootState(c), b = bootById(id);
+  B.given = B.given || {};
+  if (b.gift && !B.given[id]) { const st = storageOf(c); st.w[b.gift] = (st.w[b.gift] || 0) + 1; B.given[id] = true; }
+  if (id === 'b7' && !B.given.b7 && c.mechs.filter((m) => !m.loaner).length < 2) {
+    const need = Math.min(...MECH_ORDER.filter((x) => mechUnlockAt(x) <= (c.won || 0)).map(price)) + Math.min(...(c.recruits || []).map((r) => r.cost), 40000) + 5000;
+    if (c.credits < need) { B.grant = need - c.credits; c.credits = need; }
+    B.given.b7 = true;
+  }
+  if (id === 'b8' && !c.pilots.some((p) => pointsFree(p) > 0)) {
+    const p = c.pilots.find((x) => x.commander) || c.pilots[0];
+    const L = levelOf(p.xp || 0);
+    if (L < MAX_LEVEL) p.xp = XP_LEVELS[L + 1];
+  }
+  saveCareer(c);
+  const weapons = (m) => (m.design ? m.design.weapons : MECHS[m.chassis].weapons).filter((w) => w[0] === 'MPL' || w[0].startsWith('MPL')).length;
+  return { mpl: c.mechs.filter((m) => !m.loaner).reduce((s, m) => s + weapons(m), 0), skills: c.pilots.reduce((s, p) => s + (p.skills || []).length, 0) };
+}
+// skip the rest: whatever Boot Camp hasn't paid yet is paid now
+export function skipBoot(c) {
+  const B = bootState(c);
+  let pay = 0;
+  for (const b of BOOT) if (!B.done[b.id]) { B.done[b.id] = true; pay += b.pay; }
+  B.skipped = true; B.prep = null;
+  c.credits += pay;
+  saveCareer(c);
+  return pay;
+}
+export function bootContract(c, i) {
+  const b = BOOT[i];
+  if (!b?.battle) return null;
+  const B = b.battle;
+  return {
+    id: 'boot-' + b.id, kind: 'boot', bootId: b.id, bootIndex: i, tier: 'easy', type: B.objective.type, title: b.title, location: CAMP_NAME, employer: INSTRUCTOR.name,
+    biome: B.map.biome || 'temperate', size: 'small', seed: B.map.seed, enemies: B.enemies.map((e) => e.chassis), named: B.enemies, objective: B.objective,
+    pay: bootDone(c, b.id) ? 0 : b.pay, salvage: false, briefing: b.reason, lanceMax: b.lance || 1, lanceMin: b.lanceMin || b.lance || 1, enemyFaction: 'argent', gunnery: 6, piloting: 6, difficulty: B.difficulty || 'recruit',
+  };
+}
+
+// ---------------------------------------------------------------- what to do next
+// One line for the career bar: { text, go } where go is a hub tab, 'boot' or 'story'
+export function nextGoal(c) {
+  if (!c) return null;
+  if (bootActive(c)) { const b = BOOT[c.boot.next]; return { text: `Boot Camp ${c.boot.next + 1}/${BOOT.length}: ${b.title}`, go: 'boot' }; }
+  const mine = c.mechs.filter((m) => !m.loaner);
+  if (!mine.length) return { text: `Buy your first mech in the Market (you have ${c.credits.toLocaleString()} cr)`, go: 'market' };
+  const fix = c.mechs.filter((m) => !m.loaner && repairCost(m) > 0);
+  if (fix.length && fix.some((m) => repairCost(m) <= c.credits)) return { text: `Repair ${fix.length === 1 ? mechName(fix[0]) : `${fix.length} damaged mechs`} in the Hangar`, go: 'hangar' };
+  const p = c.pilots.find((x) => pointsFree(x) > 0);
+  if (p) return { text: `${p.commander ? 'You have' : `${p.name} has`} a skill point to spend`, go: 'pilots' };
+  const st = storyContract(c);
+  if (st?.locked) return { text: `Own ${st.needs} mechs to open story mission ${c.story + 1} (you own ${ownedCount(c)}): buy more, or win salvage`, go: mine.length < st.needs && c.credits >= Math.min(...MECH_ORDER.map(price)) ? 'market' : 'contracts' };
+  if (st) return { text: `Story mission ${c.story + 1}, ${st.title}, is ready`, go: 'story' };
+  return { text: 'Take a contract: tap a pin on the map', go: 'contracts' };
 }
 export { MECH_ORDER, OBJ_TYPES };

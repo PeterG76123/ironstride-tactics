@@ -84,6 +84,38 @@ export function setupObjective(state) {
   }
 }
 
+// Enemy turrets guard whatever the job is about: depots, beacons and zones, the north edge on a
+// breakthrough, or a forward line in the enemy half. Each wants high ground, near its anchor,
+// at least 3 hexes from the next turret.
+export function placeTurrets(state) {
+  const ts = state.units.filter((u) => u.turret && !u._at);
+  if (!ts.length) return;
+  const o = state.objective, { w, h } = state.map;
+  const rng = makeRng((state.seed | 0) * 17 + 3);
+  const marks = o.depots || o.beacons || o.zones || null;
+  const anchors = marks ? marks.map((m) => ({ q: m.q, r: m.r, near: 2 }))
+    : [0.2, 0.5, 0.8].map((x) => ({ ...offsetToAxial(Math.round(x * (w - 1)), Math.round(h * (o.type === 'breakthrough' ? 0.18 : 0.32))), near: 3 }));
+  const placed = [];
+  ts.forEach((u, i) => {
+    const a = anchors[(i + Math.floor(rng() * anchors.length)) % anchors.length];
+    let best = null, bs = -Infinity;
+    for (let r0 = 0; r0 < h; r0++) for (let c0 = 0; c0 < w; c0++) {
+      const p = offsetToAxial(c0, r0);
+      if (!passable(state, p.q, p.r) || occupied(state, p.q, p.r) || placed.some((t) => distance(t, p) < 3)) continue;
+      if (marks && marks.some((m) => m.q === p.q && m.r === p.r)) continue;
+      if (r0 >= h - 4) continue; // never on top of the player's deployment rows
+      const d = distance(p, a);
+      if (d > a.near + 2) continue;
+      const hx = getHex(state.map, p.q, p.r);
+      const s = hx.e * 1.2 - Math.abs(d - a.near) * 1.5 - (TERRAIN[hx.t].woods ? 1 : 0) + rng() * 0.5;
+      if (s > bs) { bs = s; best = p; }
+    }
+    if (!best) return;
+    u.q = best.q; u.r = best.r; u.facing = 3;
+    placed.push(best);
+  });
+}
+
 // ---------------------------------------------------------------- hooks
 const log = (state, ev, text, cls) => { state.log.push({ turn: state.turn, text, cls }); ev.push({ t: 'log', text, cls }); };
 const mark = (ev, kind, at, text, side) => ev.push({ t: 'obj', kind, q: at.q, r: at.r, text, side });

@@ -174,6 +174,7 @@ export function arcOf(facing, from, to) {
 }
 export function torsoFacing(u) { return wrapDir(u.facing + (u.twist || 0)); }
 export function weaponArcOK(u, w, target, twist = u.twist, from = u) {
+  if (u.turret) return true; // turrets turn to fire in any direction
   const tf = wrapDir(u.facing + (w.loc === 'LL' || w.loc === 'RL' ? 0 : twist));
   const arc = arcOf(tf, from, target);
   if (w.rear) return arc === 'rear';
@@ -183,6 +184,7 @@ export function weaponArcOK(u, w, target, twist = u.twist, from = u) {
 }
 // Which side of the target an attack strikes
 export function attackDirection(target, from) {
+  if (target.turret) return 'front'; // a turret has no back to sneak up on
   return arcOf(torsoFacing(target), target, from);
 }
 
@@ -198,6 +200,7 @@ export function targetMods(state, target, attackerPos) {
   const mods = [];
   if (target.stranded) mods.push({ label: 'Dug in (stranded, powered down)', v: 1 });
   else if (!isOperational(target)) mods.push({ label: 'Immobile target', v: -4 });
+  else if (target.turret) mods.push({ label: 'Fixed turret', v: -1 });
   else {
     const t = tmmFor(target.turn.hexes, target.turn.mode === 'jump');
     if (t) mods.push({ label: target.turn.mode === 'jump' ? 'Target jumped' : 'Target moved', v: t });

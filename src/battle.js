@@ -16,8 +16,9 @@ import { hexWorld } from './render/board.js';
 import { play, playMusic, MUSIC, BATTLE_MUSIC, radio } from './audio.js';
 import { settings, saveSettings } from './settings.js';
 import { esc } from './ui/hud.js';
-import { Tutorial } from './tutorial.js';
-import { LessonCoach } from './lesson-coach.js';
+import { BattleCoach } from './coach.js';
+import { locName } from './ui/dolls.js';
+import { bootById, BOOT } from './data/bootcamp.js';
 import { shotReport, fireSummary } from './engine/targeting.js';
 import { saveMp } from './ui/mp.js';
 import { objectiveStatus, busyReason } from './engine/objectives.js';
@@ -143,9 +144,10 @@ export class Battle {
     this.running = true;
     this.tutorial?.destroy();
     const M = state.meta || {};
-    this.tutorial = M.lesson ? new LessonCoach(this.app, this, M.lesson, M.lessonStep || 0, !!M.lessonRetry) : this.training ? new Tutorial(this.app) : null;
+    const boot = M.boot && bootById(M.boot);
+    this.tutorial = boot?.battle?.steps?.length ? new BattleCoach(this.app, this, { id: boot.id, label: `Boot Camp ${BOOT.indexOf(boot) + 1}`, steps: boot.battle.steps }, M.coachStep || 0) : null;
     if (this.tutorial) setTimeout(() => radio('training', 2), 600);
-    hud.el.classList.toggle('training', this.tutorial instanceof Tutorial); // the old practice coach hides the roster; lessons point at it
+    hud.el.classList.remove('training');
     this.playEvents(events).then(() => this.next());
   }
   stop() {
@@ -975,7 +977,7 @@ export class Battle {
         if (e.t === 'shot') { rep.shots++; if (e.hit) rep.hits++; }
         else if (e.t === 'dmg' && e.unit === rep.t) rep.dmg += e.armor + e.struct;
         else if (e.t === 'crit' && e.unit === rep.t) rep.crits.push(e.item);
-        else if (e.t === 'locDestroyed' && e.unit === rep.t) rep.gone.push(LOC_NAMES[e.loc]);
+        else if (e.t === 'locDestroyed' && e.unit === rep.t) rep.gone.push(locName(st.units[e.unit].chassis, e.loc));
         else if (e.t === 'explosion' && e.unit === rep.t) rep.boom = true;
         else if (e.t === 'destroyed' && e.unit === rep.t) rep.killed = true;
       }
@@ -1088,7 +1090,7 @@ export class Battle {
         case 'cover': hud.floater(view, V(e.unit).worldPoint(0.2), 'COVER', 'miss'); break;
         case 'pd': { const v = V(e.unit); fx.sparks(v.worldPoint(0.9), 0xffff60, 16); hud.floater(view, v.worldPoint(1), 'POINT DEFENSE', 'heat'); play('mg'); break; }
         case 'crit': hud.floater(view, V(e.unit).worldPoint(0.8), `CRIT ${e.item}`, 'crit'); play('crit'); if (st.units[e.unit].side === this.playerSide) play('alarm', { vol: 0.6 }); await wait(250); break;
-        case 'locDestroyed': { const v = V(e.unit); if (st.units[e.unit].side === this.playerSide) radio('damage'); fx.explosion(v.worldPoint(0.6), 0.9); play('expS', { vol: 1 }); play('thump', { vol: 0.55 }); hud.floater(view, v.worldPoint(0.9), `${LOC_NAMES[e.loc]} DESTROYED`, 'crit'); view.rig.quake(0.16, 0.6); await wait(350); break; }
+        case 'locDestroyed': { const v = V(e.unit); if (st.units[e.unit].side === this.playerSide) radio('damage'); fx.explosion(v.worldPoint(0.6), 0.9); play('expS', { vol: 1 }); play('thump', { vol: 0.55 }); hud.floater(view, v.worldPoint(0.9), `${locName(st.units[e.unit].chassis, e.loc).toUpperCase()} DESTROYED`, 'crit'); view.rig.quake(0.16, 0.6); await wait(350); break; }
         case 'explosion': { const v = V(e.unit); fx.explosion(v.worldPoint(0.5), 1.9); view.flashLight(0.9, 0.6); screenFlash(0.35); play('ammoBoom', { vol: 1 }); play('thump', { vol: 0.9 }); view.rig.quake(0.5, 1.1); await wait(600); break; }
         case 'destroyed': {
           const kh = hud.dmgHold.get(e.unit);

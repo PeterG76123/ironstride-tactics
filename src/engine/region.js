@@ -7,6 +7,10 @@ import { TERRAIN, BIOME_ORDER } from '../data/terrain.js';
 import { makeRng } from './rng.js';
 
 export const REGION_W = 24, REGION_H = 34;
+// the Boot Camp yard: rows added below the frontier, behind a fence with a gate to HQ
+export const CAMP_H = 8;
+// Boot Camp flags, as [col, row below the fence]: a winding route through the yard to the gate
+const CAMP_SPOTS = [[3, 6], [8, 5], [13, 6], [18, 5], [21, 3], [16, 2], [11, 3], [6, 2], [12, 1]];
 const cache = new Map();
 
 // missions: [{ biome }] in story order
@@ -34,8 +38,18 @@ export function regionMap(seed, missions) {
     const src = maps[best.b].hexes[col + row * w];
     hexes.push({ e: src.e, t: src.t, b: best.b });
   }
-  const map = { w, h, biome: 'temperate', seed, hexes, region: true };
-  const at = (q, r) => { const o = axialToOffset(q, r); return o.col >= 0 && o.row >= 0 && o.col < w && o.row < h ? hexes[o.col + o.row * w] : null; };
+  // the Breakline Proving Grounds: a paved yard with a few rubble blocks and tree clumps,
+  // fenced off from the frontier (rough ground) except for a gate in the middle
+  const crng = makeRng(seed * 7 + 11);
+  for (let row = h; row < h + CAMP_H; row++) for (let col = 0; col < w; col++) {
+    const fence = row === h && Math.abs(col - w / 2) > 1.5;
+    const r = crng();
+    const t = fence ? 'rough' : row === h + CAMP_H - 1 && (col % 5 === 0) ? 'lwoods' : r < 0.07 ? 'rough' : r < 0.1 ? 'lwoods' : r < 0.55 ? 'pave' : 'clear';
+    hexes.push({ e: fence ? 1 : 0, t, b: 'temperate', camp: true });
+  }
+  const H = h + CAMP_H;
+  const map = { w, h: H, biome: 'temperate', seed, hexes, region: true };
+  const at = (q, r) => { const o = axialToOffset(q, r); return o.col >= 0 && o.row >= 0 && o.col < w && o.row < H ? hexes[o.col + o.row * w] : null; };
   const ok = (hx) => hx && !TERRAIN[hx.t].water && hx.t !== 'lava';
   // nearest passable hex to an offset position, preferring the wanted biome
   const spot = (col, row, b) => {
@@ -55,7 +69,13 @@ export function regionMap(seed, missions) {
   const legs = [];
   let prev = hq;
   for (const f of flags) { legs.push(findPath(prev, f, at, ok)); prev = f; }
-  const out = { map, flags, hq, legs, at };
+  // Boot Camp: its own flags and the path between them, ending at the HQ pad
+  const bootFlags = CAMP_SPOTS.map(([c0, r0]) => offsetToAxial(c0, h + r0));
+  for (const f of bootFlags) { const hx = at(f.q, f.r); hx.t = 'pave'; }
+  const bootLegs = [];
+  for (let i = 1; i < bootFlags.length; i++) bootLegs.push(findPath(bootFlags[i - 1], bootFlags[i], at, ok));
+  bootLegs.push(findPath(bootFlags[bootFlags.length - 1], hq, at, ok));
+  const out = { map, flags, hq, legs, at, boot: { flags: bootFlags, legs: bootLegs }, campTop: h };
   cache.set(ck, out);
   return out;
 }
@@ -82,7 +102,7 @@ function findPath(a, b, at, ok) {
 // Where a contract's pin goes: a free hex in a region of its biome (stable per contract)
 export function pinSpots(region, contracts) {
   const { map, flags, hq } = region;
-  const taken = [...flags, hq];
+  const taken = [...flags, hq, ...(region.boot?.flags || [])];
   const out = new Map();
   for (const k of contracts) {
     let hash = 0;
@@ -91,7 +111,7 @@ export function pinSpots(region, contracts) {
     const cand = [];
     for (let row = 1; row < map.h - 1; row++) for (let col = 1; col < map.w - 1; col++) {
       const hx = map.hexes[col + row * map.w];
-      if (hx.b !== k.biome || TERRAIN[hx.t].water || hx.t === 'lava') continue;
+      if (hx.camp || hx.b !== k.biome || TERRAIN[hx.t].water || hx.t === 'lava') continue;
       const a = offsetToAxial(col, row);
       if (taken.some((t) => distance(t, a) < 3)) continue;
       cand.push(a);

@@ -130,6 +130,9 @@ export const MECH_LABELS = {
   monolith: [['dangerAmmo', 'left', 0.88, 0.3, 0.08], ['caution', 'right', 0.88, -0.3, 0.075], ['nuke', 'back', 0.55, 0, 0.07], ['warning', 'front', 0.6, 0.0, 0.06], ['danger', 'left', 0.5, 0.03, 0.045]], // Telson: cannon housing, tail, turret box
   // assault
   rampart: [['nukeSq', 'back', 0.5, 0, 0.15], ['dangerAmmo', 'left', 0.55, 0.1, 0.15], ['dangerAmmo', 'right', 0.55, 0.1, 0.15], ['warning', 'front', 0.45, 0.3, 0.1], ['hazard', 'front', 0.18, 0, 0.4], ['nostep', 'top', -0.1, 0, 0.18]],
+  sentry: [['warning', 'front', 0.3, 0, 0.12], ['caution', 'back', 0.3, 0, 0.12], ['hazard', 'left', 0.3, 0, 0.14]], // turrets: on the base and housing
+  spire: [['dangerAmmo', 'left', 0.93, 0, 0.07], ['warning', 'front', 0.45, 0, 0.1], ['nukeSq', 'back', 0.5, 0, 0.12]],
+  citadel: [['dangerAmmo', 'front', 0.45, 0.25, 0.14], ['warning', 'left', 0.35, 0, 0.16], ['caution', 'back', 0.35, 0, 0.16], ['nostep', 'top', 0, 0.2, 0.16]],
   juggernaut: [['nuke', 'back', 0.88, -0.13, 0.06], ['dangerAmmo', 'front', 0.66, 0.1, 0.06], ['warning', 'left', 0.8, 0.09, 0.055], ['caution', 'right', 0.79, 0.09, 0.055], ['hazard', 'front', 0.52, -0.07, 0.07]], // Thresher: chest, waist, lower back, shoulder shields
   hammerfall: [['nukeSq', 'back', 0.75, 0, 0.13], ['warning', 'front', 0.66, -0.2, 0.08], ['volt', 'front', 0.66, 0.2, 0.08], ['hazard', 'front', 0.25, 0.17, 0.13], ['dangerAmmo', 'left', 0.62, 0, 0.12], ['warnPlate', 'right', 0.72, -0.18, 0.11]],
 };

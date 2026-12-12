@@ -185,6 +185,26 @@ const SPEC = {
     LA: [['r', 2, 18, 8, 32, 3]],
     LL: [['r', 19, 48, 15, 28, 3], ['r', 17, 76, 19, 12, 3]],
   },
+  // ---- fixed turrets: drawn from the front. HD is the sensor head, CT the base and core,
+  // LT/RT the two gun mounts. No arms, no legs.
+  // STY-1 Sentry: twin barrels standing up over a squat housing on a hexagonal base
+  sentry: {
+    HD: [['r', 25, 22, 24, 15, 4]],
+    LT: [['r', 21, 2, 6, 24, 2], ['r', 15, 24, 13, 13, 3]],
+    CT: [['p', '14,42 60,42 70,64 62,88 12,88 4,64']],
+  },
+  // SPR-2 Spire: two missile racks either side of a sensor head, on a tapering tower
+  spire: {
+    HD: [['r', 29, 4, 16, 22, 3]],
+    LT: [['r', 6, 6, 20, 20, 3]],
+    CT: [['p', '25,30 49,30 60,88 14,88']],
+  },
+  // CTD-3 Citadel: a long cannon over a flat turret with a laser either side, on a wide bunker
+  citadel: {
+    HD: [['r', 21, 26, 32, 16, 6]],
+    LT: [['r', 7, 30, 11, 11, 2]],
+    CT: [['p', '8,47 66,47 72,88 2,88'], ['r', 34, 3, 6, 22, 2]],
+  },
 };
 
 // What each part is called on mechs where "arm" or "torso" would be wrong
@@ -198,6 +218,9 @@ const NAMES = {
   monolith: { HD: 'Cockpit', CT: 'Body', LT: 'Turret', RT: 'Tail Cannon', LA: 'Left Gun Arm', RA: 'Right Gun Arm', LL: 'Left Legs', RL: 'Right Legs' },
   juggernaut: { LA: 'Left Arm & Fist', RA: 'Right Arm & Cannon', LT: 'Left Torso & Missiles' },
   rampart: { LA: 'Left Launcher Tower', RA: 'Right Launcher Tower', RT: 'Right Torso & Cannon' },
+  sentry: { HD: 'Sensor Head', CT: 'Base & Core', LT: 'Left Laser', RT: 'Right Laser' },
+  spire: { HD: 'Sensor Head', CT: 'Tower & Core', LT: 'Left Missile Rack', RT: 'Right Missile Rack' },
+  citadel: { HD: 'Turret & Crew', CT: 'Bunker & Cannon', LT: 'Left Laser', RT: 'Right Laser' },
 };
 export const locName = (chassis, loc) => NAMES[chassis]?.[loc] || LOC_NAMES[loc];
 

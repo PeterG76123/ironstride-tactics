@@ -14,9 +14,10 @@ import { buildBreacher } from './breacher.js';
 import { buildCloudburst } from './cloudburst.js';
 import { buildTelson } from './telson.js';
 import { buildThresher } from './thresher.js';
+import { buildSentry, buildSpire, buildCitadel } from './turrets.js';
 import { buildHammerfall } from './hammerfall.js';
 import { buildRampart } from './rampart.js';
-const BUILT = { rampart: buildRampart, bounder: buildBounder, arbiter: buildArbiter, drifter: buildDrifter, glint: buildGlint, grinder: buildGrinder, mastiff: buildMastiff, breacher: buildBreacher, cloudburst: buildCloudburst, telson: buildTelson, thresher: buildThresher, hammerfall: buildHammerfall };
+const BUILT = { rampart: buildRampart, bounder: buildBounder, arbiter: buildArbiter, drifter: buildDrifter, glint: buildGlint, grinder: buildGrinder, mastiff: buildMastiff, breacher: buildBreacher, cloudburst: buildCloudburst, telson: buildTelson, thresher: buildThresher, hammerfall: buildHammerfall, sentry: buildSentry, spire: buildSpire, citadel: buildCitadel };
 
 export const assets = { models: {}, anims: {}, textures: {}, loaded: false };
 const BASE = import.meta.env.BASE_URL + 'assets/';

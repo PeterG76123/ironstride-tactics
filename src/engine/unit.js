@@ -6,6 +6,9 @@ import { prob2d6 } from './rng.js';
 export const LOCS = ['HD', 'CT', 'LT', 'RT', 'LA', 'RA', 'LL', 'RL'];
 export const LOC_NAMES = { HD: 'Head', CT: 'Center Torso', LT: 'Left Torso', RT: 'Right Torso', LA: 'Left Arm', RA: 'Right Arm', LL: 'Left Leg', RL: 'Right Leg' };
 export const REAR_LOCS = ['CT', 'LT', 'RT'];
+// a turret's parts have their own names
+export const TURRET_LOC_NAMES = { HD: 'Sensor Head', CT: 'Core', LT: 'Left Gun Mount', RT: 'Right Gun Mount' };
+export const locLabel = (u, loc) => (u?.turret ? TURRET_LOC_NAMES[loc] : null) || LOC_NAMES[loc];
 export const SLOT_COUNT = { HD: 6, CT: 12, LT: 12, RT: 12, LA: 12, RA: 12, LL: 6, RL: 6 };
 // Where damage goes when a location is already destroyed
 export const TRANSFER = { LA: 'LT', RA: 'RT', LL: 'LT', RL: 'RT', LT: 'CT', RT: 'CT', HD: null, CT: null };
@@ -43,13 +46,17 @@ export function designStats(id) {
   };
   const used = Object.values(parts).reduce((s, v) => s + v, 0);
   const st = structureFor(d.tons);
-  const maxArmor = LOCS.reduce((s, l) => s + (!d.arms && (l === 'LA' || l === 'RA') ? 0 : l === 'HD' ? 9 : st[l] * 2), 0);
+  const maxArmor = LOCS.reduce((s, l) => s + (noLoc(d, l) ? 0 : l === 'HD' ? 9 : st[l] * 2), 0);
   const armorTons = Math.max(0, Math.floor((d.tons - used) * 2) / 2);
   const armor = Math.min(maxArmor, armorTons * 16);
   return { rating, parts, used, armorTons, armor, maxArmor, spare: d.tons - used - Math.ceil(armor / 16 * 2) / 2 };
 }
 
-export function fixedSlots(loc, arms) {
+// locations a design doesn't have: arms on armless mechs, legs on turrets
+export const noLoc = (d, l) => (!d.arms && (l === 'LA' || l === 'RA')) || (!!d.turret && (l === 'LL' || l === 'RL'));
+
+export function fixedSlots(loc, arms, turret = false) {
+  if (turret) return loc === 'HD' ? ['sensors', 'cockpit', 'sensors'] : loc === 'CT' ? ['engine', 'engine', 'engine', 'engine'] : [];
   switch (loc) {
     case 'HD': return ['life', 'sensors', 'cockpit', 'sensors', 'life'];
     case 'CT': return ['engine', 'engine', 'engine', 'gyro', 'gyro', 'gyro', 'gyro', 'engine', 'engine', 'engine'];
@@ -69,9 +76,9 @@ export function buildUnit(chassis, opts = {}) {
   const wlist = D ? D.weapons : d.weapons, alist = D ? D.ammo || {} : d.ammo || {};
   const sinksN = D ? D.sinks : d.sinks, jumpN = D ? D.jump : d.jump, walkN = D?.walk ?? d.walk;
   const st = structureFor(d.tons);
-  const locs = d.arms ? LOCS : LOCS.filter((l) => l !== 'LA' && l !== 'RA');
+  const locs = LOCS.filter((l) => !noLoc(d, l));
   const slots = {};
-  for (const l of LOCS) slots[l] = fixedSlots(l, d.arms).map((k) => ({ k, hit: false }));
+  for (const l of LOCS) slots[l] = fixedSlots(l, d.arms, d.turret).map((k) => ({ k, hit: false }));
   const free = (l) => SLOT_COUNT[l] - slots[l].length;
   const weapons = wlist.map(([id, loc, rear], i) => {
     const w = WEAPONS[id];
@@ -117,17 +124,18 @@ export function buildUnit(chassis, opts = {}) {
   const struct = {};
   for (const l of locs) struct[l] = st[l];
   for (const l of REAR_LOCS) {
-    const rear = Math.max(1, Math.round(armor[l] * 0.25));
+    const rear = d.turret ? 0 : Math.max(1, Math.round(armor[l] * 0.25)); // a turret always turns to face the shooter
     armor[l + 'R'] = rear;
     armor[l] -= rear;
   }
   if (!d.arms) { armor.LA = armor.RA = 0; struct.LA = struct.RA = 0; }
+  if (d.turret) { armor.LL = armor.RL = 0; struct.LL = struct.RL = 0; }
 
   const pilot = Object.assign({ name: 'Pilot', gunnery: 4, piloting: 5, hits: 0, conscious: true, xp: 0, kills: 0 }, opts.pilot || {});
   pilot.hits = pilot.hits || 0; pilot.conscious = true;
   return {
     id: opts.id ?? 0, side: opts.side ?? 0, chassis, name: opts.name || d.name, chassisName: d.name, code: d.code, tons: d.tons,
-    arms: d.arms, walk: walkN, jump: jumpN, sinks: Math.min(10, sinksN) + Math.max(0, sinksN - 10) * (cryo ? 2 : 1),
+    arms: d.arms, ...(d.turret ? { turret: true } : {}), walk: walkN, jump: jumpN, sinks: Math.min(10, sinksN) + Math.max(0, sinksN - 10) * (cryo ? 2 : 1),
     upgrades: Object.fromEntries([...up].map((k) => [k, true])), flushed: false,
     pilot, q: 0, r: 0, facing: 0, twist: 0,
     prone: false, shutdown: false, destroyed: false, exited: false, deathCause: null,
@@ -165,7 +173,7 @@ export function heatEffects(h) {
   return out;
 }
 
-export function legsLost(u) { return (locGone(u, 'LL') ? 1 : 0) + (locGone(u, 'RL') ? 1 : 0); }
+export function legsLost(u) { if (u.turret) return 0; return (locGone(u, 'LL') ? 1 : 0) + (locGone(u, 'RL') ? 1 : 0); }
 
 export function walkMP(u) {
   const lost = legsLost(u);

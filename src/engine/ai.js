@@ -241,7 +241,7 @@ function expectedKill(e, shots) {
   const ev = shots.reduce((s, x) => s + x.ev, 0);
   const ct = (e.armor.CT || 0) + (e.struct.CT || 0);
   const hd = (e.armor.HD || 0) + (e.struct.HD || 0);
-  return ev >= ct * 1.2 || (hd <= 3 && ev > 6) || (isLocDestroyed(e, 'LL') && isLocDestroyed(e, 'RL'));
+  return ev >= ct * 1.2 || (hd <= 3 && ev > 6) || (!e.turret && isLocDestroyed(e, 'LL') && isLocDestroyed(e, 'RL'));
 }
 
 // ---------------------------------------------------------------- physical

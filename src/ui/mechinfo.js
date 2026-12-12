@@ -46,6 +46,8 @@ function roster() {
   const max = Object.fromEntries(keys.map((k) => [k, Math.max(...MECH_ORDER.map((id) => raw[id][k]))]));
   const rank = (k, id) => MECH_ORDER.slice().sort((a, b) => raw[b][k] - raw[a][k]).indexOf(id);
   ROSTER = { raw, max, keys, rank };
+  // turrets and anything else outside the Market: rated against the Market roster
+  for (const id of Object.keys(MECHS)) if (!raw[id]) raw[id] = rawStats(id);
   return ROSTER;
 }
 export const RATING_LABELS = { speed: 'Speed', toughness: 'Toughness', firepower: 'Close firepower', range: 'Long range', cooling: 'Heat control', melee: 'Melee' };
@@ -76,6 +78,13 @@ export function verdict(id) {
   if (net <= 1) pros.push('Runs cool: can fire every weapon every round');
   else if (net >= 8) cons.push(`Runs hot: firing everything adds +${net} heat per round, so pick your shots`);
   else if (net >= 4) cons.push(`Builds heat (+${net}/round) if you fire everything every round`);
+  if (m.turret) {
+    const ws = m.weapons.map(([w]) => WEAPONS[w]);
+    return {
+      pros: ['Turns to fire in any direction: there is no getting behind it', ...(ws.some((w) => w.l >= 15) ? ['Long reach: hits from far away'] : []), ...(m.tons >= 50 ? ['Very thick armor'] : [])],
+      cons: ['Never moves, and is a little easier to hit', ...(ws.every((w) => w.min >= 5) ? [`Can't hit well at ${ws[0].min} hexes or less: get in close`] : []), ...(m.tons < 30 ? ['Light armor: knock out both guns and it is finished'] : [])],
+    };
+  }
   if (m.jump) pros.push(`Jump jets (${m.jump} hexes): leaps over terrain and gets behind enemies`);
   if (!m.arms) cons.push('No arms: cannot punch, and all weapons face forward');
   if (r.explosive) cons.push('Rail gun capacitors explode if critically hit');

@@ -6,7 +6,7 @@ import { roll2d6, d6, pick, nextRand } from './rng.js';
 import { WEAPONS, ammoShotDamage, ammoKey } from '../data/weapons.js';
 import { TERRAIN } from '../data/terrain.js';
 import {
-  buildUnit, freshTurn, LOC_NAMES, SLOT_NAMES, TRANSFER, REAR_LOCS, isLocDestroyed, isOperational, canAct,
+  buildUnit, freshTurn, LOC_NAMES, locLabel, SLOT_NAMES, TRANSFER, REAR_LOCS, isLocDestroyed, isOperational, canAct,
   pilotingMods, dissipation, shutdownNeed, ammoBlowNeed, walkMP,
 } from './unit.js';
 import {
@@ -14,7 +14,7 @@ import {
   terrainCooling, unitAt, lineOfSight,
 } from './rules.js';
 import { fireSummary } from './targeting.js';
-import { setupObjective, onMoveEnd, onTurnEnd, objectiveResult, busyReason } from './objectives.js';
+import { setupObjective, placeTurrets, onMoveEnd, onTurnEnd, objectiveResult, busyReason } from './objectives.js';
 
 export const PHASES = { movement: 'MOVEMENT', weapons: 'WEAPON ATTACKS', physical: 'PHYSICAL ATTACKS', heat: 'HEAT', end: 'END' };
 const CONSCIOUS_NEED = [0, 3, 5, 7, 10, 11];
@@ -39,9 +39,12 @@ export function createBattle(cfg) {
     }
   });
   deploy(state, cfg.deploy);
+  // turrets can be pinned with def.at ({ col, row, facing }); the rest are placed by the objective
+  cfg.sides.forEach((s, si) => s.units.forEach((def) => { if (!def.at) return; const u = state.units.find((x) => x.side === si && x.chassis === def.chassis && !x._at); if (u) { Object.assign(u, offsetToAxial(def.at.col, def.at.row)); u.facing = def.at.facing ?? 3; u._at = true; } }));
   // scripted scenarios (tutorial lessons) can pin units: [{ q, r, facing, heat }, ...] by unit id
   if (cfg.place) cfg.place.forEach((pl, i) => { if (pl && state.units[i]) Object.assign(state.units[i], pl); });
-  else setupObjective(state);
+  else { setupObjective(state); placeTurrets(state); }
+  for (const u of state.units) delete u._at;
   const ev = [];
   startTurn(state, ev);
   return { state, events: ev };
@@ -168,6 +171,7 @@ function beginPhase(state, phase, ev) {
   if (phase === 'movement') {
     for (const u of state.units) {
       if (canAct(u) && !isOperational(u)) { u.turn.moved = true; u.turn.mode = 'none'; }
+      else if (canAct(u) && u.turret) { u.turn.moved = true; u.turn.mode = 'still'; } // turrets never move
     }
   }
   if (phase === 'weapons') {
@@ -340,6 +344,7 @@ function doAttack(state, u, a, ev) {
   }
   if (!shots.length) { u.turn.attacked = false; return 'No valid weapons'; }
   u.turn.fired = shots.map((s) => s.i);
+  if (u.turret) u.facing = dirToward(u, t); // swing the turret round
   for (const s of shots) u.heatBuild += WEAPONS[u.weapons[s.i].id].heat;
   state.attacks.push({ a: u.id, t: t.id, shots });
   ev.push({ t: 'declare', unit: u.id, target: t.id, twist, weapons: shots.map((s) => s.i) });
@@ -380,6 +385,7 @@ function rollLocation(state, dir) {
   return { loc: raw.replace('*', ''), tac: raw.endsWith('*'), rear: dir === 'rear', roll: r };
 }
 function fixLoc(u, loc) {
+  if (u.turret) return loc === 'LA' ? 'LT' : loc === 'RA' ? 'RT' : loc === 'LL' || loc === 'RL' ? 'CT' : loc;
   if (!u.arms && (loc === 'LA' || loc === 'RA')) return loc === 'LA' ? 'LT' : 'RT';
   return loc;
 }
@@ -466,7 +472,7 @@ function resolvePhysicals(state, ev) {
     }
     log(state, ev, `${u.name} lands a ${nmK} on ${t.name} for ${p.dmg}!`, 'hit');
     let loc;
-    if (p.kind === 'kick') loc = dir === 'left' ? 'LL' : dir === 'right' ? 'RL' : d6(state) <= 3 ? 'RL' : 'LL';
+    if (p.kind === 'kick') loc = fixLoc(t, dir === 'left' ? 'LL' : dir === 'right' ? 'RL' : d6(state) <= 3 ? 'RL' : 'LL');
     else loc = fixLoc(t, PUNCH_TABLE[dir][d6(state) - 1]);
     damage(state, t, loc, p.dmg, ev, { rear: dir === 'rear', src: u.id });
     if (p.kind === 'kick' && !t.destroyed) t.turn.psr.push({ reason: 'kicked', mod: 0 });
@@ -507,12 +513,17 @@ function destroyLocation(state, u, loc, ev, src) {
   u.weapons.forEach((w) => { if (w.loc === loc) w.hit = true; });
   for (const a of u.ammo) if (a.loc === loc) a.shots = 0;
   ev.push({ t: 'locDestroyed', unit: u.id, loc });
-  log(state, ev, `${u.name}'s ${LOC_NAMES[loc]} is destroyed!`, 'crit');
+  log(state, ev, `${u.name}'s ${locLabel(u, loc)} is destroyed!`, 'crit');
   if (loc === 'HD') return kill(state, u, ev, 'cockpit destroyed', src);
   if (loc === 'CT') return kill(state, u, ev, 'center torso destroyed', src);
   if (loc === 'LT' && u.arms && u.struct.LA > 0) destroyLocation(state, u, 'LA', ev, src);
   if (loc === 'RT' && u.arms && u.struct.RA > 0) destroyLocation(state, u, 'RA', ev, src);
   if ((loc === 'LL' || loc === 'RL') && !u.prone) u.turn.mustFall = true;
+  gunsGone(state, u, ev, src);
+}
+// a turret with no working guns left is finished
+function gunsGone(state, u, ev, src) {
+  if (u.turret && !u.destroyed && u.weapons.every((w) => w.hit || isLocDestroyed(u, w.loc))) kill(state, u, ev, 'guns destroyed', src);
 }
 
 function critCheck(state, u, loc, ev, src) {
@@ -521,7 +532,7 @@ function critCheck(state, u, loc, ev, src) {
   if (!n) return;
   if (r === 12 && ['HD', 'LA', 'RA', 'LL', 'RL'].includes(loc)) {
     ev.push({ t: 'crit', unit: u.id, loc, item: 'blown off' });
-    log(state, ev, `CRITICAL! ${u.name}'s ${LOC_NAMES[loc]} is blown clean off!`, 'crit');
+    log(state, ev, `CRITICAL! ${u.name}'s ${locLabel(u, loc)} is blown clean off!`, 'crit');
     destroyLocation(state, u, loc, ev, src);
     return;
   }
@@ -539,7 +550,7 @@ function applyCrit(state, u, loc, s, ev, src) {
   if (s.k === 'weapon') label = WEAPONS[u.weapons[s.w].id].name;
   if (s.k === 'ammo') label = WEAPONS[u.ammo[s.a].id].short + ' ammo';
   ev.push({ t: 'crit', unit: u.id, loc, item: label });
-  log(state, ev, `CRITICAL HIT: ${u.name} ${LOC_NAMES[loc]}: ${label}.`, 'crit');
+  log(state, ev, `CRITICAL HIT: ${u.name} ${locLabel(u, loc)}: ${label}.`, 'crit');
   switch (s.k) {
     case 'weapon': {
       const w = u.weapons[s.w];
@@ -551,6 +562,7 @@ function applyCrit(state, u, loc, s, ev, src) {
         ev.push({ t: 'explosion', unit: u.id, loc, dmg: def.explodes });
         damage(state, u, loc, def.explodes, ev, { internal: true, src });
       }
+      gunsGone(state, u, ev, src);
       break;
     }
     case 'ammo': {
@@ -617,6 +629,7 @@ function pilotHit(state, u, n, ev, why, src) {
 
 // Piloting skill roll. Returns true on success.
 function psr(state, u, ev, reason, mod) {
+  if (u.turret) return true; // bolted to the ground
   if (u.pilot.skills?.includes('p4') && u.gyroHits < 2) {
     log(state, ev, `${u.name} keeps its balance (${reason}): Iron Balance.`, '');
     return true;
@@ -651,7 +664,7 @@ function fall(state, u, ev, levels) {
 
 function checkFalls(state, ev) {
   for (const u of state.units) {
-    if (!canAct(u)) { u.turn.psr = []; u.turn.mustFall = false; u.turn.damage = 0; continue; }
+    if (!canAct(u) || u.turret) { u.turn.psr = []; u.turn.mustFall = false; u.turn.damage = 0; continue; }
     if (u.turn.damage >= 20) u.turn.psr.push({ reason: `${u.turn.damage} damage`, mod: 0 });
     if (u.prone) { u.turn.psr = []; u.turn.mustFall = false; u.turn.damage = 0; continue; }
     if (u.turn.mustFall) fall(state, u, ev, 0);
@@ -783,7 +796,7 @@ function checkVictory(state, ev, endOfTurn = false) {
   else if (alive[0] === 0) {
     if (obj.type === 'breakthrough' && state.sides[0].exited >= obj.needed) { winner = 0; reason = 'Breakthrough achieved'; }
     else { winner = 1; reason = `${state.sides[0].name} wiped out`; }
-  } else if (alive[1] === 0) { winner = 0; reason = 'All hostiles destroyed'; }
+  } else if (alive[1] === 0 && state.units.some((u) => u.side === 1)) { winner = 0; reason = 'All hostiles destroyed'; } // (an empty range has nobody to destroy)
   else if (endOfTurn && obj.type === 'survive' && state.turn >= obj.turns) { winner = 0; reason = `Held out for ${obj.turns} rounds`; }
   else if (endOfTurn && obj.maxTurns && state.turn >= obj.maxTurns && obj.type !== 'zone') {
     if (obj.type === 'breakthrough') { winner = 1; reason = 'Time ran out'; }

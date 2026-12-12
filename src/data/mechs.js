@@ -105,6 +105,30 @@ export const MECHS = {
     weapons: [['AC5', 'LT'], ['AC5', 'RT'], ['LLAS', 'LA'], ['MLAS', 'LA'], ['LLAS', 'RA'], ['MLAS', 'RA'], ['MLAS', 'CT'], ['MLAS', 'CT']], ammo: { AC5: 4 },
     model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.5 },
   },
+
+  // ---- fixed emplacements. Never sold or deployed by the player: they guard bases, depots and
+  // gates. Destroy its core, head or every gun to finish it. A turret never moves or falls, turns to fire in any direction and is a little easier
+  // to hit (it can't dodge). Hit locations: Turret head (sensors and crew), Core, two gun mounts.
+  sentry: {
+    name: 'Sentry Turret', code: 'STY-1', tons: 25, walk: 0, jump: 0, sinks: 10, arms: false, turret: true,
+    role: 'Gun Turret', desc: 'A squat laser turret on an armoured base. Two medium lasers that turn to face anything in range. Light armour: destroy its core, or knock out both guns, and it is finished.',
+    weapons: [['MLAS', 'LT'], ['MLAS', 'RT']],
+    model: { legs: 'none', torso: 'round', armL: 'none', armR: 'none', shoulders: 'none', head: 'top', bulk: 0.9 },
+  },
+  spire: {
+    name: 'Spire Missile Tower', code: 'SPR-2', tons: 35, walk: 0, jump: 0, sinks: 10, arms: false, turret: true,
+    role: 'Missile Tower', desc: 'A tall tower with two seeker missile racks. Deadly at long range, but seekers can\'t lock on at 6 hexes or less: get in close and it can barely touch you.',
+    weapons: [['SK10', 'LT'], ['SK10', 'RT']], ammo: { SK10: 2 },
+    model: { legs: 'none', torso: 'box', armL: 'none', armR: 'none', shoulders: 'missile', head: 'top', bulk: 0.9 },
+  },
+  citadel: {
+    name: 'Citadel Bunker', code: 'CTD-3', tons: 60, walk: 0, jump: 0, sinks: 12, arms: false, turret: true,
+    role: 'Gun Bunker', desc: 'A low concrete bunker with a heavy autocannon in its turret and a laser either side. Very thick armour: it takes big guns, or a lot of patience, to crack it.',
+    weapons: [['AC10', 'CT'], ['MLAS', 'LT'], ['MLAS', 'RT']], ammo: { AC10: 2 },
+    model: { legs: 'none', torso: 'box', armL: 'none', armR: 'none', shoulders: 'none', head: 'flush', bulk: 1.2 },
+  },
 };
+export const TURRETS = ['sentry', 'spire', 'citadel'];
+export const isTurret = (id) => !!MECHS[id]?.turret;
 export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'breacher', 'vesper', 'glint', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'rampart', 'juggernaut', 'hammerfall'];
 export function weightClass(tons) { return tons < 40 ? 'LIGHT' : tons < 60 ? 'MEDIUM' : tons < 80 ? 'HEAVY' : 'ASSAULT'; }

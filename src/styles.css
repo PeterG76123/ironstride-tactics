@@ -974,3 +974,21 @@ button.chip { cursor: pointer; font: inherit; color: inherit; }
 /* market: every card's Buy button sits on the card's bottom edge, lined up across a row */
 .cards.mkt .card { display: flex; flex-direction: column; }
 .cards.mkt .card .cardgap { flex: 1; min-height: 6px; }
+
+/* ---- Boot Camp: screen coach, next-goal bar, training flags */
+.scoach { top: auto; bottom: calc(12px + var(--safe-b, 0px)); z-index: 40; }
+.scoach.up { top: calc(150px + var(--safe-t, 0px)); bottom: auto; }
+.scoach.min .cx, .scoach.min .hint, .scoach.min .actions { display: none; }
+.lptr { z-index: 39; }
+.goalbar { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 6px; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(255, 210, 62, 0.55); background: linear-gradient(90deg, rgba(255, 210, 62, 0.16), rgba(255, 210, 62, 0.04)); color: #fff; font: 600 13px var(--body, sans-serif); text-align: left; cursor: pointer; }
+.goalbar .gl { font: 700 10px var(--display, sans-serif); letter-spacing: 0.16em; color: #ffd23e; }
+.goalbar .gt { flex: 1; line-height: 1.25; }
+.goalbar .ga { color: #ffd23e; }
+.oflag.boot { border-color: var(--cyan); color: var(--cyan); font-size: 10px; padding: 2px 6px; }
+.oflag.boot.done { border-color: var(--green); color: var(--green); }
+.oflag.boot.next { border-color: #ffd23e; color: #ffd23e; }
+.oflag.boot.later { border-color: #6c7488; color: #9aa3b8; }
+.opsheet.boot { border-color: rgba(46, 246, 255, 0.55); }
+.chip.turret { border-style: dashed; }
+.startpick .card { cursor: pointer; }
+.coach .actions, .scoach .actions { background: none; box-shadow: none; border: 0; margin: 0; }
