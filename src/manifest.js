@@ -9,7 +9,7 @@ export const MECH_BODIES = {
   vesper: { model: 'george', wide: 0.95 },
   halberd: { model: 'cloudburst', wide: 1.0, armUp: 0.78 }, // the CLD-45 Cloudburst, built in code: render/cloudburst.js (replaced the downloaded Halberd; Ravager still uses mike)
   bounder: { model: 'bounder', wide: 1.0 }, // built in code: render/bounder.js
-  rampart: { model: 'rampart', wide: 1.05, armUp: 0.4 }, // built in code: render/rampart.js (tracked)
+  rampart: { model: 'rampart', wide: 1.05, size: 0.9, armUp: 0.4 }, // built in code: render/rampart.js (tracked); drawn 10% under its tonnage, it read too big
   hammerfall: { model: 'hammerfall', wide: 1.1, size: 1.15, armUp: 0.55 }, // built in code: render/hammerfall.js; stands taller than its tonnage
   glint: { model: 'glint', wide: 1.0, armUp: 0.45 }, // built in code: render/glint.js
   drifter: { model: 'drifter', wide: 1.0, armUp: 0.43 }, // built in code: render/drifter.js (wheeled)

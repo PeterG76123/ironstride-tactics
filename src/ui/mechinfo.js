@@ -98,7 +98,7 @@ const thumbs = new Map();
 let thumbRenderer = null;
 // A lit scene holding one weathered, labelled mech in its idle pose (shared by the still
 // portrait and the turntable strip). Returns null when the model isn't loaded.
-function portraitStage(id) {
+export function portraitStage(id) {
   const body = MECH_BODIES[id];
   const src = body && assets.models[body.model];
   if (!src) return null;
