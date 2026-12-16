@@ -4,6 +4,7 @@ import { TERRAIN, BIOMES } from '../data/terrain.js';
 import { WEAPONS } from '../data/weapons.js';
 import { walkMP, runMP, jumpMP, heatToHit, weaponUsable, armActuatorMod, isOperational, slotHit, isLocDestroyed } from './unit.js';
 import { has as hasSkill, SKILLS } from './skills.js';
+import { pivotLoc, canKick, canPunch } from '../data/mechs.js';
 
 // ---------------------------------------------------------------- map
 export function getHex(map, q, r) {
@@ -175,6 +176,7 @@ export function arcOf(facing, from, to) {
 export function torsoFacing(u) { return wrapDir(u.facing + (u.twist || 0)); }
 export function weaponArcOK(u, w, target, twist = u.twist, from = u) {
   if (u.turret) return true; // turrets turn to fire in any direction
+  if (!w.rear && w.loc === pivotLoc(u.chassis) && WEAPONS[w.id]?.cls === 'missile') return true; // a launcher on a swivel mount
   const tf = wrapDir(u.facing + (w.loc === 'LL' || w.loc === 'RL' ? 0 : twist));
   const arc = arcOf(tf, from, target);
   if (w.rear) return arc === 'rear';
@@ -285,7 +287,7 @@ export function physicalOptions(state, u, target) {
   const am = attackerMods(u).filter((m) => m.label !== 'Heat' && m.label !== 'Sensor damage');
   const arcT = arcOf(torsoFacing(u), u, target);
   const arcL = arcOf(u.facing, u, target);
-  if (u.arms && !target.prone) {
+  if (u.arms && !target.prone && canPunch(u.chassis)) {
     for (const side of ['LA', 'RA']) {
       if (isLocDestroyed(u, side) || slotHit(u, side, 'shoulder') || fired.has(side)) continue;
       const okArc = arcT === 'front' || (side === 'LA' ? arcT === 'left' : arcT === 'right');
@@ -299,7 +301,7 @@ export function physicalOptions(state, u, target) {
       out.push({ kind: side === 'LA' ? 'punchL' : 'punchR', name: side === 'LA' ? 'Left Punch' : 'Right Punch', need: Math.max(2, need), mods, dmg, ok: need <= 12 });
     }
   }
-  if (arcL === 'front' && !isLocDestroyed(u, 'LL') && !isLocDestroyed(u, 'RL') && !fired.has('LL') && !fired.has('RL')) {
+  if (canKick(u.chassis) && arcL === 'front' && !isLocDestroyed(u, 'LL') && !isLocDestroyed(u, 'RL') && !fired.has('LL') && !fired.has('RL')) {
     const mods = [{ label: 'Piloting', v: u.pilot.piloting }, { label: 'Kick', v: -2 }, ...am, ...tm];
     let dmg = Math.ceil(u.tons / 5);
     for (const l of ['LL', 'RL']) for (const k of ['uleg', 'lleg']) if (slotHit(u, l, k)) { mods.push({ label: 'Leg actuator', v: 2 }); dmg = Math.ceil(dmg / 2); }

@@ -10,8 +10,8 @@ export const MECHS = {
     model: { legs: 'bird', torso: 'round', armL: 'none', armR: 'none', shoulders: 'none', head: 'front', bulk: 0.85 },
   },
   drifter: {
-    name: 'Drifter', code: 'DRF-25', tons: 25, walk: 7, jump: 0, sinks: 10, arms: true,
-    role: 'Wheeled Scout', desc: 'Six wheels on rocking suspension and a sensor mast that sees everything. Fast, nimble, and armed with twin lasers and a drum of homing rockets.',
+    name: 'Drifter', code: 'DRF-25', tons: 25, walk: 7, jump: 0, sinks: 10, arms: true, pivot: 'RT', melee: 'none',
+    role: 'Wheeled Scout', desc: 'Six wheels on rocking suspension and a sensor mast that sees everything. Fast, nimble, and armed with twin lasers and a drum of homing rockets that swivels to fire in any direction. It has no legs to kick with and no business brawling.',
     weapons: [['MLAS', 'LA'], ['MLAS', 'RA'], ['HRKT', 'RT'], ['SLAS', 'HD']], ammo: { HRKT: 1 },
     model: { legs: 'bird', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'R', head: 'top', bulk: 0.85 },
   },
@@ -22,8 +22,8 @@ export const MECHS = {
     model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'L', head: 'flush', bulk: 0.95 },
   },
   breacher: {
-    name: 'Breacher', code: 'BRC-30', tons: 30, walk: 7, jump: 0, sinks: 10, arms: true,
-    role: 'Hunter', desc: 'A four-legged utility walker turned hunter. A folding arm carries its main laser, homing rockets ride on one flank, and a sensor face full of cameras sees trouble coming. Quick and sure-footed, but keep it out of a slugging match.',
+    name: 'Breacher', code: 'BRC-30', tons: 30, walk: 7, jump: 0, sinks: 10, arms: true, pivot: 'RT',
+    role: 'Hunter', desc: 'A four-legged utility walker turned hunter. A folding arm carries its main laser, homing rockets on a swivel mount fire in any direction, and a sensor face full of cameras sees trouble coming. Quick and sure-footed, but keep it out of a slugging match.',
     weapons: [['MLAS', 'RA'], ['SLAS', 'LA'], ['HRKT', 'RT'], ['SLAS', 'CT'], ['SLAS', 'CT']], ammo: { HRKT: 1 },
     model: { legs: 'bird', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'none', head: 'front', bulk: 0.9 },
   },
@@ -82,14 +82,14 @@ export const MECHS = {
     model: { legs: 'human', torso: 'round', armL: 'hand', armR: 'gun', shoulders: 'L', head: 'flush', bulk: 1.3 },
   },
   monolith: { // the TLS-90 Telson (kept the id so careers, saves and missions carry over)
-    name: 'Telson', code: 'TLS-90', tons: 90, walk: 3, jump: 0, sinks: 24, arms: true,
-    role: 'Siege Walker', desc: 'A scorpion of a war machine. Its tail arches over its back to aim a siege autocannon straight ahead, twin pulse lasers stand in for pincers, and a turret behind the cockpit carries seeker missiles and a pair of lasers.',
+    name: 'Telson', code: 'TLS-90', tons: 90, walk: 3, jump: 0, sinks: 24, arms: true, melee: 'none',
+    role: 'Siege Walker', desc: 'A scorpion of a war machine. Its tail arches over its back to aim a siege autocannon straight ahead, twin pulse lasers stand in for pincers, and a turret behind the cockpit carries seeker missiles and a pair of lasers. Too low and long to punch or kick.',
     weapons: [['AC20', 'RT'], ['SK10', 'LT'], ['MPL', 'LA'], ['MPL', 'RA'], ['MLAS', 'CT'], ['MLAS', 'CT']], ammo: { AC20: 2, SK10: 1 },
     model: { legs: 'spider', torso: 'low', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'front', bulk: 1.25 },
   },
   rampart: {
-    name: 'Rampart', code: 'RMP-95', tons: 95, walk: 3, jump: 0, sinks: 14, arms: true,
-    role: 'Siege Tank', desc: 'A gun turret on two armoured tracks. A siege autocannon for anything that comes close, rotary cannons on both arms and a seeker battery over each shoulder for everything else.',
+    name: 'Rampart', code: 'RMP-95', tons: 95, walk: 3, jump: 0, sinks: 14, arms: true, melee: 'punch',
+    role: 'Siege Tank', desc: 'A gun turret on two armoured tracks. A siege autocannon for anything that comes close, rotary cannons on both arms and a seeker battery over each shoulder for everything else. Tracks cannot kick, but the gun-arms still swing.',
     weapons: [['AC20', 'RT'], ['AC2', 'LA'], ['SK10', 'LA'], ['AC2', 'RA'], ['SK10', 'RA']], ammo: { AC20: 2, AC2: 1, SK10: 2 },
     model: { legs: 'human', torso: 'box', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'flush', bulk: 1.4 },
   },
@@ -130,5 +130,10 @@ export const MECHS = {
 };
 export const TURRETS = ['sentry', 'spire', 'citadel'];
 export const isTurret = (id) => !!MECHS[id]?.turret;
+// pivot: missile launchers in this location sit on a swivel mount and fire in any direction.
+// melee: 'none' = no punches or kicks (wheels, scorpion legs), 'punch' = arms only (tracks can't kick).
+export const pivotLoc = (id) => MECHS[id]?.pivot || null;
+export const canKick = (id) => !MECHS[id]?.melee;
+export const canPunch = (id) => MECHS[id]?.melee !== 'none';
 export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'breacher', 'vesper', 'glint', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'rampart', 'juggernaut', 'hammerfall'];
 export function weightClass(tons) { return tons < 40 ? 'LIGHT' : tons < 60 ? 'MEDIUM' : tons < 80 ? 'HEAVY' : 'ASSAULT'; }

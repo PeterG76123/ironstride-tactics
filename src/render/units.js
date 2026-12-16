@@ -161,9 +161,12 @@ export class UnitView {
     this.root.rotation.y = facingAngle(u.facing);
     this.setProne(u.prone, true);
   }
+  // tanks, wheels and many-legged frames don't fall over: they squat or bend into a 'Down' pose instead
+  get flat() { return this.prone && !this.actions.Down; }
   setProne(p, instant = false) {
     if (this.dead) return;
     this.prone = p;
+    if (this.actions.Down) { this.play(p ? 'Down' : 'Idle', instant ? 0 : 0.45); return Promise.resolve(); }
     const target = p ? -Math.PI / 2.2 : 0;
     if (instant) { this.body.rotation.x = target; this.body.position.y = p ? 0.25 : 0; return Promise.resolve(); }
     return this.units.tween(0.5, (k) => { this.body.rotation.x = target * k + this.body.rotation.x * (1 - k); this.body.position.y = (p ? 0.25 : 0) * k; });
@@ -171,6 +174,7 @@ export class UnitView {
   topple() {
     if (this.dead) return Promise.resolve();
     this.prone = true;
+    if (this.actions.Down) { this.play('Down', 0.6); return this.units.tween(0.75, () => {}); }
     const target = -Math.PI / 2.2, x0 = this.body.rotation.x, lean = -0.16;
     return this.units.tween(1.1, (k) => { // linear: easing is built into the curve
       let a, y = 0;
@@ -194,13 +198,13 @@ export class UnitView {
     if (this.proc) return this.units.tween(0.3, (k) => { this.proc.torso.rotation.y = this.proc.torso.rotation.y * (1 - k) + -tw * k; });
     return this.units.tween(0.3, (k) => { this.model.rotation.y = this.model.rotation.y * (1 - k) - tw * k; });
   }
-  worldPoint(h = 0.6) { return this.root.position.clone().add(new THREE.Vector3(0, this.height * h * (this.prone ? 0.35 : 1), 0)); }
+  worldPoint(h = 0.6) { return this.root.position.clone().add(new THREE.Vector3(0, this.height * h * (this.flat ? 0.35 : 1), 0)); }
   muzzle(loc) {
     const side = loc === 'LA' || loc === 'LT' ? -1 : loc === 'RA' || loc === 'RT' ? 1 : 0;
     const up = loc === 'HD' ? 0.92 : loc === 'LA' || loc === 'RA' ? this.armUp : loc === 'LL' || loc === 'RL' ? 0.25 : 0.72;
     const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.root.rotation.y + (this.model.rotation.y || 0));
     const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.root.rotation.y + (this.model.rotation.y || 0));
-    return this.root.position.clone().addScaledVector(fwd, 0.3).addScaledVector(right, side * -0.28 * this.height).add(new THREE.Vector3(0, this.height * up * (this.prone ? 0.3 : 1), 0));
+    return this.root.position.clone().addScaledVector(fwd, 0.3).addScaledVector(right, side * -0.28 * this.height).add(new THREE.Vector3(0, this.height * up * (this.flat ? 0.3 : 1), 0));
   }
   hitPoint() { return this.worldPoint(0.25 + Math.random() * 0.55).add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.4)); }
   destroy() {

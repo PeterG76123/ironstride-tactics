@@ -305,5 +305,14 @@ function makeClips() {
       ...arm(R.boom + 0.75 * k, R.fore + 0.25 * k, 0.6 * k, 0.5 * k),
     };
   });
-  return [idle, walk, run, shoot, kickC, punch, jump, hit, death];
+  // knocked down: it drops onto its belly with the legs folded under it, like a dog lying down
+  const down = sampled('Down', 1.0, 4, () => {
+    const y = R.bodyY - 0.27;
+    return {
+      'body.position[y]': y, 'body.rotation[x]': 0.06, 'body.rotation[z]': 0, 'sensor.rotation[y]': 0,
+      ...legs(y, { FL: { dz: 0.07 }, FR: { dz: 0.07 }, RL: { dz: -0.07 }, RR: { dz: -0.07 } }, 0.06),
+      ...arm(R.boom + 0.45, R.fore + 0.15, 0.3),
+    };
+  });
+  return [idle, walk, run, shoot, kickC, punch, jump, hit, death, down];
 }

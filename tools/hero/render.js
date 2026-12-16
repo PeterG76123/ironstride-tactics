@@ -9,6 +9,7 @@ import { portraitStage } from '../../src/ui/mechinfo.js';
 const q = new URLSearchParams(location.search);
 const ids = (q.get('only') || 'juggernaut').split(',');
 const PX = +(q.get('px') || 2048);
+const POSE = q.get('pose') || 'Idle'; // e.g. pose=Down to check the knocked-down pose (framed as if standing)
 await loadAssets(MANIFEST);
 
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
@@ -20,15 +21,16 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 
 for (const id of ids) {
-  const st = portraitStage(id);
+  const st = portraitStage(id, POSE);
   if (!st) { put(id, 'none', 'none'); continue; }
   const { scene, model } = st;
+  const frame = POSE === 'Idle' ? model : portraitStage(id).model; // frame on the standing pose so poses compare
   // studio key and rim on top of the portrait lighting
   const key = new THREE.DirectionalLight(0xfff1dc, 1.6); key.position.set(3, 5, 4); scene.add(key);
   const rim = new THREE.DirectionalLight(0xbcd6ff, 1.8); rim.position.set(-4, 3, -2); scene.add(rim);
-  model.rotation.y = 0.55;
-  model.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(model);
+  model.rotation.y = frame.rotation.y = 0.55;
+  frame.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(frame);
   const size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
   const cam = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
   const fit = Math.max(size.y, size.x * 1.05, size.z);

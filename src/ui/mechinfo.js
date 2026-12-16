@@ -2,7 +2,7 @@
 // with a range chart, armor layout, and (in battle) live damage status.
 import * as THREE from 'three';
 import { applyWeather } from '../render/weather.js';
-import { MECHS, MECH_ORDER, weightClass } from '../data/mechs.js';
+import { MECHS, MECH_ORDER, weightClass, canKick, canPunch } from '../data/mechs.js';
 import { WEAPONS } from '../data/weapons.js';
 import { designStats, buildUnit, LOCS, LOC_NAMES, SLOT_NAMES, walkMP, runMP, jumpMP, dissipation, heatEffects, isLocDestroyed, healthFrac } from '../engine/unit.js';
 import { assets, cloneModel } from '../render/assets.js';
@@ -31,7 +31,7 @@ function rawStats(id) {
     firepower: at(2),
     range: at(12) + at(18) * 0.6,
     cooling: Math.min(1.4, m.sinks / Math.max(1, alphaHeat + 2)),
-    melee: m.tons / 5 + (m.arms ? m.tons / 10 : 0),
+    melee: (m.melee ? 0 : m.tons / 5) + (m.arms && m.melee !== 'none' ? m.tons / 10 : 0),
     alphaHeat, sinks: m.sinks, struct, armor: ds.armor,
     ammoBins: Object.values(m.ammo || {}).reduce((a, b) => a + b, 0),
     explosive: ws.some((w) => w.explodes),
@@ -70,6 +70,7 @@ export function verdict(id) {
   const rt = ratings(id);
   for (const k of R.keys) {
     if (k === 'cooling') continue; // judged on absolute heat below
+    if (k === 'melee' && m.melee === 'none') continue; // said plainly below
     const rk = R.rank(k, id);
     if (rk <= 2 || rt[k] >= 80) pros.push(txt[k][0]);
     else if (rk >= MECH_ORDER.length - 3 || rt[k] <= 30) cons.push(txt[k][1]);
@@ -87,6 +88,9 @@ export function verdict(id) {
   }
   if (m.jump) pros.push(`Jump jets (${m.jump} hexes): leaps over terrain and gets behind enemies`);
   if (!m.arms) cons.push('No arms: cannot punch, and all weapons face forward');
+  if (m.pivot) pros.push('Rockets on a swivel mount: they fire in any direction, even behind');
+  if (m.melee === 'none') cons.push('No close-up attacks: it can\'t punch or kick');
+  else if (m.melee === 'punch') cons.push('On tracks: it can punch but can\'t kick');
   if (r.explosive) cons.push('Rail gun capacitors explode if critically hit');
   if (r.ammoBins >= 3) cons.push(`Carries ${r.ammoBins} tons of ammo: risk of ammo explosions when damaged or overheated`);
   else if (r.ammoBins === 0) pros.push('All-energy weapons: never runs out of ammo, no ammo to explode');
@@ -98,7 +102,7 @@ const thumbs = new Map();
 let thumbRenderer = null;
 // A lit scene holding one weathered, labelled mech in its idle pose (shared by the still
 // portrait and the turntable strip). Returns null when the model isn't loaded.
-export function portraitStage(id) {
+export function portraitStage(id, pose = 'Idle') {
   const body = MECH_BODIES[id];
   const src = body && assets.models[body.model];
   if (!src) return null;
@@ -122,7 +126,7 @@ export function portraitStage(id) {
   });
   addLabels(model, id);
   const clips = src.userData.clips || [];
-  const idle = clips.find((c) => c.name === 'Idle');
+  const idle = clips.find((c) => c.name === pose) || clips.find((c) => c.name === 'Idle');
   if (idle) { const mx = new THREE.AnimationMixer(model); mx.clipAction(idle).play(); mx.update(0.6); }
   scene.add(model);
   const dispose = () => scene.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach((m) => m.dispose()); });
@@ -341,7 +345,7 @@ export function dossierHTML(id, unit = null) {
     <div class="dcols">
       <div class="panel dsec"><h3>Movement</h3><div class="dgrid">
         <div><span class="k">Walk</span><b>${w}</b> MP</div><div><span class="k">Run</span><b>${r}</b> MP</div><div><span class="k">Jump</span><b>${j || '—'}</b>${j ? ' hexes' : ''}</div>
-        <div><span class="k">Arms</span>${m.arms ? 'yes (can punch)' : 'none'}</div></div></div>
+        <div><span class="k">Arms</span>${m.arms ? (canPunch(id) ? 'yes (can punch)' : 'yes (no punching)') : 'none'}</div>${canKick(id) ? '' : '<div><span class="k">Kick</span>no</div>'}</div></div>
       <div class="panel dsec"><h3>Heat</h3><div class="dgrid">
         <div><span class="k">Heat sinks</span><b>${sinks}</b>/round</div><div><span class="k">Fire everything</span><b>${R.alphaHeat}</b> heat</div>
         <div><span class="k">Net per round (all weapons + walking)</span><b class="${R.alphaHeat + 1 - sinks > 4 ? 'bad' : 'good'}">${R.alphaHeat + 1 - sinks > 0 ? '+' : ''}${R.alphaHeat + 1 - sinks}</b></div></div></div>

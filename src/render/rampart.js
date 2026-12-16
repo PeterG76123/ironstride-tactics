@@ -307,5 +307,12 @@ function makeClips() {
       ...arms(0.1 + 0.7 * k, -1.6 + 1.0 * k), ...spin(0),
     };
   });
-  return [idle, walk, run, shoot, kick, punch, jump, hit, death];
+  // knocked down: tracks can't fall over, so the turret bends forward over the hull and the guns sag
+  const down = sampled('Down', 1.0, 4, () => ({
+    'pelvis.rotation[x]': -0.05, 'pelvis.position[y]': -0.01,
+    'torso.rotation[x]': 0.42, 'torso.rotation[y]': 0, 'torso.rotation[z]': 0,
+    'cannon.rotation[x]': 0.3, 'rackL.rotation[x]': 0.35, 'rackR.rotation[x]': 0.35,
+    ...arms(0.65, -1.0), ...spin(0),
+  }));
+  return [idle, walk, run, shoot, kick, punch, jump, hit, death, down];
 }

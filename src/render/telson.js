@@ -349,5 +349,11 @@ function makeClips() {
     const splay = { dx: 0.1 * k, lift: 0.05 * k };
     return { ...base(y, 0.06 * k, 0.1 * k), ...legs(y, Object.fromEntries(LEGS.map((n) => [n, splay])), 0.1 * k), ...tail([0.35 * k, 0.35 * k, 0.3 * k, 0.1 * k, 0], 0.5 * k, 0.6 * k), ...arms(-0.4 * k, -0.3 * k, -0.2 * k), ...top(-0.6 * k) };
   });
-  return [idle, walk, run, shoot, kickC, punch, jump, hit, death];
+  // knocked down: it squats flat on splayed legs with the tail and pincers lowered
+  const down = sampled('Down', 1.0, 4, () => {
+    const y = R.bodyY - 0.17;
+    const splay = { dx: 0.08, lift: 0 };
+    return { ...base(y, 0.04, 0), ...legs(y, Object.fromEntries(LEGS.map((n) => [n, splay])), 0), ...tail([0.25, 0.2, 0.2, 0.05, 0], 0.3, 0), ...arms(-0.3, -0.2, -0.15), ...top(0) };
+  });
+  return [idle, walk, run, shoot, kickC, punch, jump, hit, death, down];
 }

@@ -389,5 +389,14 @@ function makeClips() {
       ...spin(0),
     };
   });
-  return [idle, walk, run, shoot, kick, punch, jump, hit, death];
+  // knocked down: no legs to fall on, so the upper body ducks down into the chassis and the mast folds flat
+  const down = sampled('Down', 1.0, 4, () => ({
+    'pelvis.position[y]': Y, 'pelvis.rotation[x]': 0.04,
+    'rockerL.position[y]': -0.01 + 0.075, 'rockerR.position[y]': -0.01 + 0.075, // wheels ride up: the chassis sits down between them
+    'torso.position[y]': 0.09 - 0.05, 'torso.rotation[x]': 0.22, 'torso.rotation[y]': 0,
+    'mast.rotation[z]': -1.1, 'head.rotation[x]': 0.4, 'head.rotation[y]': 0,
+    'launcher.rotation[x]': 0.3,
+    ...arms(REST_UP + 0.3, REST_EL + 0.9), ...spin(0),
+  }));
+  return [idle, walk, run, shoot, kick, punch, jump, hit, death, down];
 }
