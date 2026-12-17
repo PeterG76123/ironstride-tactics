@@ -119,6 +119,14 @@ const SPEC = {
     LA: [['r', 1, 20, 8, 28, 3]],
     LL: [['p', '19,44 30,44 26,64 30,86 32,90 19,90 21,86 16,64']],
   },
+  // RDG-75 Ridgeback: a round body with its beaked nose, a launcher rack on each shoulder, long gun arms, bird legs
+  ridgeback: {
+    HD: [['e', 37, 34, 8, 6]],
+    CT: [['e', 37, 26, 14, 16]],
+    LT: [['r', 10, 6, 13, 10, 2], ['r', 15, 16, 9, 18, 3]],
+    LA: [['r', 1, 20, 9, 30, 3]],
+    LL: [['p', '19,44 30,44 26,64 30,86 32,90 19,90 21,86 16,64']],
+  },
   // BST-2C Bastion: small head, big shoulders, a narrow waist, long thin legs, hands
   bastion: {
     HD: [['r', 31, 2, 12, 10, 3]],
@@ -214,6 +222,7 @@ const NAMES = {
   breacher: { HD: 'Sensor Head', CT: 'Chassis', LT: 'Left Flank', RT: 'Right Flank', LA: 'Ion Pod', RA: 'Cannon Arm', LL: 'Left Legs', RL: 'Right Legs' },
   halberd: { HD: 'Cockpit Nose', CT: 'Body', LT: 'Left Body', RT: 'Right Body', LA: 'Left Launchers', RA: 'Right Launchers' },
   mantis: { HD: 'Cockpit Prow', RT: 'Right Torso & Turret' },
+  ridgeback: { HD: 'Cockpit Nose', CT: 'Body', LT: 'Left Body & Rack', RT: 'Right Body & Rack', LA: 'Left Gun Arm', RA: 'Right Gun Arm' },
   warden: { HD: 'Cockpit Dome', CT: 'Hull', LT: 'Left Hull', RT: 'Right Hull', LA: 'Left Guns', RA: 'Right Guns' },
   monolith: { HD: 'Cockpit', CT: 'Body', LT: 'Turret', RT: 'Tail Cannon', LA: 'Left Gun Arm', RA: 'Right Gun Arm', LL: 'Left Legs', RL: 'Right Legs' },
   juggernaut: { LA: 'Left Arm & Fist', RA: 'Right Arm & Cannon', LT: 'Left Torso & Missiles' },

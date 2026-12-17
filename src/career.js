@@ -246,7 +246,7 @@ export const RANK_AT = { 0: 'Recruit', 3: 'Mercenary', 8: 'Veteran', 15: 'Ace', 
 export const MECH_UNLOCK = [
   [0, ['skitter', 'drifter', 'needle', 'breacher', 'vesper', 'glint']],
   [3, ['bounder', 'mantis', 'arbiter']],
-  [8, ['halberd', 'bastion', 'warden']],
+  [8, ['halberd', 'bastion', 'warden', 'ridgeback']],
   [15, ['ravager', 'monolith', 'rampart', 'juggernaut']],
   [25, ['hammerfall']],
 ];

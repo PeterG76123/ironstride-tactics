@@ -126,6 +126,7 @@ export const MECH_LABELS = {
   // heavy
   bastion: [['nuke', 'back', 0.6, 0, 0.14], ['warning', 'front', 0.62, 0.1, 0.08], ['hazard', 'front', 0.3, 0.17, 0.12], ['danger', 'left', 0.62, 0, 0.11], ['volt', 'right', 0.62, 0, 0.08]],
   warden: [['nukeSq', 'back', 0.55, 0, 0.14], ['danger', 'left', 0.58, 0, 0.14], ['dangerAmmo', 'right', 0.58, 0, 0.14], ['warning', 'front', 0.5, 0.25, 0.09]],
+  ridgeback: [['nuke', 'back', 0.66, 0, 0.1], ['dangerAmmo', 'left', 0.86, 0, 0.08], ['dangerAmmo', 'right', 0.86, 0, 0.08], ['warning', 'front', 0.74, 0.24, 0.05], ['caution', 'left', 0.7, 0.05, 0.06]],
   ravager: [['nuke', 'back', 0.6, 0, 0.14], ['volt', 'front', 0.52, -0.12, 0.08], ['dangerAmmo', 'left', 0.62, 0, 0.12], ['hazard', 'front', 0.75, 0.1, 0.16], ['warnPlate', 'right', 0.62, 0, 0.12]],
   monolith: [['dangerAmmo', 'left', 0.88, 0.3, 0.08], ['caution', 'right', 0.88, -0.3, 0.075], ['nuke', 'back', 0.55, 0, 0.07], ['warning', 'front', 0.6, 0.0, 0.06], ['danger', 'left', 0.5, 0.03, 0.045]], // Telson: cannon housing, tail, turret box
   // assault

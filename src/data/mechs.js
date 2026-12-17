@@ -75,6 +75,12 @@ export const MECHS = {
     weapons: [['LLAS', 'LA'], ['LLAS', 'RA'], ['SK10', 'RT'], ['MLAS', 'CT'], ['MLAS', 'LT'], ['MLAS', 'RT']], ammo: { SK10: 1 },
     model: { legs: 'human', torso: 'wedge', armL: 'gun', armR: 'gun', shoulders: 'R', head: 'top', bulk: 1.1 },
   },
+  ridgeback: {
+    name: 'Ridgeback', code: 'RDG-75', tons: 75, walk: 4, jump: 0, sinks: 16, arms: true,
+    role: 'Hunter', desc: 'A heavy hunter with a row of armour fins down its back. A large and a medium laser in each long gun arm, a small LRM rack and a machine gun on each shoulder, and a pulse laser under its beaked nose. Something for every range, if you can manage the heat.',
+    weapons: [['LLAS', 'LA'], ['MLAS', 'LA'], ['LLAS', 'RA'], ['MLAS', 'RA'], ['LRM5', 'LT'], ['MG', 'LT'], ['LRM5', 'RT'], ['MG', 'RT'], ['MPL', 'CT']], ammo: { LRM5: 1, MG: 1 },
+    model: { legs: 'bird', torso: 'round', armL: 'gun', armR: 'gun', shoulders: 'missile', head: 'front', bulk: 1.1 },
+  },
   ravager: {
     name: 'Ravager', code: 'RVG-1X', tons: 80, walk: 3, jump: 0, sinks: 16, arms: true,
     role: 'Brawler', desc: 'Built around a siege autocannon. Close the distance and nothing survives the first volley.',
@@ -135,5 +141,5 @@ export const isTurret = (id) => !!MECHS[id]?.turret;
 export const pivotLoc = (id) => MECHS[id]?.pivot || null;
 export const canKick = (id) => !MECHS[id]?.melee;
 export const canPunch = (id) => MECHS[id]?.melee !== 'none';
-export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'breacher', 'vesper', 'glint', 'bounder', 'mantis', 'arbiter', 'halberd', 'bastion', 'warden', 'ravager', 'monolith', 'rampart', 'juggernaut', 'hammerfall'];
+export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'breacher', 'vesper', 'glint', 'bounder', 'mantis', 'arbiter', 'halberd', 'bastion', 'warden', 'ridgeback', 'ravager', 'monolith', 'rampart', 'juggernaut', 'hammerfall'];
 export function weightClass(tons) { return tons < 40 ? 'LIGHT' : tons < 60 ? 'MEDIUM' : tons < 80 ? 'HEAVY' : 'ASSAULT'; }

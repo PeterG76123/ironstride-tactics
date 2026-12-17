@@ -17,6 +17,7 @@ export const MECH_BODIES = {
   mantis: { model: 'mastiff', wide: 1.0, armUp: 0.55 }, // the MST-55 Mastiff, built in code: render/mastiff.js (replaced the downloaded Mantis)
   bastion: { model: 'stan', wide: 1.05 },
   warden: { model: 'frog', wide: 1.1 },
+  ridgeback: { model: 'ridgeback', armUp: 0.68 }, // RDG-75 Ridgeback, built in code: render/ridgeback.js
   ravager: { model: 'mike', wide: 1.18 },
   monolith: { model: 'telson', size: 0.7, armUp: 0.42 }, // the TLS-90 Telson scorpion, built in code: render/telson.js (replaced the downloaded Monolith); long and low, so drawn smaller than its tonnage
   sentry: { model: 'sentry', size: 0.68, armUp: 0.6 }, // fixed turrets, built in code: render/turrets.js
@@ -25,7 +26,7 @@ export const MECH_BODIES = {
   juggernaut: { model: 'thresher', armUp: 0.58 }, // the THR-100 Thresher, built in code: render/thresher.js (replaced the downloaded Juggernaut; Bastion still uses stan)
 };
 // how much generated grime and rust each body gets (Skitter/Vesper's textures already have it)
-export const WEATHER = { leela: 0, george: 0, mike: 0.75, stan: 0.75, grinder: 1.2, mastiff: 1.15, breacher: 1.1, cloudburst: 0.9, telson: 1.1, thresher: 1.0, sentry: 0.45, spire: 0.45, citadel: 0.5 }; // rustier than most (the Cloudburst's camouflage carries some wear of its own)
+export const WEATHER = { leela: 0, george: 0, mike: 0.75, stan: 0.75, grinder: 1.2, mastiff: 1.15, breacher: 1.1, cloudburst: 0.9, telson: 1.1, thresher: 1.0, ridgeback: 0.35, sentry: 0.45, spire: 0.45, citadel: 0.5 }; // rustier than most (the Cloudburst's camouflage carries some wear of its own)
 export const weatherOf = (model) => WEATHER[model] ?? 1;
 export const ANIMATED = new Set(['leela', 'george', 'mike', 'stan']); // use separate texture files
 
