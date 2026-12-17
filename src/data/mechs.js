@@ -39,10 +39,10 @@ export const MECHS = {
     weapons: [['MLAS', 'LA'], ['MLAS', 'RA'], ['RKT4', 'LT'], ['RKT4', 'RT']], ammo: { RKT4: 1 },
     model: { legs: 'human', torso: 'wedge', armL: 'gun', armR: 'gun', shoulders: 'none', head: 'flush', bulk: 0.9 },
   },
-  halberd: { // the CLD-45 Cloudburst (kept the id so careers, saves and missions carry over)
-    name: 'Cloudburst', code: 'CLD-45', tons: 45, walk: 5, jump: 0, sinks: 11, arms: true,
-    role: 'Missile Carrier', desc: 'No arms, just four launcher boxes on tilting shoulder mounts and a glazed cockpit nose with a gun either side. It rains LRMs from long range, then leans on its nose lasers up close.',
-    weapons: [['SK10', 'LA'], ['SK10', 'RA'], ['MLAS', 'CT'], ['MLAS', 'CT']], ammo: { SK10: 2 },
+  halberd: { // the CLD-65 Cloudburst (kept the id so careers, saves and missions carry over; was a 45-ton medium until build 113)
+    name: 'Cloudburst', code: 'CLD-65', tons: 65, walk: 4, jump: 4, sinks: 13, arms: true,
+    role: 'Missile Carrier', desc: 'A heavy with no arms, just four launcher boxes on tilting shoulder mounts and a glazed cockpit nose. Twin LRM 15s rain missiles from long range, four lasers bite up close, and jump jets lift it onto the high ground to see further.',
+    weapons: [['SK15', 'LA'], ['SK15', 'RA'], ['MLAS', 'CT'], ['MLAS', 'CT'], ['MLAS', 'LT'], ['MLAS', 'RT']], ammo: { SK15: 2 },
     model: { legs: 'bird', torso: 'round', armL: 'pod', armR: 'pod', shoulders: 'missile', head: 'front', bulk: 1.0 },
   },
   bounder: {
@@ -135,5 +135,5 @@ export const isTurret = (id) => !!MECHS[id]?.turret;
 export const pivotLoc = (id) => MECHS[id]?.pivot || null;
 export const canKick = (id) => !MECHS[id]?.melee;
 export const canPunch = (id) => MECHS[id]?.melee !== 'none';
-export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'breacher', 'vesper', 'glint', 'halberd', 'bounder', 'mantis', 'arbiter', 'bastion', 'warden', 'ravager', 'monolith', 'rampart', 'juggernaut', 'hammerfall'];
+export const MECH_ORDER = ['skitter', 'drifter', 'needle', 'breacher', 'vesper', 'glint', 'bounder', 'mantis', 'arbiter', 'halberd', 'bastion', 'warden', 'ravager', 'monolith', 'rampart', 'juggernaut', 'hammerfall'];
 export function weightClass(tons) { return tons < 40 ? 'LIGHT' : tons < 60 ? 'MEDIUM' : tons < 80 ? 'HEAVY' : 'ASSAULT'; }

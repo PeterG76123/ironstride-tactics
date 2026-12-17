@@ -51,7 +51,7 @@ export const CAMPAIGNS = {
       {
         id: 'c2', title: 'ASHFALL', location: 'The Ashen Wastes, Kiln Ridge', biome: 'volcanic', size: 'medium', seed: 3202,
         briefing: 'Our dropship is down on Kiln Ridge with a cracked core, and an Argent strike lance is closing in. Hold the ridge until the recovery crews finish.\n\nSurvive 8 rounds. The wastes run hot, so watch your heat scale and stay out of the magma flows.',
-        objective: { type: 'survive', turns: 8 }, enemies: [e('warden', 4, 5), e('halberd', 4, 5), e('mantis', 4, 5), e('needle', 4, 4)],
+        objective: { type: 'survive', turns: 8 }, enemies: [e('warden', 4, 5), e('bounder', 4, 5), e('mantis', 4, 5), e('needle', 4, 4)],
         reward: 'warden',
       },
       {
@@ -88,7 +88,7 @@ export const CAMPAIGNS = {
       {
         id: 'a2', title: 'THE LONG WATCH', location: 'Hollowfrost Relay', biome: 'arctic', size: 'medium', seed: 4202,
         briefing: 'The Hollowfrost relay is the Court\'s eyes on the north. A Host strike lance means to blind us. The engineers need time to finish the uplink.\n\nHold for 8 rounds.',
-        objective: { type: 'survive', turns: 8 }, enemies: [e('ravager', 4, 5), e('halberd', 4, 5), e('needle', 4, 4), e('vesper', 4, 5)],
+        objective: { type: 'survive', turns: 8 }, enemies: [e('ravager', 4, 5), e('bounder', 4, 5), e('needle', 4, 4), e('vesper', 4, 5)],
         reward: 'bastion',
       },
       {

@@ -1,4 +1,4 @@
-// CLD-45 Cloudburst (chassis id 'halberd', which it replaced): a 45-ton missile carrier. No arms: an egg-shaped body with a
+// CLD-65 Cloudburst (chassis id 'halberd', which it replaced): a 65-ton jump-jet missile carrier. No arms: an egg-shaped body with a
 // tapered cockpit nose like the end of a rugby ball (its top curving down to a low point,
 // its underside flatter), glazed in a grid of amber panes, a small gun either side of the nose,
 // a sensor box, a lens cluster and two antennas on top, and four big launcher boxes (a

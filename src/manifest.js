@@ -7,7 +7,7 @@ export const MECH_BODIES = {
   needle: { model: 'grinder', wide: 1.0, armUp: 0.6 }, // the GRD-30 Grinder, built in code: render/grinder.js (replaced the downloaded Needle)
   breacher: { model: 'breacher', wide: 1.0, armUp: 0.72 }, // BRC-30 Breacher, a four-legged robot-dog walker built in code: render/breacher.js
   vesper: { model: 'george', wide: 0.95 },
-  halberd: { model: 'cloudburst', wide: 1.0, armUp: 0.78 }, // the CLD-45 Cloudburst, built in code: render/cloudburst.js (replaced the downloaded Halberd; Ravager still uses mike)
+  halberd: { model: 'cloudburst', wide: 1.0, armUp: 0.78 }, // the CLD-65 Cloudburst, built in code: render/cloudburst.js (replaced the downloaded Halberd; Ravager still uses mike)
   bounder: { model: 'bounder', wide: 1.0 }, // built in code: render/bounder.js
   rampart: { model: 'rampart', wide: 1.05, size: 0.9, armUp: 0.4 }, // built in code: render/rampart.js (tracked); drawn 10% under its tonnage, it read too big
   hammerfall: { model: 'hammerfall', wide: 1.1, size: 1.15, armUp: 0.55 }, // built in code: render/hammerfall.js; stands taller than its tonnage

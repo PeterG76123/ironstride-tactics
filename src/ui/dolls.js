@@ -86,7 +86,7 @@ const SPEC = {
     LA: [['r', 3, 27, 7, 28, 3]],
     LL: [['r', 22, 47, 12, 23, 3], ['r', 23, 70, 11, 13, 2], ['r', 20, 83, 16, 6, 2]],
   },
-  // CLD-45 Cloudburst: an egg body with its cockpit nose, two launcher boxes a side, reverse-knee legs
+  // CLD-65 Cloudburst: an egg body with its cockpit nose, two launcher boxes a side, reverse-knee legs
   halberd: {
     HD: [['e', 37, 36, 8, 6.5]],
     CT: [['e', 37, 29, 13, 17]],
