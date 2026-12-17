@@ -13,7 +13,7 @@ export const WEAPON_ICON = {
   SLAS: 'laser-blast', MLAS: 'laser-burst', LLAS: 'laser-burst', SPL: 'laser-precision', MPL: 'laser-precision', LPL: 'laser-precision',
   ION: 'ion-cannon-blast', HION: 'heavy-lightning', FLAM: 'flamer', MG: 'minigun',
   AC2: 'cannon-shot', AC5: 'cannon-shot', AC10: 'cannon-shot', AC20: 'cannon-shot', RAIL: 'supersonic-bullet',
-  RKT4: 'missile-pod', RKT6: 'missile-pod', HRKT: 'incoming-rocket', SK10: 'missile-swarm', SK15: 'missile-swarm', SK20: 'missile-swarm', PD: 'radar-sweep',
+  SRM2: 'missile-pod', LRM5: 'missile-swarm', RKT4: 'missile-pod', RKT6: 'missile-pod', HRKT: 'incoming-rocket', SK10: 'missile-swarm', SK15: 'missile-swarm', SK20: 'missile-swarm', PD: 'radar-sweep',
 };
 export const CLASS_COLOR = { energy: '#39ff8f', ballistic: '#ffd23e', missile: '#ff8a3c', support: '#8fd8ff' };
 export const weaponIcon = (id, cls = '') => icon(WEAPON_ICON[id] || WEAPON_ICON[String(id).split('~')[0]], cls);

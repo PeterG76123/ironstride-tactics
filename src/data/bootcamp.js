@@ -307,7 +307,7 @@ export const BOOT = [
   {
     id: 'b8', title: 'VETERANS', pay: 30000, lance: 2, lanceMin: 1,
     reason: 'A Spire missile tower covers the ridge road and it hits from 21 hexes. Your pilots have earned some experience. Spend it, then take the tower down.',
-    learn: ['Pilots level up from fighting', 'Spend skill points', 'Seeker missiles and minimum range'],
+    learn: ['Pilots level up from fighting', 'Spend skill points', 'LRMs and minimum range'],
     prep: [
       { title: 'Skill points', enter: onTab('pilots'), point: () => ({ sel: '[data-go="tree"]' }),
         text: 'Pilots earn <b>XP</b> in every battle, more for kills. Each level is a <b>skill point</b>. Open your own skill tree.',
@@ -323,7 +323,7 @@ export const BOOT = [
       difficulty: 'recruit',
       steps: [
         { when: prompt('movement'), title: 'Minimum range', point: (co) => ({ unit: co.foes().find((f) => f.chassis === 'spire')?.id }),
-          text: '<b>Seeker missiles</b> fly 21 hexes but can\'t lock on at <b>6 hexes or less</b>. Hang back and the Spire rains missiles on you; run in close and it can barely touch you.', next: true },
+          text: '<b>LRMs</b> (long-range missiles) fly 21 hexes but can\'t lock on at <b>6 hexes or less</b>. Hang back and the Spire rains missiles on you; run in close and it can barely touch you.', next: true },
       ],
     },
   },

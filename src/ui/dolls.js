@@ -210,7 +210,7 @@ const SPEC = {
 // What each part is called on mechs where "arm" or "torso" would be wrong
 const NAMES = {
   skitter: { CT: 'Body', HD: 'Sensor Cap', LT: 'Left Side', RT: 'Right Side' },
-  drifter: { HD: 'Sensor Mast', CT: 'Body', LT: 'Left Side', RT: 'Rocket Pod Side', LA: 'Left Gun', RA: 'Right Gun', LL: 'Left Wheels', RL: 'Right Wheels' },
+  drifter: { HD: 'Sensor Mast', CT: 'Body', LT: 'Left Side', RT: 'Missile Side', LA: 'Left Gun', RA: 'Right Gun', LL: 'Left Wheels', RL: 'Right Wheels' },
   breacher: { HD: 'Sensor Head', CT: 'Chassis', LT: 'Left Flank', RT: 'Right Flank', LA: 'Ion Pod', RA: 'Cannon Arm', LL: 'Left Legs', RL: 'Right Legs' },
   halberd: { HD: 'Cockpit Nose', CT: 'Body', LT: 'Left Body', RT: 'Right Body', LA: 'Left Launchers', RA: 'Right Launchers' },
   mantis: { HD: 'Cockpit Prow', RT: 'Right Torso & Turret' },

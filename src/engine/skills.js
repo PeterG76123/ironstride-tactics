@@ -16,7 +16,7 @@ export const SKILLS = {
   g2a: { b: 'g', tier: 2, row: 0, group: 'g2', name: 'Marksman', icon: 'on-target', desc: '−1 to hit at long range.' },
   g2b: { b: 'g', tier: 2, row: 0, group: 'g2', name: 'Point Blank', icon: 'crosshair', desc: '−1 to hit at short range.' },
   gse: { b: 'g', tier: 2, row: 1, group: 'gs', name: 'Energy Specialist', icon: 'laser-burst', desc: '−1 to hit with lasers, ion cannons and flamers.', cls: 'energy' },
-  gsm: { b: 'g', tier: 2, row: 1, group: 'gs', name: 'Missile Specialist', icon: 'missile-swarm', desc: '−1 to hit with rockets and seekers.', cls: 'missile' },
+  gsm: { b: 'g', tier: 2, row: 1, group: 'gs', name: 'Missile Specialist', icon: 'missile-swarm', desc: '−1 to hit with SRMs and LRMs.', cls: 'missile' },
   gsb: { b: 'g', tier: 2, row: 1, group: 'gs', name: 'Cannon Specialist', icon: 'cannon-shot', desc: '−1 to hit with autocannons, rail guns and machine guns.', cls: 'ballistic' },
   g3: { b: 'g', tier: 3, name: 'Dead Eye', icon: 'crosshair', desc: 'Gunnery −1 again.', stat: 'gunnery' },
   g4: { b: 'g', tier: 4, name: 'Focus Fire', icon: 'targeting', desc: '−1 to hit a target a lancemate has already fired at this round.' },

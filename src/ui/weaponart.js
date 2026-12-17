@@ -21,7 +21,7 @@ function frame(id, c, body, labels, dims) {
     <g fill="url(#${g}m)" stroke="${c}" stroke-width="1.4" stroke-linejoin="round">${body.replace(/GLOW/g, `url(#${g}r)`)}</g>
     <g font-family="monospace" font-size="8" fill="${c}" fill-opacity="0.85">${labels.map(([x, y, tx, ty, t]) => `<path d="M${x} ${y}L${tx} ${ty}" stroke="${c}" stroke-opacity="0.6" stroke-width="0.8" fill="none"/><circle cx="${x}" cy="${y}" r="1.6"/><text x="${tx + (tx > x ? 2 : -2)}" y="${ty + 3}" text-anchor="${tx > x ? 'start' : 'end'}">${t}</text>`).join('')}</g>
     ${dims ? `<g stroke="${c}" stroke-opacity="0.55" stroke-width="0.8" fill="none"><path d="M${dims[0]} 118V112M${dims[1]} 118V112M${dims[0]} 115H${dims[1]}"/></g><text x="${(dims[0] + dims[1]) / 2}" y="126" font-family="monospace" font-size="8" fill="${c}" fill-opacity="0.7" text-anchor="middle">${dims[2]}</text>` : ''}
-    ${MINI ? '' : `<text x="10" y="14" font-family="monospace" font-size="8" fill="${c}" fill-opacity="0.6">SPEC // ${id}</text>
+    ${MINI ? '' : `<text x="10" y="14" font-family="monospace" font-size="8" fill="${c}" fill-opacity="0.6">SPEC // ${WEAPONS[id]?.short || id}</text>
     <text x="${W - 10}" y="14" font-family="monospace" font-size="8" fill="${c}" fill-opacity="0.6" text-anchor="end">${d.tons} T · ${d.slots} SLOT${d.slots > 1 ? 'S' : ''}</text>`}
   </svg>`;
 }
@@ -94,7 +94,7 @@ function rockets(id, d, c) {
   for (let i = 0; i < n; i++) b += circ(x0 + 22 + (i % cols) * 30, y0 + 24 + Math.floor(i / cols) * 28, 10) + circ(x0 + 22 + (i % cols) * 30, y0 + 24 + Math.floor(i / cols) * 28, 4);
   b += rect(x0 + bw, 54, 70, 20, 4) + `<path d="M${x0 + bw + 70} 58l22 6l-22 6z"/>`;
   if (d.streak) b += `<path d="M${x0 + bw + 14} 54a18 18 0 0 1 36 0" fill="none"/>${circ(x0 + bw + 32, 42, 3)}`;
-  return frame(id, c, b, [[x0 + 22, y0 + 24, x0 - 8, 24, `TUBES ×${n}`], [x0 + bw + 40, 54, x0 + bw + 50, 26, d.streak ? 'LOCK-ON SEEKER' : 'ROCKET (SIDE)'], [x0 + bw / 2, y0 + bh, x0 + bw / 2 + 20, 106, `${d.ammo} VOLLEYS/T`]], null);
+  return frame(id, c, b, [[x0 + 22, y0 + 24, x0 - 8, 24, `TUBES ×${n}`], [x0 + bw + 40, 54, x0 + bw + 50, 26, d.streak ? 'LOCK-ON HEAD' : 'SRM (SIDE)'], [x0 + bw / 2, y0 + bh, x0 + bw / 2 + 20, 106, `${d.ammo} VOLLEYS/T`]], null);
 }
 function seekers(id, d, c) {
   const n = d.count, rows = n / 5;
@@ -103,7 +103,7 @@ function seekers(id, d, c) {
   b += `<path d="M${x0 + 20} ${y0}l-8 -22h${bw - 30}l18 22" fill="none"/>`;
   for (let r = 0; r < rows; r++) for (let i = 0; i < 5; i++) b += circ(x0 + 40 + i * 26 - r * 3, y0 + 14 + r * 18, 6);
   b += rect(x0 + bw + 4, y0 + bh / 2 - 6, 50, 12, 3) + `<path d="M${x0 + bw + 54} ${y0 + bh / 2 - 6}l18 6l-18 6z"/>`;
-  return frame(id, c, b, [[x0 + 40, y0 + 14, x0 + 6, y0 - 4, `TUBES ×${n}`], [x0 + 100, y0 - 22, x0 + 150, 24, 'ARMORED HATCH'], [x0 + bw + 30, y0 + bh / 2 + 6, x0 + bw + 20, 112, 'SEEKER MISSILE']], null);
+  return frame(id, c, b, [[x0 + 40, y0 + 14, x0 + 6, y0 - 4, `TUBES ×${n}`], [x0 + 100, y0 - 22, x0 + 150, 24, 'ARMORED HATCH'], [x0 + bw + 30, y0 + bh / 2 + 6, x0 + bw + 20, 112, 'LRM (LONG RANGE)']], null);
 }
 function pd(id, d, c) {
   let b = rect(110, 80, 100, 24, 6) + rect(126, 58, 68, 24, 8) + rect(194, 64, 70, 5, 2) + rect(194, 72, 70, 5, 2);
@@ -127,7 +127,7 @@ export function weaponArt(id0) {
   if (id === 'RAIL') return rail(id, d, c);
   if (id === 'ION' || id === 'HION') return ion(id, d, c);
   if (id.startsWith('AC')) return cannon(id, d, c);
-  if (id.startsWith('SK')) return seekers(id, d, c);
+  if (d.fx === 'seeker') return seekers(id, d, c); // LRMs
   if (d.cls === 'missile') return rockets(id, d, c);
   return laser(id, d, c);
 }

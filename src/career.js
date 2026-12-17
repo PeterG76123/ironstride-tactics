@@ -239,7 +239,7 @@ export function refit(c, uid, design, store = null) {
 export function storageOf(c) { c.storage = c.storage || { w: {}, a: {} }; c.storage.w = c.storage.w || {}; c.storage.a = c.storage.a || {}; return c.storage; }
 function cleanStore(s) { for (const k of ['w', 'a']) for (const [id, n] of Object.entries(s[k] || {})) if (!n) delete s[k][id]; return s; }
 // better hardware reaches the market as your reputation grows
-const UNLOCK = [[0, ['SLAS', 'MLAS', 'SPL', 'FLAM', 'MG', 'RKT4', 'HRKT', 'AC2', 'PD']], [3, ['LLAS', 'MPL', 'RKT6', 'SK10', 'AC5']], [8, ['LPL', 'ION', 'SK15', 'AC10']], [15, ['HION', 'SK20', 'AC20']], [25, ['RAIL']]];
+const UNLOCK = [[0, ['SLAS', 'MLAS', 'SPL', 'FLAM', 'MG', 'SRM2', 'RKT4', 'HRKT', 'AC2', 'PD']], [3, ['LLAS', 'MPL', 'RKT6', 'LRM5', 'SK10', 'AC5']], [8, ['LPL', 'ION', 'SK15', 'AC10']], [15, ['HION', 'SK20', 'AC20']], [25, ['RAIL']]];
 export const RANK_AT = { 0: 'Recruit', 3: 'Mercenary', 8: 'Veteran', 15: 'Ace', 25: 'Legend' };
 // Mechs on sale by rank: lights and the line breaker from the start, heavier frames as you win.
 // Story rewards and salvage can still hand you a mech before its rank.

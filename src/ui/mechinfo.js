@@ -88,7 +88,7 @@ export function verdict(id) {
   }
   if (m.jump) pros.push(`Jump jets (${m.jump} hexes): leaps over terrain and gets behind enemies`);
   if (!m.arms) cons.push('No arms: cannot punch, and all weapons face forward');
-  if (m.pivot) pros.push('Rockets on a swivel mount: they fire in any direction, even behind');
+  if (m.pivot) pros.push('SRMs on a swivel mount: they fire in any direction, even behind');
   if (m.melee === 'none') cons.push('No close-up attacks: it can\'t punch or kick');
   else if (m.melee === 'punch') cons.push('On tracks: it can punch but can\'t kick');
   if (r.explosive) cons.push('Rail gun capacitors explode if critically hit');
